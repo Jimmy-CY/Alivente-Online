@@ -9,7 +9,17 @@
   <p class="w-quiet" style="margin:6px 0 0">{{ g.sub }}.</p>
 </div>
 <section class="w-card soft" style="gap:10px">
-  {% if recorded %}{# RA36 - the recorded voice #}
+  {% if offer %}{# RA37 - the voice for this session: the default, or another just this once; or make it the default #}
+  <p style="margin:0">Find a comfortable place. When you begin, a soft bell rings and the voice you choose guides you. The words show on screen too.</p>
+  <label style="display:flex;flex-direction:column;gap:6px">
+    <span class="w-label">Voice</span>
+    <select class="w-select" data-session-voice data-default="{{ mine }}">
+      {% for v in offer %}<option value="{{ v.slug }}"{% if v.slug == mine %} selected{% endif %}>{{ v.name }}{% if v.slug == mine %} (your default){% endif %}</option>{% endfor %}
+      <option value="{{ phone }}"{% if mine == phone %} selected{% endif %}>Phone voice{% if mine == phone %} (your default){% endif %}</option>
+    </select>
+  </label>
+  <p class="w-quiet w-small" style="margin:0"><a href="#" data-make-default data-url="{% url 'wellness:calm_voice_set' %}" style="color:var(--w-sage-deep)" hidden>Make this my default voice</a><span data-default-saved hidden>Saved as your default, on every device.</span></p>
+  {% elif recorded %}{# RA36 - the recorded voice #}
   <p style="margin:0">Find a comfortable place. When you begin, a soft bell rings and a calm, recorded voice guides you. The words show on screen too.</p>
   {% else %}
   <p style="margin:0">Find a comfortable place. When you begin, a soft bell rings and your phone's voice guides you. The words show on screen too.</p>

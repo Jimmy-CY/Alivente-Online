@@ -1,0 +1,40 @@
+{
+  "default": "corinne",
+  "voices": [
+    {
+      "slug": "corinne",
+      "name": "Corinne",
+      "about": "Soothing, soft and warm",
+      "voice_id": "FU2wlMFe7HYitm5uJynH",
+      "model": "eleven_v4"
+    },
+    {
+      "slug": "andy",
+      "name": "Andy",
+      "about": "Calm and relaxing",
+      "voice_id": "hoFGziX3Ck6O7hdLfr7w",
+      "model": "eleven_v4"
+    },
+    {
+      "slug": "ophelia",
+      "name": "Ophelia Rose",
+      "about": "Soothing and calm",
+      "voice_id": "FA6HhUjVbervLw2rNl8M",
+      "model": "eleven_v4"
+    },
+    {
+      "slug": "nathaniel",
+      "name": "Nathaniel",
+      "about": "Deep and mellow",
+      "voice_id": "pFQStpMdprGFILRDrWR2",
+      "model": "eleven_v4"
+    },
+    {
+      "slug": "alexandra",
+      "name": "Alexandra",
+      "about": "Warm and natural",
+      "voice_id": "SjZGz6bYYlXxjpoTl3ns",
+      "model": "eleven_v4"
+    }
+  ]
+}

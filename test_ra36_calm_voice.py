@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+# RA37, 29 Nov 2026 - each voice now has its own folder and a --name; this
+# suite records into a voice called "tester" (test_ra37 covers the choice).
 """test_ra36_calm_voice.py - round RA36, 29 Nov 2026.
 
 RELEASE RA36 - WELLNESS CALM: THE RECORDED VOICE FOR GUIDED.
@@ -182,34 +184,34 @@ try:
     from django.db import transaction
 
     g = C.GUIDED_BY_KEY['reset']
-    ok(V.clips_for(g) == [None] * len(g['lines']) and not V.recorded(g), 'NO CLIPS: every line falls to the phone')
+    ok(V.clips_for(g, 'tester') == [None] * len(g['lines']) and not V.recorded(g, 'tester'), 'NO CLIPS: every line falls to the phone')
     urllib.request.urlopen = fake_open
     out = io.StringIO()
-    call_command('calm_voice_build', voice='abc123XYZ', only='reset', stdout=out)
+    call_command('calm_voice_build', name='tester', voice='abc123XYZ', only='reset', stdout=out)
     total = len(g['lines'])
     ok('%d line(s) to record' % total in out.getvalue() and 'DRY RUN' in out.getvalue() and not calls,
        'DRY RUN: says what it would record, makes no call')
     os.environ.pop('ELEVENLABS_API_KEY', None)
     try:
-        call_command('calm_voice_build', voice='abc123XYZ', only='reset', apply=True, stdout=io.StringIO())
+        call_command('calm_voice_build', name='tester', voice='abc123XYZ', only='reset', apply=True, stdout=io.StringIO())
         ok(False, 'NO KEY: refused')
     except CommandError as e:
         ok('ELEVENLABS_API_KEY' in str(e) and not calls, 'NO KEY: refused, with the reason, no call')
     os.environ['ELEVENLABS_API_KEY'] = 'stand-in-not-a-key'
     out = io.StringIO()
-    call_command('calm_voice_build', voice='abc123XYZ', only='reset', apply=True, stdout=out)
+    call_command('calm_voice_build', name='tester', voice='abc123XYZ', only='reset', apply=True, stdout=out)
     ok(len(calls) == total and all(c['url'].startswith('https://api.elevenlabs.io/v1/text-to-speech/abc123XYZ')
                                    for c in calls), 'APPLY: one call per line, to the chosen voice', len(calls))
     ok(all(c['body']['model_id'] == 'eleven_v4' and 'previous_text' not in c['body'] for c in calls),
        '  Eleven v4 by default (Corinne was chosen on it), sent only what it takes')
     ok('stand-in-not-a-key' not in out.getvalue(), '  the key is never printed')
-    ok(V.recorded(g) and all(u and u.startswith('/wellness/app/voice/reset/') for u in V.clips_for(g)),
+    ok(V.recorded(g, 'tester') and all(u and u.startswith('/wellness/app/voice/tester/reset/') for u in V.clips_for(g, 'tester')),
        '  every line now has its clip')
     calls[:] = []
-    call_command('calm_voice_build', voice='abc123XYZ', only='reset', apply=True, stdout=io.StringIO())
+    call_command('calm_voice_build', name='tester', voice='abc123XYZ', only='reset', apply=True, stdout=io.StringIO())
     ok(not calls, 'AGAIN: nothing left to record, no call (costs nothing)')
     calls[:] = []
-    call_command('calm_voice_build', voice='abc123XYZ', only='reset', apply=True, redo=True,
+    call_command('calm_voice_build', name='tester', voice='abc123XYZ', only='reset', apply=True, redo=True,
                  model='eleven_multilingual_v2', stdout=io.StringIO())
     ok(len(calls) == total and calls[1]['body'].get('previous_text') == g['lines'][0][1]
        and calls[0]['body'].get('next_text') == g['lines'][1][1] and calls[0]['body']['voice_settings'].get('speed') == 0.9,
@@ -218,13 +220,13 @@ try:
     # a line changes: its old clip no longer matches, is re-recorded, and the stale one goes
     old = g['lines'][2]
     g['lines'][2] = (old[0], old[1] + ' Gently.')
-    ok(V.clips_for(g)[2] is None and len(V.stale('reset')) == 1, 'A LINE CHANGES: its old clip no longer counts')
-    call_command('calm_voice_build', voice='abc123XYZ', only='reset', apply=True, stdout=io.StringIO())
-    ok(len(calls) == 1 and V.recorded(g) and V.stale('reset') == [], '  only that line is recorded again; the old clip removed')
+    ok(V.clips_for(g, 'tester')[2] is None and len(V.stale('reset', 'tester')) == 1, 'A LINE CHANGES: its old clip no longer counts')
+    call_command('calm_voice_build', name='tester', voice='abc123XYZ', only='reset', apply=True, stdout=io.StringIO())
+    ok(len(calls) == 1 and V.recorded(g, 'tester') and V.stale('reset', 'tester') == [], '  only that line is recorded again; the old clip removed')
     g['lines'][2] = old
     for bad in ('../x', 'abc def'):
         try:
-            call_command('calm_voice_build', voice=bad, stdout=io.StringIO())
+            call_command('calm_voice_build', name='tester', voice=bad, stdout=io.StringIO())
             ok(False, 'BAD VOICE ID refused: %s' % bad)
         except CommandError:
             ok(True, 'BAD VOICE ID refused: %r' % bad)
@@ -233,25 +235,25 @@ try:
         u.user_permissions.add(Permission.objects.get(codename='can_access_wellness'))
         Cl = Client(SERVER_NAME='localhost')
         Cl.force_login(u)
-        V.clips_for(g)
-        call_command('calm_voice_build', voice='abc123XYZ', only='reset', apply=True, stdout=io.StringIO())
+        V.clips_for(g, 'tester')
+        # RA37 - a voice is offered once all eight practices are recorded
+        call_command('calm_voice_build', name='tester', voice='abc123XYZ', apply=True, stdout=io.StringIO())
         from django.urls import reverse
         t = Cl.get(reverse('wellness:calm_practice', args=['reset'])).content.decode()
-        ok('/wellness/app/voice/reset/00-' in t and 'calm, recorded voice' in t,
+        ok('/wellness/app/voice/tester/reset/00-' in t and 'the voice you choose guides you' in t,   # RA37 wording
            'THE PRACTICE PAGE carries the clips and says the voice is recorded')
         name = V.clip_name(0, g['lines'][0][1])
-        r = Cl.get('/wellness/app/voice/reset/%s' % name)
+        r = Cl.get('/wellness/app/voice/tester/reset/%s' % name)
         ok(r.status_code == 200 and r['Content-Type'] == 'audio/mpeg' and 'immutable' in r['Cache-Control'],
            'A CLIP is served as audio, kept for a year')
-        ok(Cl.get('/wellness/app/voice/reset/..%2Fx.mp3').status_code == 404
-           and Cl.get('/wellness/app/voice/reset/00-zzzzzzzz.mp3').status_code == 404,
+        ok(Cl.get('/wellness/app/voice/tester/reset/..%2Fx.mp3').status_code == 404
+           and Cl.get('/wellness/app/voice/tester/reset/00-zzzzzzzz.mp3').status_code == 404,
            '  nothing else can be asked for')
         from django.urls import reverse
         tg = Cl.get(reverse('wellness:calm_guided')).content.decode()
         ok('More practices' in tg and 'uclahealth.org' in tg and 'rel="noopener"' in tg,
            'MORE PRACTICES: UCLA and the Free Mindfulness Project, linked')
-        ok("Spoken by your phone's voice" in tg or 'Spoken by your phone&#x27;s voice' in tg,
-           '  only one practice recorded: the page still says the phone voice')
+        ok('Spoken by Tester, a calm, recorded voice' in tg, '  the Guided page names the voice (RA37)')
         raise Rollback
 except Rollback:
     pass

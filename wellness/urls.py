@@ -102,6 +102,8 @@ urlpatterns = [
     path('calm/guided/', CALM.guided, name='calm_guided'),
     path('calm/guided/<slug:key>/', CALM.practice, name='calm_practice'),
     path('calm/done/', CALM.done, name='calm_done'),
+    # RA37 - which recorded voice reads Guided, per person.
+    path('calm/voice/', CALM.voice_set, name='calm_voice_set'),
     # WL-4a, 30 Oct 2026 - badges and Wellness settings.
     path('badges/', views.badges_page, name='badges'),
     # WL-10, 1 Nov 2026 - Insights.
@@ -121,4 +123,6 @@ urlpatterns = [
     path('app/<str:name>', views.asset, name='asset'),
     # RA36 - the recorded voice for Guided, one clip per line.
     path('app/voice/<str:key>/<str:name>', views.voice_clip, name='voice_clip'),
+    # RA37 - each recorded voice in its own folder.
+    path('app/voice/<str:slug>/<str:key>/<str:name>', views.voice_clip_of, name='voice_clip_of'),
 ]

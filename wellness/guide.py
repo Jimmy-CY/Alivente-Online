@@ -363,7 +363,12 @@ HOWTO = [
     {'q': 'Whose voice reads the Guided practices?',
      'a': 'A calm, natural voice, recorded once for Wellness and kept with '
           'the app - so it sounds the same on every phone, and nothing is '
-          'sent anywhere while you listen. If a recording cannot play, your '
+          'sent anywhere while you listen. Choose your default voice on the '
+          'Guided page - press Listen to hear each one; it is kept with your '
+          'account, on every device. To try another voice just once, pick it '
+          'on the practice\'s start screen (and Make this my default, if you '
+          'like it). Or choose Phone voice for your phone\'s own. If a '
+          'recording cannot play, your '
           'phone\'s own voice reads that line instead. Under More practices '
           'on the Guided page there are free meditations with a real '
           'person\'s voice (UCLA Mindful, the Free Mindfulness Project); '

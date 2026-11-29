@@ -1728,6 +1728,8 @@ ROUNDS = [
     '.bak_ra35',
     # RA36, 29 Nov 2026 - Wellness Calm: the recorded voice for Guided.
     '.bak_ra36',
+    # RA37, 29 Nov 2026 - Calm: a choice of recorded voices, per person.
+    '.bak_ra37',
 ]
 
 

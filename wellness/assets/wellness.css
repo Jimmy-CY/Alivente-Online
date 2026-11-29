@@ -679,6 +679,10 @@ body.w-sheet-on { overflow: hidden; }
 .w-toggle input { width: 22px; height: 22px; flex: none; accent-color: var(--w-sage-deep); }
 .w-voice-sum { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; font-weight: 600; list-style: none; }
 .w-voice-sum::-webkit-details-marker { display: none; }
+/* RA37 - choose the recorded voice: a row per voice, its sample beside it. */
+.w-voice-opt { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; }
+.w-voice-pickone { display: flex; align-items: center; gap: 10px; cursor: pointer; flex: 1; }
+.w-voice-pickone input { width: 20px; height: 20px; accent-color: var(--w-sage-deep); }
 details[data-voice-box] > :not(summary) { margin-top: 12px; }
 .w-speaking { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--w-quiet); }
 .w-speaking i { display: inline-block; width: 3px; height: 10px; border-radius: 2px; background: var(--w-sage); }

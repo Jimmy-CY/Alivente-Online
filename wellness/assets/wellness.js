@@ -811,6 +811,43 @@
     });
   }
 
+  // RA37 - choose the recorded voice (kept in the person's profile), and
+  // hear a sample of each.
+  var vchoose = document.querySelector('[data-voice-choose]');
+  if (vchoose) {
+    vchoose.addEventListener('change', function (e) {
+      if (e.target.name !== 'calm_voice') return;
+      var saved = vchoose.querySelector('[data-voice-saved]');
+      calm.send(vchoose.getAttribute('data-url'), {voice: e.target.value})
+        .then(function () { if (saved) saved.hidden = false; })
+        .catch(function () { if (saved) { saved.hidden = false; saved.textContent = 'Could not save - try again when online.'; } });
+    });
+    vchoose.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-voice-sample]');
+      if (!b) return;
+      calm.hush();
+      calm.play(b.getAttribute('data-voice-sample'));
+    });
+  }
+
+  // RA37 - on a practice's start screen: try another voice for this
+  // session, or make it the default.
+  var vpick = document.querySelector('[data-session-voice]');
+  if (vpick) {
+    var mk = document.querySelector('[data-make-default]');
+    var said = document.querySelector('[data-default-saved]');
+    var dflt = vpick.getAttribute('data-default');
+    var shown = function () { if (mk) mk.hidden = (vpick.value === dflt); if (said) said.hidden = true; };
+    vpick.addEventListener('change', shown);
+    shown();
+    if (mk) mk.addEventListener('click', function (e) {
+      e.preventDefault();
+      calm.send(mk.getAttribute('data-url'), {voice: vpick.value})
+        .then(function () { dflt = vpick.value; vpick.setAttribute('data-default', dflt); mk.hidden = true; if (said) said.hidden = false; })
+        .catch(function () { if (said) { said.hidden = false; said.textContent = 'Could not save - try again when online.'; } });
+    });
+  }
+
   // The running session.
   var run = document.querySelector('[data-calm-run]');
   var dataEl = document.getElementById('calm-data');
@@ -957,6 +994,10 @@
       // A first, silent word inside the tap: some phones only allow speech
       // that a tap began.
       if (calm.synth) { try { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; calm.synth.speak(u); } catch (e) { /* fine */ } }
+      // RA37 - the voice chosen for this session (the default, or another
+      // just this once); 'phone' plays no recordings.
+      var vsel = document.querySelector('[data-session-voice]');
+      if (vsel && D.voices) D.clips = vsel.value === 'phone' ? [] : (D.voices[vsel.value] || []);
       // RA36 - and the recorded voice, for a Guided practice that has it.
       var firstClip = (D.clips || []).filter(Boolean)[0];
       if (firstClip) calm.wakePlayer(firstClip);

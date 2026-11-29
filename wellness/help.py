@@ -671,6 +671,8 @@ NOT_SCREENS = {
     'cycle_delete', 'tip_seen', 'manifest', 'service_worker', 'asset',
     # RA36 - a recorded line of a Guided practice: a file, not a screen.
     'voice_clip',
+    # RA37 - the same, per voice; and keeping a person's choice of voice.
+    'voice_clip_of', 'calm_voice_set',
     'badges_seen', 'push_subscribe', 'push_unsubscribe', 'push_test',
     'calm_done', 'cycle_quick', 'session_calories',
     'exercise_delete', 'exercise_hide',

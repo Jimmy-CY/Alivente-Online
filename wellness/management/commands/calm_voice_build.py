@@ -1,18 +1,24 @@
 # -*- coding: utf-8 -*-
-"""calm_voice_build - RA36, 29 Nov 2026. Record the Guided practices once.
+"""calm_voice_build - RA36/RA37, 29 Nov 2026. Record the Guided practices once.
 
-Run on Demetri's own computer, during the one paid ElevenLabs month:
+Run on Demetri's own computer, during the one paid ElevenLabs month. Each
+voice gets a short name (letters only) and its own folder:
 
-    python manage.py calm_voice_build --voice <Voice ID>            (a dry run)
-    python manage.py calm_voice_build --voice <Voice ID> --apply    (records)
+    python manage.py calm_voice_build --name emily --label "Emily" --about "Calm, British" --voice <Voice ID>
+        (a dry run: lists the lines, no call, no cost)
+    python manage.py calm_voice_build --name emily --label "Emily" --about "Calm, British" --voice <Voice ID> --apply
+        (records them)
+    python manage.py calm_voice_build --name corinne --label "Corinne" --about "Soothing, soft and warm" --voice <Voice ID> --adopt
+        (RA37: moves RA36's first recordings into corinne/ - no call, no cost)
+    add --default to make a voice the one people start with.
 
 The API key is read from the environment variable ELEVENLABS_API_KEY and
 from nowhere else. It is never printed, logged, or written to a file.
 
 Only lines without a matching clip are recorded, so running it again costs
-nothing unless a line's words changed (--redo records them all again, e.g.
-for a different voice). The dry run makes no call at all: it says which
-lines would be recorded and how many characters that is.
+nothing unless a line's words changed (--redo records them all again).
+voices.json, beside the clips, keeps each voice's name and description; a
+voice is offered in Calm once all eight practices are recorded.
 
 Then push as usual (the new clips go with it), and cancel the month.
 """
@@ -66,16 +72,28 @@ class Command(BaseCommand):
     help = 'Record the Guided practices once with an ElevenLabs voice (dry run unless --apply).'
 
     def add_arguments(self, p):
-        p.add_argument('--voice', required=True, help='the ElevenLabs Voice ID (not secret)')
+        p.add_argument('--name', default='', help='a short name for the voice, letters only (its folder)')
+        p.add_argument('--label', default='', help='the name people see, e.g. Corinne')
+        p.add_argument('--about', default='', help='a few words people see, e.g. Soothing, soft and warm')
+        p.add_argument('--default', action='store_true', help='people start with this voice')
+        p.add_argument('--adopt', action='store_true', help='move RA36\'s first recordings into this voice')
+        p.add_argument('--voice', default='', help='the ElevenLabs Voice ID (not secret)')
         p.add_argument('--apply', action='store_true', help='record (without it: a dry run, no calls)')
         p.add_argument('--only', default='', help='practice keys, comma separated (default: all)')
         p.add_argument('--redo', action='store_true', help='record every line again (a new voice)')
         p.add_argument('--model', default=MODEL)
 
     def handle(self, *a, **o):
-        voice = o['voice'].strip()
+        slug = o['name'].strip().lower()
+        if not V.good_slug(slug):
+            raise CommandError('Give the voice a short --name, letters only (2 to 20), e.g. --name emily.')
+        book = V.manifest()
+        entry = next((v for v in book['voices'] if v.get('slug') == slug), None)
+        voice = (o['voice'] or (entry or {}).get('voice_id') or '').strip()
         if not voice.isalnum():
             raise CommandError('That does not look like a Voice ID (letters and numbers only).')
+        if o['adopt']:
+            return self.adopt(slug, voice, o, book, entry)
         only = [k.strip() for k in o['only'].split(',') if k.strip()]
         bad = [k for k in only if k not in C.GUIDED_BY_KEY]
         if bad:
@@ -87,12 +105,13 @@ class Command(BaseCommand):
                 continue
             lines = g['lines']
             for i, (_at, words) in enumerate(lines):
-                if o['redo'] or not os.path.isfile(V.clip_path(g['key'], i, words)):
+                if o['redo'] or not os.path.isfile(V.clip_path(g['key'], i, words, slug)):
                     before = lines[i - 1][1] if i else ''
                     after = lines[i + 1][1] if i + 1 < len(lines) else ''
                     todo.append((g, i, words, before, after))
         chars = sum(len(t[2]) for t in todo)
-        self.stdout.write('%d line(s) to record, %d characters.' % (len(todo), chars))
+        self.stdout.write('Voice "%s" (%s): %d line(s) to record, %d characters.'
+                          % (o['label'] or (entry or {}).get('name') or slug, slug, len(todo), chars))
         if not o['apply']:
             for g, i, words, _b, _f in todo[:200]:
                 self.stdout.write('  %s %02d  %s' % (g['key'], i, words[:70]))
@@ -115,20 +134,60 @@ class Command(BaseCommand):
                 raise CommandError('ElevenLabs said %d on %s line %d.' % (e.code, g['key'], i))
             except urllib.error.URLError as e:
                 raise CommandError('Could not reach ElevenLabs (%s). %d recorded so far.' % (e.reason, done))
-            folder = os.path.join(V.VOICE_DIR, g['key'])
-            os.makedirs(folder, exist_ok=True)
-            with open(V.clip_path(g['key'], i, words), 'wb') as f:
+            where = os.path.join(V.folder(slug), g['key'])
+            os.makedirs(where, exist_ok=True)
+            with open(V.clip_path(g['key'], i, words, slug), 'wb') as f:
                 f.write(data)
             done += 1
             self.stdout.write('  recorded %s %02d (%d KB)' % (g['key'], i, len(data) // 1024))
             time.sleep(0.4)
         gone = 0
         for g in C.GUIDED:
-            for f in V.stale(g['key']):
-                os.remove(os.path.join(V.VOICE_DIR, g['key'], f))
+            for f in V.stale(g['key'], slug):
+                os.remove(os.path.join(V.folder(slug), g['key'], f))
                 gone += 1
-        cov = V.coverage()
+        self.remember(slug, voice, o, book, entry)
+        cov = V.coverage(slug)
         full = sum(1 for h, n in cov.values() if h == n)
         self.stdout.write('Done: %d recorded, %d old clip(s) removed. %d of %d practices fully recorded.'
                           % (done, gone, full, len(cov)))
         self.stdout.write('Next: push as usual - the new clips in wellness/assets/voice go with it.')
+
+    def remember(self, slug, voice, o, book, entry):
+        """Keep the voice in voices.json: its name, words, ID and model."""
+        if entry is None:
+            entry = {'slug': slug}
+            book['voices'].append(entry)
+        entry['name'] = o['label'].strip()[:40] or entry.get('name') or slug.title()
+        entry['about'] = o['about'].strip()[:80] or entry.get('about', '')
+        entry['voice_id'] = voice
+        entry['model'] = o['model']
+        if o['default'] or not book.get('default'):
+            book['default'] = slug
+        V.save_manifest(book)
+
+    def adopt(self, slug, voice, o, book, entry):
+        """RA37 - RA36's first recordings sat straight under assets/voice:
+        move them into this voice's folder. No call, nothing to pay."""
+        import shutil
+        moved = 0
+        for g in C.GUIDED:
+            src = os.path.join(V.VOICE_DIR, g['key'])
+            if not os.path.isdir(src):
+                continue
+            dst = os.path.join(V.folder(slug), g['key'])
+            os.makedirs(dst, exist_ok=True)
+            for f in os.listdir(src):
+                if V.NAME.match(f):
+                    shutil.move(os.path.join(src, f), os.path.join(dst, f))
+                    moved += 1
+            if not os.listdir(src):
+                os.rmdir(src)
+        if not o['apply'] and not moved and not entry:
+            self.stdout.write('Nothing to adopt: no first recordings under wellness/assets/voice.')
+        self.remember(slug, voice, o, book, entry)
+        cov = V.coverage(slug)
+        full = sum(1 for h, n in cov.values() if h == n)
+        self.stdout.write('Adopted: %d clip(s) moved into %s/. %d of %d practices fully recorded.'
+                          % (moved, slug, full, len(cov)))
+        self.stdout.write('Next: push as usual - the move goes with it.')

@@ -11,7 +11,7 @@
 <div>
   <h1 class="w-title">Guided</h1>
   {# RA36 - the recorded voice, once the practices have it #}
-  <p class="w-quiet" style="margin:6px 0 0">{% if recorded %}Spoken by a calm, recorded voice.{% else %}Spoken by your phone's voice.{% endif %} Earphones help.</p>
+  <p class="w-quiet" style="margin:6px 0 0">{% if recorded %}Spoken by {{ mine_name }}, a calm, recorded voice.{% else %}Spoken by your phone's voice.{% endif %} Earphones help.</p>
 </div>
 <div class="w-list">
   {% for g in practices %}
@@ -21,6 +21,25 @@
   </a>
   {% endfor %}
 </div>
+
+{% if offer %}
+{# RA37 - choose the voice: each recorded voice with a sample, or the phone's own. Kept in this person's profile. #}
+<div class="w-card" data-voice-choose data-url="{% url 'wellness:calm_voice_set' %}">
+  {% csrf_token %}
+  <span class="w-label">Your default voice</span>
+  <p class="w-quiet w-small" style="margin:0">Tick one to make it your default for every practice. To try another just once, pick it on the practice's start screen.</p>
+  {% for v in offer %}
+  <div class="w-voice-opt">
+    <label class="w-voice-pickone"><input type="radio" name="calm_voice" value="{{ v.slug }}"{% if v.on %} checked{% endif %}> <span><strong>{{ v.name }}</strong>{% if v.about %} <span class="w-quiet w-small">&middot; {{ v.about }}</span>{% endif %}</span></label>
+    {% if v.sample %}<button type="button" class="w-btn ghost" data-voice-sample="{{ v.sample }}" aria-label="Listen to {{ v.name }}">&#9654; Listen</button>{% endif %}
+  </div>
+  {% endfor %}
+  <div class="w-voice-opt">
+    <label class="w-voice-pickone"><input type="radio" name="calm_voice" value="phone"{% if phone_on %} checked{% endif %}> <span><strong>Phone voice</strong> <span class="w-quiet w-small">&middot; your phone's own, set below</span></span></label>
+  </div>
+  <p class="w-quiet w-small" style="margin:0" data-voice-saved hidden>Saved as your default. It is kept with your account, on every device.</p>
+</div>
+{% endif %}
 
 {# RA36 - more practices with a real person's voice: free, shared by their makers, linked (not copied). #}
 <div>

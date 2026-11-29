@@ -15,7 +15,7 @@ from django.views.decorators.http import require_POST
 from . import calm as C
 from . import voice as VO
 from .models import Habit
-from .views import wellness_view
+from .views import _profile, wellness_view
 
 # A session finished without a connection is sent when Calm next opens;
 # one older than this is let go.
@@ -73,12 +73,34 @@ def sit(request):
 
 @wellness_view
 def guided(request):
+    # RA37 - the recorded voices on offer, and this person's choice.
+    mine = VO.chosen(_profile(request.user).prefs)
+    offer = [dict(v, sample=VO.sample(v['slug']), on=(v['slug'] == mine)) for v in VO.voices()]
     return render(request, 'wellness/calm_guided.html', {
         'tab': 'calm', 'practices': C.GUIDED,
-        # RA36 - the recorded voice, when every practice has it.
-        'recorded': all(VO.recorded(g) for g in C.GUIDED),
+        'recorded': mine != VO.PHONE,
+        'offer': offer, 'phone_on': mine == VO.PHONE,
+        'mine_name': next((v['name'] for v in offer if v['on']), ''),
         'more': VO.MORE,
     })
+
+
+@wellness_view
+@require_POST
+def voice_set(request):
+    """RA37 - keep this person's voice for Guided: a recorded voice's
+    short name, or 'phone'. Kept in their Wellness profile, so it follows
+    them from phone to computer."""
+    want = (request.POST.get('voice') or '').strip()
+    slugs = [v['slug'] for v in VO.voices()]
+    if want != VO.PHONE and want not in slugs:
+        return HttpResponseBadRequest('no such voice')
+    prof = _profile(request.user)
+    prefs = dict(prof.prefs or {})
+    prefs['calm_voice'] = want
+    prof.prefs = prefs
+    prof.save(update_fields=['prefs', 'updated_at'])
+    return JsonResponse({'ok': True, 'voice': want})
 
 
 @wellness_view
@@ -86,14 +108,21 @@ def practice(request, key):
     g = C.GUIDED_BY_KEY.get(key)
     if not g:
         raise Http404('no such practice')
+    mine = VO.chosen(_profile(request.user).prefs)          # RA37
+    # RA37 - Demetri: "The user must have the ability to choose a voice, but
+    # also to set that voice as default." Every voice's clips go with the
+    # page, so another can be tried for this session; the default is theirs.
+    offer = VO.voices()
     return render(request, 'wellness/calm_practice.html', {
-        'tab': 'calm', 'g': g, 'recorded': VO.recorded(g),
+        'tab': 'calm', 'g': g, 'recorded': mine != VO.PHONE and VO.recorded(g, mine),
+        'offer': offer, 'mine': mine, 'phone': VO.PHONE,
         'calm_data': {'kind': 'guided', 'key': g['key'], 'name': g['name'],
                       'seconds': g['minutes'] * 60,
                       'lines': [[at, words] for at, words in g['lines']],
                       # RA36 - the recorded voice, line by line (None: the
                       # phone reads that line).
-                      'clips': VO.clips_for(g)},
+                      'clips': VO.clips_for(g, mine),
+                      'voices': {v['slug']: VO.clips_for(g, v['slug']) for v in offer}},
     })
 
 

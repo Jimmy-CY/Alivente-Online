@@ -1174,6 +1174,20 @@ def voice_clip(request, key, name):
     return resp
 
 
+def voice_clip_of(request, slug, key, name):
+    """RA37 - one recorded line in one of the voices (its own folder)."""
+    from . import voice as VO
+    if not VO.good_slug(slug) or not VO.KEY.match(key) or not VO.NAME.match(name):
+        raise Http404
+    path = os.path.join(VO.folder(slug), key, name)
+    if not os.path.isfile(path):
+        raise Http404
+    with open(path, 'rb') as f:
+        resp = HttpResponse(f.read(), content_type='audio/mpeg')
+    resp['Cache-Control'] = 'public, max-age=31536000, immutable'
+    return resp
+
+
 def asset(request, name):
     if name not in ASSET_TYPES:
         raise Http404
