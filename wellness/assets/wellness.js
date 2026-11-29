@@ -641,7 +641,47 @@
       return v.name.replace(/\s*\(.*?\)\s*/g, ' ').replace(/^(Google|Microsoft|Samsung)\s+/i, '').trim() || v.name;
     }
     var talk = 0;
-    function hush() { talk++; if (synth) synth.cancel(); }
+    // RA36 - the recorded voice: one <audio>, reused line after line (a
+    // phone lets it play on once a tap has started it).
+    var player = ('Audio' in window) ? new Audio() : null;
+    if (player) player.preload = 'auto';
+    function hush() {
+      talk++;
+      if (synth) synth.cancel();
+      if (player) { try { player.pause(); } catch (e) { /* fine */ } }
+    }
+    // Play one recorded line. Resolves when it has finished - or, if it
+    // cannot be played, with false (the caller then reads it aloud).
+    function play(url) {
+      var me = ++talk;
+      if (!player || !url) return Promise.resolve(false);
+      return new Promise(function (done) {
+        var over = false;
+        function end(ok) { if (over) return; over = true; clearTimeout(guard); player.onended = player.onerror = null; done(ok); }
+        // A clip is never longer than a minute: a stop-watch in case
+        // 'ended' never comes.
+        var guard = setTimeout(function () { end(true); }, 60000);
+        player.onended = function () { end(true); };
+        player.onerror = function () { end(false); };
+        try {
+          player.src = url;
+          var p = player.play();
+          if (p && p.catch) p.catch(function () { end(me === talk ? false : true); });
+        } catch (e) { end(false); }
+      });
+    }
+    // Inside the tap that starts a session: let the recorded voice play
+    // later on phones that only allow sound a tap began.
+    function wakePlayer(url) {
+      if (!player || !url) return;
+      try {
+        player.muted = true;
+        player.src = url;
+        var p = player.play();
+        var back = function () { try { player.pause(); } catch (e) { /* fine */ } player.muted = false; };
+        if (p && p.then) p.then(back, back); else back();
+      } catch (e) { player.muted = false; }
+    }
     // One line, sentence by sentence: Android can cut a long utterance off.
     // Resolves when it has been said (or could not be).
     function say(text) {
@@ -718,7 +758,7 @@
       q.forEach(function (item) { send(url, item).catch(function () { var r = load('queue', []); r.push(item); keep('queue', r); }); });
     }
     return {load: load, keep: keep, synth: synth, english: english, voice: voice, label: label,
-            say: say, hush: hush, bell: bell, wakeAudio: wakeAudio, stayAwake: stayAwake,
+            say: say, play: play, wakePlayer: wakePlayer, player: player, hush: hush, bell: bell, wakeAudio: wakeAudio, stayAwake: stayAwake,
             buzz: buzz, clock: clock, today: today, send: send, flush: flush};
   })();
 
@@ -821,8 +861,9 @@
       var el = $('[data-calm-voice-state]');
       if (!el) return;
       if (D.kind === 'sit' || !S) { el.textContent = ''; return; }
-      var on = S && S.voice && calm.synth;
-      el.innerHTML = on ? '<i></i><i></i><i></i> Voice on' : (calm.synth ? 'Voice off' : 'Words on screen');
+      var can = calm.synth || (D.clips || []).some(Boolean);   // RA36 - or recorded
+      var on = S && S.voice && can;
+      el.innerHTML = on ? '<i></i><i></i><i></i> Voice on' : (can ? 'Voice off' : 'Words on screen');
       el.classList.toggle('is-on', !!on);
     }
 
@@ -887,10 +928,21 @@
         $('[data-guided-line]').textContent = words;
         var next = lines[S.line + 1];
         $('[data-guided-next]').textContent = next ? next[1].split(' ').slice(0, 6).join(' ') + '…' : '';
-        if (S.voice && calm.synth) {
+        // RA36 - the recorded line when there is one; the phone's voice
+        // when there is not, or when it will not play.
+        var clip = (D.clips || [])[S.line];
+        if (S.voice && (clip || calm.synth)) {
           S.talking = true;
           var mine = S.id;
-          calm.say(words).then(function () { if (S && S.id === mine) S.talking = false; });
+          var said = function () { if (S && S.id === mine) S.talking = false; };
+          if (clip) {
+            calm.play(clip).then(function (ok) {
+              if (ok || !S || S.id !== mine || !S.since) { said(); return; }
+              if (calm.synth) calm.say(words).then(said); else said();
+            });
+          } else {
+            calm.say(words).then(said);
+          }
         }
       }
       if (gone() >= S.planned && S.line >= lines.length - 1 && !S.talking) { finish(true); return; }
@@ -905,6 +957,9 @@
       // A first, silent word inside the tap: some phones only allow speech
       // that a tap began.
       if (calm.synth) { try { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; calm.synth.speak(u); } catch (e) { /* fine */ } }
+      // RA36 - and the recorded voice, for a Guided practice that has it.
+      var firstClip = (D.clips || []).filter(Boolean)[0];
+      if (firstClip) calm.wakePlayer(firstClip);
       var planned = D.kind === 'guided' ? D.seconds + LEAD
                   : parseInt(c.minutes || '2', 10) * 60;
       S = {id: Date.now(), choices: c, planned: planned, banked: 0, since: now(), key: null,
@@ -923,7 +978,7 @@
         $('[data-guided-line]').textContent = 'Settle in…';
         $('[data-guided-next]').textContent = '';
         var mute = $('[data-calm-mute]');
-        if (mute) { mute.setAttribute('aria-pressed', String(!S.voice)); mute.textContent = S.voice ? 'Words only' : 'Voice on'; mute.hidden = !calm.synth; }
+        if (mute) { mute.setAttribute('aria-pressed', String(!S.voice)); mute.textContent = S.voice ? 'Words only' : 'Voice on'; mute.hidden = !calm.synth && !firstClip; }
       }
       $('[data-calm-pause]').textContent = 'Pause';
       $('[data-calm-stage]').hidden = false;

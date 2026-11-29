@@ -359,6 +359,15 @@ HOWTO = [
           'in the phone\'s Settings, General management, Text-to-speech: '
           'choose Google, then Install voice data, English, and pick a '
           'female voice. Earphones help.'},
+    # RA36, 29 Nov 2026 - the recorded voice, and more practices.
+    {'q': 'Whose voice reads the Guided practices?',
+     'a': 'A calm, natural voice, recorded once for Wellness and kept with '
+          'the app - so it sounds the same on every phone, and nothing is '
+          'sent anywhere while you listen. If a recording cannot play, your '
+          'phone\'s own voice reads that line instead. Under More practices '
+          'on the Guided page there are free meditations with a real '
+          'person\'s voice (UCLA Mindful, the Free Mindfulness Project); '
+          'they open in your browser.'},
     {'q': 'Can Calm tick a habit?',
      'a': 'Yes. Edit the habit and under "Tick it for me" choose "When I '
           'spend time in Calm". A minutes habit counts your Calm minutes '

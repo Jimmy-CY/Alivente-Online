@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from . import calm as C
+from . import voice as VO
 from .models import Habit
 from .views import wellness_view
 
@@ -74,6 +75,9 @@ def sit(request):
 def guided(request):
     return render(request, 'wellness/calm_guided.html', {
         'tab': 'calm', 'practices': C.GUIDED,
+        # RA36 - the recorded voice, when every practice has it.
+        'recorded': all(VO.recorded(g) for g in C.GUIDED),
+        'more': VO.MORE,
     })
 
 
@@ -83,10 +87,13 @@ def practice(request, key):
     if not g:
         raise Http404('no such practice')
     return render(request, 'wellness/calm_practice.html', {
-        'tab': 'calm', 'g': g,
+        'tab': 'calm', 'g': g, 'recorded': VO.recorded(g),
         'calm_data': {'kind': 'guided', 'key': g['key'], 'name': g['name'],
                       'seconds': g['minutes'] * 60,
-                      'lines': [[at, words] for at, words in g['lines']]},
+                      'lines': [[at, words] for at, words in g['lines']],
+                      # RA36 - the recorded voice, line by line (None: the
+                      # phone reads that line).
+                      'clips': VO.clips_for(g)},
     })
 
 

@@ -1157,6 +1157,23 @@ self.addEventListener('notificationclick', e => {
     return resp
 
 
+def voice_clip(request, key, name):
+    """RA36 - one recorded line of a Guided practice (wellness/voice.py).
+    The names are checked against a strict shape: nothing outside the
+    voice folder can be asked for. Clips never change under a name (the
+    name carries a hash of the words), so they keep for a year."""
+    from . import voice as VO
+    if not VO.KEY.match(key) or not VO.NAME.match(name):
+        raise Http404
+    path = os.path.join(VO.VOICE_DIR, key, name)
+    if not os.path.isfile(path):
+        raise Http404
+    with open(path, 'rb') as f:
+        resp = HttpResponse(f.read(), content_type='audio/mpeg')
+    resp['Cache-Control'] = 'public, max-age=31536000, immutable'
+    return resp
+
+
 def asset(request, name):
     if name not in ASSET_TYPES:
         raise Http404

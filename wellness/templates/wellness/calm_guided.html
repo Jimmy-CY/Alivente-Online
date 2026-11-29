@@ -10,7 +10,8 @@
 {% endcomment %}
 <div>
   <h1 class="w-title">Guided</h1>
-  <p class="w-quiet" style="margin:6px 0 0">Spoken by your phone's voice. Earphones help.</p>
+  {# RA36 - the recorded voice, once the practices have it #}
+  <p class="w-quiet" style="margin:6px 0 0">{% if recorded %}Spoken by a calm, recorded voice.{% else %}Spoken by your phone's voice.{% endif %} Earphones help.</p>
 </div>
 <div class="w-list">
   {% for g in practices %}
@@ -21,8 +22,23 @@
   {% endfor %}
 </div>
 
+{# RA36 - more practices with a real person's voice: free, shared by their makers, linked (not copied). #}
+<div>
+  <h2 class="w-label" style="margin:6px 0 0">More practices</h2>
+  <p class="w-quiet w-small" style="margin:4px 0 0">Free, with a real person's voice. They open in your browser.</p>
+</div>
+<div class="w-list">
+  {% for m in more %}
+  <a class="w-row" href="{{ m.url }}" target="_blank" rel="noopener">
+    <span class="w-row-main"><span class="w-row-name">{{ m.name }}</span><span class="w-row-sub">{{ m.sub }} · {{ m.by }}</span></span>
+    <span class="w-row-side" aria-hidden="true">&#8599;</span>
+  </a>
+  {% endfor %}
+</div>
+
 <details class="w-card" data-voice-box id="voice">
-  <summary class="w-voice-sum"><span>Voice</span><span class="w-quiet w-small" data-voice-name>Your phone's voice</span></summary>
+  <summary class="w-voice-sum"><span>{% if recorded %}Phone voice{% else %}Voice{% endif %}</span><span class="w-quiet w-small" data-voice-name>Your phone's voice</span></summary>
+  {% if recorded %}<p class="w-quiet w-small" style="margin:0">The guided practices use the recorded voice. Your phone's voice still says the In and Out in Breathe, and reads a guided line if its recording cannot play.</p>{% endif %}
   <p class="w-quiet w-small" style="margin:0" data-voice-none hidden>This phone cannot read aloud in Wellness. The practices still run, with the words on screen.</p>
   <label style="display:flex;flex-direction:column;gap:6px" data-voice-pick>
     <span class="w-label">Choose a voice</span>

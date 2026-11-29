@@ -669,6 +669,8 @@ NOT_SCREENS = {
     'routine_delete', 'session_start', 'set_add', 'session_finish',
     'session_delete', 'set_save', 'set_delete', 'cycle_export',
     'cycle_delete', 'tip_seen', 'manifest', 'service_worker', 'asset',
+    # RA36 - a recorded line of a Guided practice: a file, not a screen.
+    'voice_clip',
     'badges_seen', 'push_subscribe', 'push_unsubscribe', 'push_test',
     'calm_done', 'cycle_quick', 'session_calories',
     'exercise_delete', 'exercise_hide',

@@ -1726,6 +1726,8 @@ ROUNDS = [
     '.bak_ra34',
     # RA35, 28 Nov 2026 - Secret Santa: required fields; date, time and place later.
     '.bak_ra35',
+    # RA36, 29 Nov 2026 - Wellness Calm: the recorded voice for Guided.
+    '.bak_ra36',
 ]
 
 

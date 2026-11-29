@@ -119,4 +119,6 @@ urlpatterns = [
     path('app/manifest.webmanifest', views.manifest, name='manifest'),
     path('app/sw.js', views.service_worker, name='service_worker'),
     path('app/<str:name>', views.asset, name='asset'),
+    # RA36 - the recorded voice for Guided, one clip per line.
+    path('app/voice/<str:key>/<str:name>', views.voice_clip, name='voice_clip'),
 ]
