@@ -1732,6 +1732,8 @@ ROUNDS = [
     '.bak_ra37',
     # RA38, 30 Nov 2026 - the phone app fetches the new Calm script.
     '.bak_ra38',
+    # RA39, 30 Nov 2026 - the new-lease upload reminder: 5 days out, until uploaded.
+    '.bak_ra39',
 ]
 
 

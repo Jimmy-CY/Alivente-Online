@@ -6,7 +6,9 @@ Run nightly (also supports --force and --dry-run). In order it:
   2. Gathers vacant properties, expiring/declined lease renewals, and
      overdue invoices, then emails a consolidated property-management report
   3. Emails separate notifications for expiring passports/IDs (1st & 15th
-     only, per workspace), new leases to upload, today's celebrations, and
+     only, per workspace), new leases to upload (daily from 5 days before
+     the lease ends, until the next one is uploaded - RA39), today's
+     celebrations, and
      yesterday's issue comments
 
 Email sending: most notifications build their MIME message inline and send
@@ -581,37 +583,66 @@ class Command(BaseCommand):
             logger.error(f'Error getting expiring passports: {e}', exc_info=True)
             return []
 
-    def get_new_leases_to_upload(self):
-        """Get tenants with renewal status 'new_lease_signed' where lease end date is today"""
-        today = date.today()
+    # RA39, 30 Nov 2026 - Demetri: "we can make it go out like 5 days
+    # before the end of the period (every day), unless a new lease is
+    # captured and a new lease agreement uploaded." Until RA39 this read
+    # only the ending lease, on its last day, and never looked for the
+    # next one - so it went out for leases already renewed and uploaded.
+    # A lease marked New Lease Signed is listed every day from five days
+    # before it ends up to its end date (a lease ending 30 Nov: 25-30
+    # Nov), unless the same property has a lease starting on or after
+    # that end date with its signed agreement uploaded.
+    UPLOAD_REMINDER_DAYS = 5
 
+    def get_new_leases_to_upload(self, today=None):
+        """Leases marked New Lease Signed that end within the next
+        UPLOAD_REMINDER_DAYS days (or today) and whose next lease is not
+        yet captured with its agreement uploaded."""
+        from pages.models import tenant as Tenant
+        today = today or date.today()
+        last = today + timedelta(days=self.UPLOAD_REMINDER_DAYS)
         try:
-            with connection.cursor() as cursor:
-                cursor.execute("""
-                    SELECT prop.prop_name, prop.prop_country, tenant.tenant_name,
-                           tenant.tenant_lease_end_date
-                    FROM railway.tenant
-                    JOIN railway.prop ON prop.prop_id = tenant.prop_id
-                    WHERE tenant.tenant_current = 'Yes'
-                    AND tenant.tenant_renewal_status = 'new_lease_signed'
-                    AND tenant.tenant_lease_end_date = %s
-                    ORDER BY prop.prop_country ASC, prop.prop_name ASC
-                """, [today])
-
-                lease_rows = cursor.fetchall()
-
-                leases_to_upload = []
-                for row in lease_rows:
-                    leases_to_upload.append({
-                        'prop_name': row[0],
-                        'prop_country': row[1],
-                        'tenant_name': row[2],
-                        'lease_end_date': row[3].strftime('%Y-%m-%d')
-                    })
-
-                self.stdout.write(f'Found {len(leases_to_upload)} new lease(s) that need to be uploaded today')
-                return leases_to_upload
-
+            ending = (Tenant.objects.select_related('prop')
+                      .filter(tenant_renewal_status='new_lease_signed',
+                              tenant_lease_end_date__gte=today,
+                              tenant_lease_end_date__lte=last)
+                      .order_by('prop__prop_country', 'prop__prop_name',
+                                'tenant_lease_end_date'))
+            leases_to_upload = []
+            for t in ending:
+                end = t.tenant_lease_end_date
+                nxt = list(Tenant.objects
+                           .filter(prop_id=t.prop_id,
+                                   tenant_lease_start_date__gte=end)
+                           .exclude(pk=t.pk)
+                           .order_by('tenant_lease_start_date'))
+                if any(n.tenant_lease_agreement for n in nxt):
+                    continue          # captured and uploaded - nothing to do
+                days = (end - today).days
+                if nxt:
+                    n = nxt[0]
+                    state = ('New lease captured (%s to %s) - the signed '
+                             'agreement is not uploaded yet' % (
+                                 n.tenant_lease_start_date.strftime('%d %b %Y') if n.tenant_lease_start_date else '?',
+                                 n.tenant_lease_end_date.strftime('%d %b %Y') if n.tenant_lease_end_date else '?'))
+                else:
+                    state = ('New lease not captured yet, and its signed '
+                             'agreement not uploaded')
+                leases_to_upload.append({
+                    'prop_name': t.prop.prop_name if t.prop_id else '',
+                    'prop_country': t.prop.prop_country if t.prop_id else '',
+                    'tenant_name': t.tenant_name,
+                    'lease_end_date': end.strftime('%Y-%m-%d'),
+                    'ends_label': end.strftime('%d %b %Y'),
+                    'days_left': days,
+                    'when': ('ENDS TODAY' if days == 0 else
+                             'ends tomorrow' if days == 1 else
+                             'ends in %d days' % days),
+                    'state': state,
+                })
+            self.stdout.write(f'Found {len(leases_to_upload)} lease(s) ending within '
+                              f'{self.UPLOAD_REMINDER_DAYS} days without their new lease uploaded')
+            return leases_to_upload
         except Exception as e:
             self.stdout.write(f'❌ Error getting new leases to upload: {e}')
             logger.error(f'Error getting new leases to upload: {e}', exc_info=True)
@@ -916,55 +947,58 @@ class Command(BaseCommand):
             if recipients['cc']:
                 msg['Cc'] = format_email_recipients_for_header(recipients['cc'])
 
-            # Determine correct grammar
-            lease_word = "Lease" if lease_count == 1 else "Leases"
+            # RA39 - a reminder from five days out; URGENT on the last day.
+            urgent = any(l.get('days_left', 0) <= 0 for l in new_leases_to_upload)
             agreement_word = "Agreement" if lease_count == 1 else "Agreements"
+            msg['Subject'] = (f"{'URGENT' if urgent else 'Reminder'}: Upload New Lease "
+                              f"{agreement_word} ({lease_count})")
+            these = "This lease ends" if lease_count == 1 else "These leases end"
+            intro = (f"{these} within the next {self.UPLOAD_REMINDER_DAYS} days and "
+                     f"{'is' if lease_count == 1 else 'are'} marked New Lease Signed, but the "
+                     f"new lease and its signed agreement are not in the system yet:")
+            steps = [
+                'Go to Tenants and click Add New.',
+                'Capture the new lease for the property: tenant, lease start and end dates, rent, deposit and renewal details. Save.',
+                'Go to Administration &rarr; Manage Lease Agreements and upload the signed agreement to the new lease.',
+            ]
+            tail = ("This reminder is sent every day until the new lease is captured and its "
+                    "agreement uploaded, up to the day the current lease ends.")
 
-            msg['Subject'] = f"URGENT: Upload New {lease_word} {agreement_word} ({lease_count})"
-
-            # Build HTML email body
-            html_body = f"""
+            html_body = """
             <html>
             <head>
             <style>
-            p {{ margin: 0; padding: 0; }}
-            ul {{ margin: 0; padding: 0; padding-left: 20px; }}
-            li {{ margin: 0; padding: 0; margin-bottom: 15px; }}
-            .urgent {{ color: #cc0000; font-weight: bold; }}
+            p { margin: 0; padding: 0; }
+            ul { margin: 0; padding: 0; padding-left: 20px; }
+            li { margin: 0; padding: 0; margin-bottom: 15px; }
+            .urgent { color: #cc0000; font-weight: bold; }
             </style>
             </head>
             <body>
                 <p>Dear User,</p>
                 <br>
                 <p><b><u class="urgent">NEW LEASE AGREEMENT UPLOAD REQUIRED:</u></b></p>
-                <p>The following {"lease has" if lease_count == 1 else "leases have"} ended today and {"a new lease agreement needs" if lease_count == 1 else "new lease agreements need"} to be uploaded to the system:</p>
+                <p>""" + intro + """</p>
                 <br>
                 <ul>"""
-
             for lease in new_leases_to_upload:
+                when = lease.get('when', '')
+                cls = ' class="urgent"' if lease.get('days_left', 0) <= 0 else ''
                 html_body += f"""
                 <li>
                     <b>{lease['prop_name']} ({lease['prop_country']})</b><br>
                     Tenant: {lease['tenant_name']}<br>
-                    Previous Lease End Date: {lease['lease_end_date']}<br>
-                    <span class="urgent">⚠️ NEW LEASE AGREEMENT MUST BE UPLOADED TODAY</span>
+                    Current lease ends: {lease.get('ends_label', lease['lease_end_date'])} - <span{cls}>{when}</span><br>
+                    {lease.get('state', '')}
                 </li>"""
-
             html_body += """
                 </ul>
                 <br>
                 <p><b>ACTION REQUIRED:</b></p>
-                <p>Please log into the Alivente Online System at <a href="https://alivente.online">alivente.online</a> and upload the new lease agreement document(s) immediately.</p>
+                <p>Please log into <a href="https://alivente.online">alivente.online</a>:</p>
+                <ol>""" + ''.join('<li>%s</li>' % s for s in steps) + """</ol>
                 <br>
-                <p><b>Steps to Upload:</b></p>
-                <ol>
-                    <li>Navigate to the Tenants section</li>
-                    <li>Find the tenant listed above</li>
-                    <li>Click on "Edit Tenant"</li>
-                    <li>Update the Lease Start Date, Lease End Date, Deposit, Rental and Renewal Status</li>            
-                    <li>Save the changes</li>
-                    <li>Upload the new lease agreement in the "Administration --> Manage Lease Agreements" module</li>
-                </ol>
+                <p>""" + tail + """</p>
                 <br>
                 <p>Best regards,<br>
                 Alivente Property Management System<br>
@@ -973,38 +1007,16 @@ class Command(BaseCommand):
             </html>
             """
 
-            # Create plain text version
-            text_body = f"""Dear User,
-
-NEW LEASE AGREEMENT UPLOAD REQUIRED:
-
-The following {"lease has" if lease_count == 1 else "leases have"} ended today and {"a new lease agreement needs" if lease_count == 1 else "new lease agreements need"} to be uploaded to the system:
-
-"""
-
+            text_body = "Dear User,\n\nNEW LEASE AGREEMENT UPLOAD REQUIRED:\n\n" + intro + "\n\n"
             for lease in new_leases_to_upload:
-                text_body += f"""
-- {lease['prop_name']} ({lease['prop_country']})
-  Tenant: {lease['tenant_name']}
-  Previous Lease End Date: {lease['lease_end_date']}
-  ⚠️ NEW LEASE AGREEMENT MUST BE UPLOADED TODAY
-
-"""
-
-            text_body += """ACTION REQUIRED:
-Please log into the Alivente Online System at alivente.online and upload the new lease agreement document(s) immediately.
-
-Steps to Upload:
-1. Navigate to the Tenants section
-2. Find the tenant listed above
-3. Click on "Edit Tenant"
-4. Update the Lease Start Date, Lease End Date, Deposit, Rental and Renewal Status
-5. Save the changes
-6. Upload the new lease agreement in the "Administration --> Manage Lease Agreements" module
-
-Best regards,
-Alivente Property Management System
-Automated Lease Management"""
+                text_body += (f"- {lease['prop_name']} ({lease['prop_country']})\n"
+                              f"  Tenant: {lease['tenant_name']}\n"
+                              f"  Current lease ends: {lease.get('ends_label', lease['lease_end_date'])} - {lease.get('when', '')}\n"
+                              f"  {lease.get('state', '')}\n\n")
+            text_body += "ACTION REQUIRED:\nPlease log into alivente.online:\n"
+            for i, s in enumerate(steps, 1):
+                text_body += "%d. %s\n" % (i, s.replace('&rarr;', '-->'))
+            text_body += "\n" + tail + "\n\nBest regards,\nAlivente Property Management System\nAutomated Lease Management"
 
             # Attach both HTML and plain text versions
             part1 = MIMEText(text_body, 'plain')
