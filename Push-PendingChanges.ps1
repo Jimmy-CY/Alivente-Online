@@ -3431,7 +3431,9 @@ $suites = @(
     # RA36, 29 Nov 2026 - Wellness Calm: the recorded voice for Guided.
     'test_ra36_calm_voice.py',
     # RA37, 29 Nov 2026 - Calm: a choice of recorded voices, per person.
-    'test_ra37_calm_voices.py'
+    'test_ra37_calm_voices.py',
+    # RA38, 30 Nov 2026 - the phone app fetches the new Calm script.
+    'test_ra38_fresh_script.py'
 )
 # NUMBER EVERY SUITE AS IT RUNS - Demetri, 1 Oct 2026: "for every check of
 # the 203, it shows 1/203 and then name for the first one... This way I can

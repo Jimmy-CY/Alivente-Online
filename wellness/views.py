@@ -1074,7 +1074,12 @@ def manifest(request):
 # PT-2, 12 Nov 2026 - the card's lines and the recipe page.
 # PT-4, 13 Nov 2026 - the greeting page.
 # CY-5, 17 Nov 2026 - the Cycle Tracker redesign.
-SW_VERSION = 'wl26-1'
+# RA38, 30 Nov 2026 - RA36 and RA37 changed the script without moving
+# this, so Cloudflare (in front of the site) and the phone app kept
+# serving the old one - no Listen, no voice choice - even after a hard
+# reload. A new version is a new address, which nothing has cached.
+# test_ra38_fresh_script.py now pins the files to the version.
+SW_VERSION = 'wl27-1'
 
 
 def service_worker(request):

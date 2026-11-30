@@ -369,7 +369,8 @@ HOWTO = [
           'on the practice\'s start screen (and Make this my default, if you '
           'like it). Or choose Phone voice for your phone\'s own. If a '
           'recording cannot play, your '
-          'phone\'s own voice reads that line instead. Under More practices '
+          'phone\'s own voice reads that line instead. If Listen is silent, '
+          'check your phone is not on silent and the volume is up. Under More practices '
           'on the Guided page there are free meditations with a real '
           'person\'s voice (UCLA Mindful, the Free Mindfulness Project); '
           'they open in your browser.'},
