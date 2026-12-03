@@ -134,10 +134,11 @@ GUIDE = {
         fail=[("Y", "write Yes"), ("TRUE", "write Yes")]),
     "joint_n": dict(
         need="Required when Joint Account is Yes",
-        what="How many holders the joint account has - a whole number, 2 or more. Leave it empty "
-             "when Joint Account is No.",
+        what="How many holders the joint account has - a whole number from 2 to 200. Leave it "
+             "empty when Joint Account is No.",
         ok=[("2", "2"), ("3", "3")],
-        fail=[("1", "must be 2 or more"), ("2.5", "not a whole number"), ("two", "not a number"),
+        fail=[("1", "must be 2 or more"), ("201", "200 at most (the schema's limit)"),
+              ("2.5", "not a whole number"), ("two", "not a number"),
               ("2 with Joint = No", "only filled in when Joint is Yes")]),
     "first": dict(need=REQUIRED, what="The holder's first name. " + _CHARS,
                   ok=_NAME_OK, fail=_NAME_FAIL),

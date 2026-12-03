@@ -38,7 +38,7 @@ from crs.services.tokens import resolve_strict
 from crs.services import xml_builder, parser
 from crs.services.validation_summary import summarise as summarise_validation
 from crs.services import column_guide
-from crs.services.xml_validator import validate as validate_xml
+from crs.services.xml_validator import validate as validate_xml, schema_version_of
 
 
 # ===========================================================================
@@ -214,13 +214,17 @@ def _render_detail(request, submission, header_form=None, excel_form=None):
     for xml_file in submission.xml_files.all():
         try:
             with xml_file.file.open("rb") as fh:
-                result = validate_xml(fh.read())
+                data = fh.read()
+            result = validate_xml(data)
         except FileNotFoundError:
             continue
         xml_validations.append({
             "receiving_country": xml_file.receiving_country,
             "filename":          xml_file.file.name.rsplit("/", 1)[-1],
             "result":            result,
+            # RA42 - the schema the file says it is (its root namespace),
+            # which is the one it was checked against.
+            "schema":            schema_version_of(data) or "2.0",
         })
 
     # RA41 - everyone the XML will leave out (US, the FI's own country, no

@@ -420,8 +420,10 @@ def normalize_mapped(raw, mapping, label):
     return None, f"'{raw}' is not a valid {label} (allowed: {allowed})", None
 
 
-def normalize_count(raw, minimum=2):
-    """RA41 - a whole number of at least `minimum` (Number of Holders)."""
+def normalize_count(raw, minimum=2, maximum=200):
+    """RA41 - a whole number of at least `minimum` (Number of Holders).
+    RA42 - and at most `maximum`: the v3.0 schema caps JointAccount/Number
+    at 200."""
     if _is_blank(raw):
         return None, None, None
     if isinstance(raw, bool):
@@ -435,6 +437,8 @@ def normalize_count(raw, minimum=2):
     n = int(d)
     if n < minimum:
         return None, f"must be {minimum} or more (got {n})", None
+    if maximum is not None and n > maximum:
+        return None, f"must be {maximum} or fewer (got {n})", None
     return n, None, None
 
 

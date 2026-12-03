@@ -1,5 +1,23 @@
 """
-crs.services.xml_builder — Build OECD CRS XML v2.0 from a Submission + ParseResult.
+crs.services.xml_builder — Build OECD CRS XML from a Submission + ParseResult.
+
+RA42, 3 Dec 2026 - TWO SCHEMAS. The country's oecd_version picks the
+output: "3.0" writes the amended CRS, XML Schema v3.0
+(urn:oecd:ties:crs:v3); anything else writes v2.0 exactly as before, so
+no live file changes until a country is switched (RA43). What v3 adds,
+in the schema's own order:
+    AccountNumber      AcctNumberType OECD606 for an E-money Product
+                       (v2 has no OECD606 - it is written OECD605, Other)
+    AccountHolder      EquityInterestType (0..n), then SelfCert, then the
+                       Individual or Organisation + AcctHolderType
+    ControllingPerson  Individual, then EVERY CtrlgPersonType (1..n, CRS800
+                       for not known), then SelfCert
+    AccountReport      after the payments: DDProcedure, AccountType, and
+                       JointAccount/Number for a joint account
+    Amounts            two decimals (5000.00), as MonAmnt_Type asks; v2
+                       keeps its whole units
+Every file is checked against the official schema of its version in
+test_ra42_crs_xml_v3.py.
 
 Public surface:
     enumerate_reports(parse_result, fi_residence_country, strategy)
@@ -103,10 +121,38 @@ NSMAP = {
 
 SCHEMA_LOCATION = "urn:oecd:ties:crs:v2 CrsXML_v2.0.xsd"
 
+# RA42 - the amended CRS. Only the crs namespace moves; cfc, stf, iso and
+# ftc are the same namespaces in both versions.
+NS_CRS_V3 = "urn:oecd:ties:crs:v3"
+NSMAP_V3 = dict(NSMAP, crs=NS_CRS_V3)
+SCHEMA_LOCATION_V3 = "urn:oecd:ties:crs:v3 CrsXML_v3.0.xsd"
+
 _CRS = "{%s}" % NS_CRS
 _CFC = "{%s}" % NS_CFC
 _STF = "{%s}" % NS_STF
 _XSI = "{%s}" % NS_XSI
+
+
+@dataclass(frozen=True)
+class _Schema:
+    """What differs between the two outputs. Every builder below takes one."""
+    version: str            # "2.0" or "3.0"
+    crs: str                # Clark prefix of the crs namespace
+    nsmap: dict
+    location: str
+
+    @property
+    def v3(self):
+        return self.version == "3.0"
+
+
+SCHEMA_V2 = _Schema("2.0", _CRS, NSMAP, SCHEMA_LOCATION)
+SCHEMA_V3 = _Schema("3.0", "{%s}" % NS_CRS_V3, NSMAP_V3, SCHEMA_LOCATION_V3)
+
+
+def schema_for(country_config):
+    """The output a country gets: v3.0 only when its oecd_version is "3.0"."""
+    return SCHEMA_V3 if str(country_config.oecd_version or "").strip() == "3.0" else SCHEMA_V2
 
 
 # ---------------------------------------------------------------------------
@@ -134,6 +180,10 @@ _ACCTNUM_TYPE_MAP = {
     "OSIN":  "OECD604",
     "Other": "OECD605",
 }
+# RA42 - v3.0 only. CommonTypesFatcaCrs v2.0 as bundled with the v3.0 schema
+# adds OECD606; the v2.0 bundle does not, so v2 writes an E-money Product as
+# OECD605 (Other).
+_ACCTNUM_TYPE_MAP_V3 = dict(_ACCTNUM_TYPE_MAP, **{"E-money Product": "OECD606"})
 
 _PAYMENT_TYPE_MAP = {
     "Dividend":      "CRS501",
@@ -407,14 +457,17 @@ def _ce(parent, qname, text):
     return e
 
 
-def _format_amount(amount):
-    """Monetary values rendered as whole integers (CRS reports rounded whole
-    currency units; the parser has already rounded)."""
+def _format_amount(amount, sch=None):
+    """Monetary values. v2.0: whole units (CRS reports rounded whole
+    currency units; the parser has already rounded) - unchanged since it
+    was accepted in Cyprus. v3.0 (RA42): two decimals, as MonAmnt_Type
+    asks ("including two fractional digits")."""
     if amount is None:
         return ""
     if not isinstance(amount, Decimal):
         amount = Decimal(str(amount))
-    return format(amount.quantize(Decimal("1"), rounding=ROUND_HALF_UP), "f")
+    step = Decimal("0.01") if (sch is not None and sch.v3) else Decimal("1")
+    return format(amount.quantize(step, rounding=ROUND_HALF_UP), "f")
 
 
 # ---------------------------------------------------------------------------
@@ -427,15 +480,16 @@ def _build_xml_doc(submission, slices, receiving_country,
     message_type_indic_override forces MessageTypeIndic — nil returns pass
     CRS703 regardless of submission.message_type."""
     now = datetime.now(timezone.utc)
+    sch = schema_for(submission.country_config)
 
-    root = etree.Element(_CRS + "CRS_OECD", nsmap=NSMAP)
-    root.set(_XSI + "schemaLocation", SCHEMA_LOCATION)
-    root.set("version", str(submission.country_config.oecd_version))
+    root = etree.Element(sch.crs + "CRS_OECD", nsmap=sch.nsmap)
+    root.set(_XSI + "schemaLocation", sch.location)
+    root.set("version", sch.version if sch.v3 else str(submission.country_config.oecd_version))
 
-    _build_message_spec(root, submission, receiving_country, now,
+    _build_message_spec(root, submission, receiving_country, now, sch,
                         message_type_indic_override=message_type_indic_override,
                         append_rc_suffix=append_rc_suffix)
-    _build_crs_body(root, submission, slices)
+    _build_crs_body(root, submission, slices, sch)
 
     return etree.tostring(
         root, pretty_print=True, xml_declaration=True, encoding="UTF-8"
@@ -445,20 +499,21 @@ def _build_xml_doc(submission, slices, receiving_country,
 # ---------------------------------------------------------------------------
 # MessageSpec — RC now comes from the per-file context, not submission directly
 # ---------------------------------------------------------------------------
-def _build_message_spec(parent, submission, receiving_country, now,
+def _build_message_spec(parent, submission, receiving_country, now, sch,
                         message_type_indic_override=None, append_rc_suffix=True):
-    spec = etree.SubElement(parent, _CRS + "MessageSpec")
+    C = sch.crs
+    spec = etree.SubElement(parent, C + "MessageSpec")
 
-    _ce(spec, _CRS + "SendingCompanyIN",    submission.sending_company_in)
-    _ce(spec, _CRS + "TransmittingCountry", submission.transmitting_country)
-    _ce(spec, _CRS + "ReceivingCountry",    receiving_country)
-    _ce(spec, _CRS + "MessageType",         "CRS")
+    _ce(spec, C + "SendingCompanyIN",    submission.sending_company_in)
+    _ce(spec, C + "TransmittingCountry", submission.transmitting_country)
+    _ce(spec, C + "ReceivingCountry",    receiving_country)
+    _ce(spec, C + "MessageType",         "CRS")
 
     if submission.warning:
-        _ce(spec, _CRS + "Warning", submission.warning)
+        _ce(spec, C + "Warning", submission.warning)
 
     if submission.reporting_fi.contact:
-        _ce(spec, _CRS + "Contact", submission.reporting_fi.contact)
+        _ce(spec, C + "Contact", submission.reporting_fi.contact)
 
     # MessageRefId per OECD spec must be unique in time AND space. For split
     # files the same base submission produces N files, so we append the RC
@@ -469,88 +524,111 @@ def _build_message_spec(parent, submission, receiving_country, now,
         ref_id = f"{submission.message_ref_id}_{receiving_country}"
     else:
         ref_id = submission.message_ref_id
-    _ce(spec, _CRS + "MessageRefId", ref_id)
+    _ce(spec, C + "MessageRefId", ref_id)
 
     indic = message_type_indic_override or submission.message_type
-    _ce(spec, _CRS + "MessageTypeIndic", indic)
+    _ce(spec, C + "MessageTypeIndic", indic)
 
     if submission.corr_message_ref_id:
-        _ce(spec, _CRS + "CorrMessageRefId", submission.corr_message_ref_id)
+        _ce(spec, C + "CorrMessageRefId", submission.corr_message_ref_id)
 
-    _ce(spec, _CRS + "ReportingPeriod",
+    _ce(spec, C + "ReportingPeriod",
         submission.reporting_period.strftime("%Y-%m-%d"))
-    _ce(spec, _CRS + "Timestamp",
+    _ce(spec, C + "Timestamp",
         now.strftime("%Y-%m-%dT%H:%M:%S"))
 
 
 # ---------------------------------------------------------------------------
 # CrsBody — now iterates slices
 # ---------------------------------------------------------------------------
-def _build_crs_body(parent, submission, slices):
-    body = etree.SubElement(parent, _CRS + "CrsBody")
+def _build_crs_body(parent, submission, slices, sch):
+    body = etree.SubElement(parent, sch.crs + "CrsBody")
 
-    _build_reporting_fi(body, submission)
+    _build_reporting_fi(body, submission, sch)
 
-    group = etree.SubElement(body, _CRS + "ReportingGroup")
+    group = etree.SubElement(body, sch.crs + "ReportingGroup")
     for slice_ in slices:
-        _build_account_report(group, slice_, submission)
+        _build_account_report(group, slice_, submission, sch)
 
 
-def _build_reporting_fi(parent, submission):
+def _build_reporting_fi(parent, submission, sch):
+    C = sch.crs
     fi = submission.reporting_fi
     cc = submission.country_config
 
-    fi_elem = etree.SubElement(parent, _CRS + "ReportingFI")
+    fi_elem = etree.SubElement(parent, C + "ReportingFI")
 
-    _ce(fi_elem, _CRS + "ResCountryCode", fi.res_country_code)
+    _ce(fi_elem, C + "ResCountryCode", fi.res_country_code)
 
     for fin in fi.ins.all():
-        in_elem = _ce(fi_elem, _CRS + "IN", fin.in_value)
+        in_elem = _ce(fi_elem, C + "IN", fin.in_value)
         if fin.issued_by:
             in_elem.set("issuedBy", fin.issued_by)
         if fin.in_type:
             in_elem.set("INType", fin.in_type)
 
-    name = _ce(fi_elem, _CRS + "Name", fi.name)
+    name = _ce(fi_elem, C + "Name", fi.name)
     if fi.name_type in _NAMETYPE_MAP:
         name.set("nameType", _NAMETYPE_MAP[fi.name_type])
 
-    _build_address(fi_elem, fi.address_country_code, fi.address_free, fi.address_type)
+    _build_address(fi_elem, fi.address_country_code, fi.address_free, fi.address_type, sch=sch)
 
     fi_doc_ref = resolve_strict(
         cc.fi_doc_ref_id_template,
         {"SENDING_FI_IN": submission.sending_company_in, "YEAR": submission.year},
     )
-    _build_doc_spec(fi_elem, submission.document_type, fi_doc_ref)
+    _build_doc_spec(fi_elem, submission.document_type, fi_doc_ref, sch=sch)
 
 
-def _build_account_report(parent, slice_, submission):
+def _need(value, what, acct):
+    """v3.0 makes these compulsory; the template v3 parser requires them, so
+    a gap here means data that never went through it. Say so plainly."""
+    if not value:
+        raise ValueError(
+            f"{acct.sheet} row {acct.row_number}: {what} is missing - "
+            f"CRS XML v3.0 requires it. Upload the workbook again on template v3."
+        )
+    return value
+
+
+def _build_account_report(parent, slice_, submission, sch):
     """Build one AccountReport from a slice. Slice carries the original
     account for everything OTHER than CPs and AcctHolderType, both of which
     come from the slice's per-file scope."""
+    C = sch.crs
     acct = slice_.account
     cc   = submission.country_config
 
-    report = etree.SubElement(parent, _CRS + "AccountReport")
+    report = etree.SubElement(parent, C + "AccountReport")
 
     acct_doc_ref = resolve_strict(
         cc.account_doc_ref_id_template,
         {"SENDING_FI_IN": submission.sending_company_in, "YEAR": submission.year},
     )
-    _build_doc_spec(report, submission.document_type, acct_doc_ref)
+    _build_doc_spec(report, submission.document_type, acct_doc_ref, sch=sch)
 
-    acct_num = _ce(report, _CRS + "AccountNumber", acct.account_number)
-    if acct.account_number_type in _ACCTNUM_TYPE_MAP:
-        acct_num.set("AcctNumberType", _ACCTNUM_TYPE_MAP[acct.account_number_type])
+    acct_num = _ce(report, C + "AccountNumber", acct.account_number)
+    num_map = _ACCTNUM_TYPE_MAP_V3 if sch.v3 else _ACCTNUM_TYPE_MAP
+    if acct.account_number_type in num_map:
+        acct_num.set("AcctNumberType", num_map[acct.account_number_type])
+    elif acct.account_number_type == "E-money Product":
+        # RA42 - v2.0 has no OECD606.
+        acct_num.set("AcctNumberType", "OECD605")
     acct_num.set("ClosedAccount",       "true" if acct.is_closed       else "false")
     acct_num.set("UndocumentedAccount", "true" if acct.is_undocumented else "false")
     acct_num.set("DormantAccount",      "true" if acct.is_dormant      else "false")
 
-    holder = etree.SubElement(report, _CRS + "AccountHolder")
+    holder = etree.SubElement(report, C + "AccountHolder")
+    if sch.v3:
+        # RA42 - v3.0: the holder's equity-interest roles, then its
+        # self-certification, come before the Individual / Organisation.
+        for code in acct.equity_interest_types:
+            _ce(holder, C + "EquityInterestType", code)
+        _ce(holder, C + "SelfCert", _need(acct.self_cert, "Self-Certification", acct))
     if acct.sheet == "Individual":
-        ind = etree.SubElement(holder, _CRS + "Individual")
+        ind = etree.SubElement(holder, C + "Individual")
         _build_person_party(
-            ind,
+            ind, sch,
             res_country=acct.tax_residence,
             tin=acct.tin, tin_issued_by=acct.tin_issued_by,
             first_name=acct.holder_first_name,
@@ -560,9 +638,9 @@ def _build_account_report(parent, slice_, submission):
             birth_date=acct.holder_birth_date,
         )
     else:
-        org = etree.SubElement(holder, _CRS + "Organisation")
+        org = etree.SubElement(holder, C + "Organisation")
         _build_organisation_party_body(
-            org,
+            org, sch,
             res_country=acct.tax_residence,
             in_value=acct.tin, in_issued_by=acct.tin_issued_by,
             in_type=acct.in_type,
@@ -572,79 +650,106 @@ def _build_account_report(parent, slice_, submission):
         )
         # AcctHolderType from the slice — for CRS103 entity-only it's CRS103,
         # for derived-from-CRS103 CP slices it's CRS101.
-        _ce(holder, _CRS + "AcctHolderType", slice_.holder_type_override)
+        _ce(holder, C + "AcctHolderType", slice_.holder_type_override)
 
     # ControllingPersons — from the slice, not the account directly. This is
     # the per-file scoping mechanism: a CRS101 slice for AT only includes the
     # AT CP, not the DE CP that also belongs to this account.
     for cp in slice_.cps_to_include:
-        cp_elem = etree.SubElement(report, _CRS + "ControllingPerson")
-        ind = etree.SubElement(cp_elem, _CRS + "Individual")
+        cp_elem = etree.SubElement(report, C + "ControllingPerson")
+        ind = etree.SubElement(cp_elem, C + "Individual")
         _build_person_party(
-            ind,
+            ind, sch,
             res_country=cp.tax_residence,
             tin=cp.tin, tin_issued_by=cp.tin_issued_by,
             first_name=cp.first_name, last_name=cp.last_name,
             address_country=cp.address_country, address_free=cp.address_free,
             birth_date=cp.birth_date,
         )
-        if cp.cp_type:
-            _ce(cp_elem, _CRS + "CtrlgPersonType", cp.cp_type)
+        if sch.v3:
+            # RA42 - v3.0: every type the person holds (1..n, compulsory;
+            # CRS800 when not known), then their self-certification.
+            types = cp.cp_types or ([cp.cp_type] if cp.cp_type else [])
+            if not types:
+                raise ValueError(
+                    f"{acct.sheet} row {cp.row_number}: Ctrl. Person Type is missing - "
+                    f"CRS XML v3.0 requires it. Upload the workbook again on template v3.")
+            for code in types:
+                _ce(cp_elem, C + "CtrlgPersonType", code)
+            if not cp.self_cert:
+                raise ValueError(
+                    f"{acct.sheet} row {cp.row_number}: CP Self-Certification is missing - "
+                    f"CRS XML v3.0 requires it. Upload the workbook again on template v3.")
+            _ce(cp_elem, C + "SelfCert", cp.self_cert)
+        elif cp.cp_type:
+            _ce(cp_elem, C + "CtrlgPersonType", cp.cp_type)
 
-    balance = _ce(report, _CRS + "AccountBalance", _format_amount(acct.balance))
+    balance = _ce(report, C + "AccountBalance", _format_amount(acct.balance, sch))
     balance.set("currCode", acct.balance_currency)
 
     for payment in acct.payments:
-        p_elem = etree.SubElement(report, _CRS + "Payment")
-        _ce(p_elem, _CRS + "Type", _PAYMENT_TYPE_MAP[payment.type])
-        amnt = _ce(p_elem, _CRS + "PaymentAmnt", _format_amount(payment.amount))
+        p_elem = etree.SubElement(report, C + "Payment")
+        _ce(p_elem, C + "Type", _PAYMENT_TYPE_MAP[payment.type])
+        amnt = _ce(p_elem, C + "PaymentAmnt", _format_amount(payment.amount, sch))
         amnt.set("currCode", payment.currency)
 
+    if sch.v3:
+        # RA42 - v3.0: due-diligence procedure, account type, and for a joint
+        # account how many holders it has. All after the payments.
+        _ce(report, C + "DDProcedure", _need(acct.dd_procedure, "Due Diligence", acct))
+        _ce(report, C + "AccountType",
+            _need(acct.financial_account_type, "Financial Account Type", acct))
+        if acct.is_joint:
+            joint = etree.SubElement(report, C + "JointAccount")
+            _ce(joint, C + "Number", _need(acct.joint_holders, "Number of Holders", acct))
+
 
 # ---------------------------------------------------------------------------
-# Reusable subtree builders (unchanged from the previous version)
+# Reusable subtree builders
 # ---------------------------------------------------------------------------
-def _build_person_party(parent, *, res_country, tin, tin_issued_by,
+def _build_person_party(parent, sch, *, res_country, tin, tin_issued_by,
                         first_name, last_name, address_country, address_free,
                         birth_date):
-    _ce(parent, _CRS + "ResCountryCode", res_country)
+    C = sch.crs
+    _ce(parent, C + "ResCountryCode", res_country)
 
-    tin_elem = _ce(parent, _CRS + "TIN", tin)
+    tin_elem = _ce(parent, C + "TIN", tin)
     if tin_issued_by:
         tin_elem.set("issuedBy", tin_issued_by)
 
-    name = etree.SubElement(parent, _CRS + "Name")
+    name = etree.SubElement(parent, C + "Name")
     name.set("nameType", "OECD202")
-    _ce(name, _CRS + "FirstName", first_name)
-    _ce(name, _CRS + "LastName",  last_name)
+    _ce(name, C + "FirstName", first_name)
+    _ce(name, C + "LastName",  last_name)
 
-    _build_address(parent, address_country, address_free)
+    _build_address(parent, address_country, address_free, sch=sch)
 
     if birth_date:
-        bi = etree.SubElement(parent, _CRS + "BirthInfo")
-        _ce(bi, _CRS + "BirthDate", str(birth_date))
+        bi = etree.SubElement(parent, C + "BirthInfo")
+        _ce(bi, C + "BirthDate", str(birth_date))
 
 
-def _build_organisation_party_body(parent, *, res_country, in_value, in_issued_by,
+def _build_organisation_party_body(parent, sch, *, res_country, in_value, in_issued_by,
                                    in_type, name, name_type,
                                    address_country, address_free):
-    _ce(parent, _CRS + "ResCountryCode", res_country)
+    C = sch.crs
+    _ce(parent, C + "ResCountryCode", res_country)
 
-    in_elem = _ce(parent, _CRS + "IN", in_value)
+    in_elem = _ce(parent, C + "IN", in_value)
     if in_issued_by:
         in_elem.set("issuedBy", in_issued_by)
     if in_type:
         in_elem.set("INType", in_type)
 
-    name_elem = _ce(parent, _CRS + "Name", name)
+    name_elem = _ce(parent, C + "Name", name)
     if name_type in _NAMETYPE_MAP:
         name_elem.set("nameType", _NAMETYPE_MAP[name_type])
 
-    _build_address(parent, address_country, address_free)
+    _build_address(parent, address_country, address_free, sch=sch)
 
 
-def _build_address(parent, country_code, address_free, address_type=None):
-    addr = etree.SubElement(parent, _CRS + "Address")
+def _build_address(parent, country_code, address_free, address_type=None, sch=SCHEMA_V2):
+    addr = etree.SubElement(parent, sch.crs + "Address")
     if address_type and address_type in _ADDRTYPE_MAP:
         addr.set("legalAddressType", _ADDRTYPE_MAP[address_type])
     _ce(addr, _CFC + "CountryCode", country_code)
@@ -652,8 +757,8 @@ def _build_address(parent, country_code, address_free, address_type=None):
 
 
 def _build_doc_spec(parent, doc_type_indic, doc_ref_id, corr_msg_ref_id=None,
-                    corr_doc_ref_id=None):
-    ds = etree.SubElement(parent, _CRS + "DocSpec")
+                    corr_doc_ref_id=None, sch=SCHEMA_V2):
+    ds = etree.SubElement(parent, sch.crs + "DocSpec")
     _ce(ds, _STF + "DocTypeIndic", doc_type_indic)
     _ce(ds, _STF + "DocRefId",     doc_ref_id)
     if corr_msg_ref_id:

@@ -58,7 +58,7 @@
     <div style="background:#fff3cd; border:1px solid #ffc107; border-radius:8px; padding:14px; font-size:13px;">
       <i class="fas fa-exclamation-triangle" style="color:#856404;"></i>
       <strong style="color:#856404;"> Current schema:</strong>
-      <span style="color:#856404;"> The module targets OECD CRS XML schema <strong>version 2.0</strong>, accepted by all CRS jurisdictions for calendar-year 2025 data filed by 31 May 2026. A schema upgrade (informally "CRS 2.0", schema v4.0) becomes mandatory for 2026 data filed in 2027 &mdash; that is a planned future change.</span>
+      <span style="color:#856404;"> The module writes OECD CRS XML Schema <strong>v2.0</strong> or <strong>v3.0</strong> (the amended CRS), whichever the country&rsquo;s <strong>Schema Version</strong> says. Every country is on 2.0 until it is switched. The amended CRS applies to 2026 data filed in 2027; for Cyprus the reported (not yet confirmed) cut-over is v2.0 files until 13 December 2026 and v3.0 only from 18 January 2027. (The OECD User Guide that goes with Schema v3.0 is numbered 4.0 &mdash; it is the same change.)</span>
     </div>
   </article>
 
@@ -252,7 +252,7 @@
       </div>
       <div style="background:#f8f9fa; border-radius:8px; padding:14px; border-left:4px solid #2b6cb0;">
         <div style="font-weight:700; color:#2c3e50; margin-bottom:4px; font-size:13px;">Schema Version</div>
-        <div style="font-size:12px; color:#6c757d;">The OECD schema version in force for this jurisdiction &mdash; currently <code>2.0</code> for all rows. This will be bumped jurisdiction-by-jurisdiction when the schema upgrade lands.</div>
+        <div style="font-size:12px; color:#6c757d;"><code>2.0</code> or <code>3.0</code> &mdash; the CRS XML Schema this jurisdiction&rsquo;s files are written in. 3.0 is the amended CRS: files carry the new fields from template v3, and an old v2 workbook is refused. Switch a row only when that authority accepts v3.0.</div>
       </div>
       <div style="background:#f8f9fa; border-radius:8px; padding:14px; border-left:4px solid #2b6cb0;">
         <div style="font-weight:700; color:#2c3e50; margin-bottom:4px; font-size:13px;">Receiving Country Strategy</div>
@@ -597,7 +597,7 @@
       <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#721c24;"><strong>A comma for decimals</strong> &mdash; <code>1.234,56</code> or <code>1,5</code> is refused rather than guessed; write <code>1234.56</code>. A comma is only read as a thousands separator (<code>1,234.56</code>).</div>
       <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#721c24;"><strong>Missing required field</strong> &mdash; a row that omits a mandatory value can't be reported.</div>
       <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#721c24;"><strong>Holder-type / controlling-person mismatch</strong> &mdash; the holder type and the presence (or absence) of controlling persons must be consistent. A CRS101 with no controlling persons, or controlling persons on a CRS102, is rejected.</div>
-      <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#721c24;"><strong>Template v3 rules</strong> &mdash; Joint <em>Yes</em> needs a Number of Holders of 2 or more (and <em>No</em> needs it blank); Equity Interest roles only on a <em>Debt or Equity Interest</em> (or Not known) account, never the same role twice; Ctrl. Person Type 1, Self-Certification and CP Self-Certification are required; the same CP type twice, or <em>Not known</em> with another type, is rejected.</div>
+      <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#721c24;"><strong>Template v3 rules</strong> &mdash; Joint <em>Yes</em> needs a Number of Holders from 2 to 200 (and <em>No</em> needs it blank); Equity Interest roles only on a <em>Debt or Equity Interest</em> (or Not known) account, never the same role twice; Ctrl. Person Type 1, Self-Certification and CP Self-Certification are required; the same CP type twice, or <em>Not known</em> with another type, is rejected.</div>
       <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#721c24;"><strong>Wrong template</strong> &mdash; a v2 workbook for a country on schema 3.0, or sheets from two template versions, is refused: download the Blank Workbook and copy the data across.</div>
     </div>
 
@@ -680,9 +680,18 @@
       </div>
       <div style="background:#f8f9fa; border-radius:8px; padding:14px; border-left:4px solid #28a745;">
         <div style="font-weight:700; color:#2c3e50; margin-bottom:4px; font-size:13px;"><i class="fas fa-check-double" style="color:#28a745;"></i> XSD validation</div>
-        <div style="font-size:12px; color:#6c757d;">Every generated file is validated against the bundled OECD schema. The per-file result (valid or not, plus any schema errors) is shown on the submission detail page.</div>
+        <div style="font-size:12px; color:#6c757d;">Every generated file is validated against the bundled OECD schema of its own version (v2.0 or v3.0). The per-file result (valid or not, plus any schema errors) is shown on the submission detail page.</div>
       </div>
     </div>
+
+    <h6 style="font-weight:600; color:#2c3e50; margin-bottom:10px;"><i class="fas fa-code-branch" style="color:#2b6cb0;"></i> What a v3.0 file adds</h6>
+    <ul style="line-height:1.8; font-size:13px; color:#6c757d; margin-bottom:18px;">
+      <li><strong>Account holder</strong> &mdash; its Equity Interest roles (if any) and its Self-Certification.</li>
+      <li><strong>Controlling person</strong> &mdash; every Ctrl. Person Type they hold (up to three; <em>Not known</em> is CRS800) and their Self-Certification.</li>
+      <li><strong>Account</strong> &mdash; Due Diligence (DDProcedure), Financial Account Type (AccountType), and for a joint account the Number of Holders.</li>
+      <li><strong>E-money Product</strong> account numbers are typed OECD606 (a v2.0 file writes them as OECD605, Other).</li>
+      <li><strong>Amounts</strong> are written with two decimals (<code>5000.00</code>); v2.0 files keep whole units, as before.</li>
+    </ul>
 
     <h6 style="font-weight:600; color:#2c3e50; margin-bottom:10px;"><i class="fas fa-eye" style="color:#2b6cb0;"></i> Review, then close</h6>
     <p style="font-size:13px; color:#6c757d; margin-bottom:14px;">Inspect files with the inline XML viewer (the eye icon), or download them individually or as a ZIP. When you're satisfied, click <strong>Close Submission</strong>.</p>

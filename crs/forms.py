@@ -42,7 +42,7 @@ class CountryConfigurationForm(forms.ModelForm):
             "country_code":               forms.TextInput(attrs={**_INPUT_2CH, "placeholder": "e.g. CY"}),
             "country_name":               forms.TextInput(attrs={**_INPUT, "placeholder": "e.g. Cyprus"}),
             "is_active":                  forms.CheckboxInput(attrs={"class": "form-check-input"}),
-            "oecd_version":               forms.TextInput(attrs={**_INPUT, "placeholder": "e.g. 2.0"}),
+            "oecd_version":               forms.TextInput(attrs={**_INPUT, "placeholder": "2.0 or 3.0"}),
             "receiving_country_strategy": forms.Select(attrs=_INPUT),
             "default_currency":           forms.TextInput(attrs={**_INPUT_3CH, "placeholder": "e.g. EUR"}),
             "tin_regex":                  forms.TextInput(attrs={**_INPUT, "placeholder": "Optional"}),
@@ -54,6 +54,11 @@ class CountryConfigurationForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # RA42 - say what the two values do (form text, so no migration).
+        self.fields["oecd_version"].help_text = (
+            "2.0 or 3.0 - the CRS XML Schema this country's files are written in. "
+            "3.0 is the amended CRS; switch only when the authority accepts it."
+        )
         if self.instance and self.instance.pk:
             self.fields["country_code"].disabled = True
             self.fields["country_code"].help_text = (
@@ -68,6 +73,18 @@ class CountryConfigurationForm(forms.ModelForm):
 
     def clean_default_currency(self):
         return self.cleaned_data.get("default_currency", "").upper().strip()
+
+    # RA42, 3 Dec 2026 - the version picks the XML the builder writes, so
+    # only the two it can write are accepted ("2" and "3" are read as such).
+    OECD_VERSIONS = ("2.0", "3.0")
+
+    def clean_oecd_version(self):
+        value = (self.cleaned_data.get("oecd_version") or "").strip()
+        value = {"2": "2.0", "3": "3.0"}.get(value, value)
+        if value not in self.OECD_VERSIONS:
+            raise forms.ValidationError(
+                "Enter 2.0 (CRS XML Schema v2.0) or 3.0 (the amended CRS, Schema v3.0).")
+        return value
 
 
 # ---------------------------------------------------------------------------

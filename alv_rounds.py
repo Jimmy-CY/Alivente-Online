@@ -1738,6 +1738,8 @@ ROUNDS = [
     '.bak_ra40',
     # RA41, 3 Dec 2026 - CRS: template v3, the Workbooks, a clearer Excel Validation.
     '.bak_ra41',
+    # RA42, 3 Dec 2026 - CRS: the XML builder writes Schema v3.0 for a 3.0 country.
+    '.bak_ra42',
 ]
 
 

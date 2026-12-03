@@ -3439,7 +3439,9 @@ $suites = @(
     # RA40, 3 Dec 2026 - CRS: the OECD v3.0 schema bundled beside v2.0.
     'test_ra40_crs_schema_v3.py',
     # RA41, 3 Dec 2026 - CRS: template v3, the Workbooks, a clearer Excel Validation.
-    'test_ra41_crs_workbooks.py'
+    'test_ra41_crs_workbooks.py',
+    # RA42, 3 Dec 2026 - CRS: the XML builder writes Schema v3.0 for a 3.0 country.
+    'test_ra42_crs_xml_v3.py'
 )
 # NUMBER EVERY SUITE AS IT RUNS - Demetri, 1 Oct 2026: "for every check of
 # the 203, it shows 1/203 and then name for the first one... This way I can

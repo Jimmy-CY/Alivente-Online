@@ -490,7 +490,7 @@
         {% if v.result.is_valid %}
         <div class="validation-banner validation-banner-valid">
           <i class="fas fa-check-circle"></i>
-          <strong>Valid</strong> — XML conforms to the OECD CRS Schema v2.0.
+          <strong>Valid</strong> — XML conforms to the OECD CRS Schema v{{ v.schema }}.
         </div>
         {% else %}
         <div class="validation-banner validation-banner-invalid">
