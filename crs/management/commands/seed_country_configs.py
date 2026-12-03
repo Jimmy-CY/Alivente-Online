@@ -132,14 +132,14 @@ COUNTRY_CONFIGS = [
          account_doc_ref_id_template="[TRANSMITTING_COUNTRY][SENDING_FI_IN][UUID]",
          message_ref_id_template="[TRANSMITTING_COUNTRY][YEAR][RECEIVING_COUNTRY][UUID]"),
 
-    dict(country_code="IE", country_name="Ireland", default_currency="GBP",
+    dict(country_code="IE", country_name="Ireland", default_currency="EUR",  # RA40: was GBP
          tin_regex=r"[a-zA-Z0-9]*",
          max_file_size_mb=-1, max_accounts_per_file=-1,
          fi_doc_ref_id_template="[YEAR][SENDING_FI_IN]FI[UUID]",
          account_doc_ref_id_template="[YEAR][SENDING_FI_IN]AR[UUID]",
          message_ref_id_template="[YEAR][SENDING_FI_IN]MS[UUID]"),
 
-    dict(country_code="IM", country_name="Isle of Man", default_currency="EUR",
+    dict(country_code="IM", country_name="Isle of Man", default_currency="GBP",  # RA40: was EUR
          tin_regex=r"[a-zA-Z0-9]*",
          max_file_size_mb=-1, max_accounts_per_file=-1,
          fi_doc_ref_id_template="[SENDING_FI_IN].[UUID]",

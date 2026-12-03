@@ -3435,7 +3435,9 @@ $suites = @(
     # RA38, 30 Nov 2026 - the phone app fetches the new Calm script.
     'test_ra38_fresh_script.py',
     # RA39, 30 Nov 2026 - the new-lease upload reminder: 5 days out, until uploaded.
-    'test_ra39_lease_upload_reminder.py'
+    'test_ra39_lease_upload_reminder.py',
+    # RA40, 3 Dec 2026 - CRS: the OECD v3.0 schema bundled beside v2.0.
+    'test_ra40_crs_schema_v3.py'
 )
 # NUMBER EVERY SUITE AS IT RUNS - Demetri, 1 Oct 2026: "for every check of
 # the 203, it shows 1/203 and then name for the first one... This way I can
