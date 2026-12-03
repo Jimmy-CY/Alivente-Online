@@ -44,5 +44,7 @@ urlpatterns = [
 
     # Template Download
     path("template/download/", main.download_template, name="download_template"),
+    # RA41, 3 Dec 2026 - the Sample Workbook (dummy data, every scenario).
+    path("template/sample/", main.download_sample, name="download_sample"),
 
     ]

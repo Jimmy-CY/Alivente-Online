@@ -289,7 +289,8 @@ ok(not any(d[0] == 'manual_pdf.html' for d in drift),
 # RA26, 25 Nov 2026 - 25 (was 24): _ticks.html, the script behind every table of ticks (the header's tick box), a partial with no colour of its own.
 # RA27, 25 Nov 2026 - 29 (was 25): the four RA27 partials (_plot_head, _plot_row, _result_head, _result_row), the plot and home results tables drawn once for the main list and once for the folded Rejected list; no colour of their own.
 # RA28, 26 Nov 2026 - 30 (was 29): _filter_fields.html, the results pages' filter fields, a partial with no colour of its own.
-ok(len(stand) == 30, '  thirty templates are standalone',
+# RA41, 3 Dec 2026 - 31 (was 30): crs/_column_guide.html, the CRS Column Guide pop-up, included into the CRS page and the submission page; its styles use house tokens only (test_ra41_crs_workbooks.py checks).
+ok(len(stand) == 31, '  thirty-one templates are standalone',
    sorted(stand))
 
 # (b) a grouped selector is one declaration, not two

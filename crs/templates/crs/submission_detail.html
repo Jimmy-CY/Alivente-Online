@@ -202,6 +202,8 @@
         <small class="form-text">
           .xlsx or .xls, max 25 MB. Format: two sheets (Individuals, Organisations)
           per the <a href="{% url 'crs:download_template' %}"><strong>downloadable template</strong></a>.
+          Not sure what a column needs?
+          <a href="#" data-toggle="modal" data-target="#crsColumnGuideModal"><strong>Column Guide</strong></a>.
         </small>
       </form>
       {% endif %}
@@ -214,40 +216,40 @@
     <div class="form-card">
       <h3 class="form-section-title">Excel Validation</h3>
 
-      {% if not parse_result.is_valid %}
-        <div class="validation-banner banner-error">
-          <i class="fas fa-times-circle"></i>
-          <span><strong>Failed</strong> — {{ parse_result.errors|length }} error{{ parse_result.errors|length|pluralize }} blocking XML generation. Fix the Excel and re-upload.</span>
-        </div>
-      {% elif parse_result.has_corrections %}
-        <div class="validation-banner banner-warning">
-          <i class="fas fa-exclamation-triangle"></i>
-          <span><strong>Passed with auto-corrections</strong> — {{ parse_result.accounts|length }} account{{ parse_result.accounts|length|pluralize }} parsed, {{ parse_result.corrections|length }} value{{ parse_result.corrections|length|pluralize }} auto-corrected. Review below.</span>
-        </div>
-      {% else %}
-        <div class="validation-banner banner-success">
-          <i class="fas fa-check-circle"></i>
-          <span><strong>Clean</strong> — {{ parse_result.accounts|length }} account{{ parse_result.accounts|length|pluralize }} parsed, ready for XML generation.</span>
-        </div>
-      {% endif %}
+      {% comment %}RA41, 3 Dec 2026 - one status line, five counts, then each kind of
+         issue once with a count and an example; its cells open beneath it.
+         Order is urgency: errors, warnings, people left out, tidying, accounts.{% endcomment %}
+      <div class="validation-banner {% if vsum.status == 'error' %}banner-error{% else %}banner-success{% endif %}">
+        <i class="fas {% if vsum.status == 'error' %}fa-times-circle{% else %}fa-check-circle{% endif %}"></i>
+        <span><strong>{{ vsum.headline }}</strong>{% if vsum.note %} {{ vsum.note }}{% endif %}</span>
+      </div>
 
-      {% if parse_result.errors %}
-      <details class="validation-details" open>
-        <summary>{{ parse_result.errors|length }} error{{ parse_result.errors|length|pluralize }}{% if error_groups|length > 1 %} in {{ error_groups|length }} group{{ error_groups|length|pluralize }}{% endif %}</summary>
-        {% for label, errors in error_groups %}
-        <div class="validation-group">
-          <div class="validation-group-header">
-            <i class="fas fa-folder-open"></i> <code>{{ label }}</code>
-            <span class="validation-group-count">{{ errors|length }}</span>
-          </div>
+      <p class="vs-guide"><i class="fas fa-table"></i> What does each column need?
+        <a href="#" data-toggle="modal" data-target="#crsColumnGuideModal">Open the Column Guide</a></p>
+
+      <div class="vs-tiles">
+        <div class="vs-tile vs-ok"><span class="vs-n">{{ vsum.counts.accounts }}</span><span class="vs-l">accounts read</span></div>
+        <div class="vs-tile vs-err"><span class="vs-n">{{ vsum.counts.errors }}</span><span class="vs-l">errors to fix</span></div>
+        <div class="vs-tile vs-warn"><span class="vs-n">{{ vsum.counts.warnings }}</span><span class="vs-l">warnings to check</span></div>
+        <div class="vs-tile vs-fix"><span class="vs-n">{{ vsum.counts.corrections }}</span><span class="vs-l">tidied for you</span></div>
+        <div class="vs-tile vs-out"><span class="vs-n">{{ vsum.counts.excluded }}</span><span class="vs-l">left out of the XML</span></div>
+      </div>
+
+      {% if vsum.errors %}
+      <details class="vs-sec vs-sec-err" open>
+        <summary><span class="vs-dot"></span>Errors to fix<span class="vs-cnt">{{ vsum.counts.errors }}</span></summary>
+        {% for k in vsum.errors %}
+        <details class="vs-kind"{% if k.count <= 10 %} open{% endif %}>
+          <summary><span class="vs-k">{{ k.label }}</span><span class="vs-ex">{{ k.example|truncatechars:70 }}</span><span class="vs-c">{{ k.count }}</span></summary>
           <table class="table alv-table validation-table">
             <thead>
-              <tr><th>Cell</th><th>Field</th><th>Value</th><th>Reason</th>{% if is_draft and perms.auth.can_edit_crs %}<th>Fix</th>{% endif %}</tr>
+              <tr><th>Cell</th><th>Where</th><th>Field</th><th>Value</th><th>Reason</th>{% if is_draft and perms.auth.can_edit_crs %}<th>Fix</th>{% endif %}</tr>
             </thead>
             <tbody>
-              {% for e in errors %}
+              {% for row in k.items %}{% with e=row.item %}
               <tr class="row-error">
                 <td data-label="Cell">{{ e.col }}{{ e.row }}</td>
+                <td data-label="Where">{{ row.where|truncatechars:60 }}</td>
                 <td data-label="Field">{{ e.field }}</td>
                 <td data-label="Value"><code>{{ e.value|truncatechars:40 }}</code></td>
                 <td data-label="Reason">{{ e.reason }}</td>
@@ -267,55 +269,99 @@
                 </td>
                 {% endif %}
               </tr>
-              {% endfor %}
+              {% endwith %}{% endfor %}
             </tbody>
           </table>
+        </details>
+        {% endfor %}
+        {% if any_structural_errors and is_draft and perms.auth.can_edit_crs %}
+        <div class="form-text vs-hint">
+          Some errors can't be fixed here &mdash;
+          <a href="{% url 'crs:submission_excel_download' submission.pk %}">download the workbook</a>
+          (it includes any in-system fixes you've applied), correct them in Excel, and re-upload.
         </div>
+        {% endif %}
+      </details>
+      {% endif %}
+
+      {% if vsum.warnings %}
+      <details class="vs-sec vs-sec-warn" open>
+        <summary><span class="vs-dot"></span>Warnings &mdash; please check<span class="vs-cnt">{{ vsum.counts.warnings }}</span></summary>
+        {% for k in vsum.warnings %}
+        <details class="vs-kind">
+          <summary><span class="vs-k">{{ k.label }}</span><span class="vs-ex">{{ k.example|truncatechars:70 }}</span><span class="vs-c">{{ k.count }}</span></summary>
+          <table class="table alv-table validation-table">
+            <thead><tr><th>Cell</th><th>Where</th><th>Value</th><th>Note</th></tr></thead>
+            <tbody>
+              {% for row in k.items %}{% with w=row.item %}
+              <tr class="row-correction">
+                <td data-label="Cell">{{ w.col }}{{ w.row }}</td>
+                <td data-label="Where">{{ row.where|truncatechars:60 }}</td>
+                <td data-label="Value"><code>{{ w.value|truncatechars:30 }}</code></td>
+                <td data-label="Note">{{ w.reason }}</td>
+              </tr>
+              {% endwith %}{% endfor %}
+            </tbody>
+          </table>
+        </details>
         {% endfor %}
       </details>
       {% endif %}
 
-      {% if any_structural_errors and is_draft and perms.auth.can_edit_crs %}
-      <div class="form-text" style="margin-top: 6px;">
-        Some errors can't be fixed here —
-        <a href="{% url 'crs:submission_excel_download' submission.pk %}">download the workbook</a>
-        (it includes any in-system fixes you've applied), correct them in Excel, and re-upload.
-      </div>
-      {% endif %}
-
-      {% if parse_result.corrections %}
-      <details class="validation-details">
-        <summary>{{ parse_result.corrections|length }} auto-correction{{ parse_result.corrections|length|pluralize }}{% if correction_groups|length > 1 %} in {{ correction_groups|length }} group{{ correction_groups|length|pluralize }}{% endif %}</summary>
-        {% for label, corrections in correction_groups %}
-        <div class="validation-group">
-          <div class="validation-group-header">
-            <i class="fas fa-folder-open"></i> <code>{{ label }}</code>
-            <span class="validation-group-count">{{ corrections|length }}</span>
-          </div>
+      {% if vsum.excluded %}
+      <details class="vs-sec vs-sec-out" open>
+        <summary><span class="vs-dot"></span>Left out of the XML<span class="vs-cnt">{{ vsum.counts.excluded }}</span></summary>
+        {% for k in vsum.excluded %}
+        <details class="vs-kind">
+          <summary><span class="vs-k">{{ k.label }}</span><span class="vs-ex">{{ k.example|truncatechars:70 }}</span><span class="vs-c">{{ k.count }}</span></summary>
           <table class="table alv-table validation-table">
-            <thead>
-              <tr><th>Cell</th><th>Field</th><th>Original</th><th>Corrected</th><th>Reason</th></tr>
-            </thead>
+            <thead><tr><th>Row</th><th>Account Number</th><th>Name</th><th>Role</th><th>Residence</th></tr></thead>
             <tbody>
-              {% for c in corrections %}
-              <tr class="row-correction">
-                <td data-label="Cell">{{ c.col }}{{ c.row }}</td>
-                <td data-label="Field">{{ c.field }}</td>
-                <td data-label="Original"><code>{{ c.original|truncatechars:30 }}</code></td>
-                <td data-label="Corrected"><code>{{ c.corrected|truncatechars:30 }}</code></td>
-                <td data-label="Reason">{{ c.reason }}</td>
+              {% for x in k.items %}
+              <tr>
+                <td data-label="Row">{{ x.sheet }} {{ x.row }}</td>
+                <td data-label="Account Number"><code>{{ x.account_number|truncatechars:30 }}</code></td>
+                <td data-label="Name">{{ x.name }}{% if x.account_left_out %} <span class="excluded-whole">&middot; whole account not reported</span>{% endif %}</td>
+                <td data-label="Role">{{ x.role }}</td>
+                <td data-label="Residence">{{ x.residence|default:"&mdash;" }}</td>
               </tr>
               {% endfor %}
             </tbody>
           </table>
-        </div>
+        </details>
         {% endfor %}
       </details>
       {% endif %}
 
-      {% if parse_result.accounts and parse_result.is_valid %}
-      <details class="validation-details">
-        <summary>{{ parse_result.accounts|length }} account{{ parse_result.accounts|length|pluralize }} parsed</summary>
+      {% if vsum.corrections %}
+      <details class="vs-sec vs-sec-fix">
+        <summary><span class="vs-dot"></span>Tidied for you &mdash; no action needed<span class="vs-cnt">{{ vsum.counts.corrections }}</span></summary>
+        {% for k in vsum.corrections %}
+        <details class="vs-kind">
+          <summary><span class="vs-k">{{ k.label }}</span><span class="vs-ex">{{ k.example|truncatechars:50 }}</span><span class="vs-c">{{ k.count }}</span></summary>
+          <table class="table alv-table validation-table">
+            <thead><tr><th>Cell</th><th>Where</th><th>Field</th><th>Original</th><th>Corrected</th></tr></thead>
+            <tbody>
+              {% for row in k.items %}{% with c=row.item %}
+              <tr class="row-correction">
+                <td data-label="Cell">{{ c.col }}{{ c.row }}</td>
+                <td data-label="Where">{{ row.where|truncatechars:60 }}</td>
+                <td data-label="Field">{{ c.field }}</td>
+                <td data-label="Original"><code>{{ c.original|truncatechars:30 }}</code></td>
+                <td data-label="Corrected"><code>{{ c.corrected|truncatechars:30 }}</code></td>
+              </tr>
+              {% endwith %}{% endfor %}
+            </tbody>
+          </table>
+        </details>
+        {% endfor %}
+      </details>
+      {% endif %}
+
+      {% if parse_result.accounts %}
+      <details class="vs-sec vs-sec-ok">
+        <summary><span class="vs-dot"></span>Accounts read<span class="vs-cnt">{{ vsum.counts.accounts }}</span></summary>
+        <p class="vs-line">{{ vsum.accounts_line }}</p>
         <table class="table alv-table validation-table">
           <thead>
             <tr><th>Sheet</th><th>Row</th><th>Account Number</th><th>Holder</th><th>Balance</th><th>CPs</th></tr>
@@ -874,6 +920,42 @@
   }
   .row-error td      { background: var(--alv-bad-soft); }
   .row-correction td { background: var(--alv-warn-soft); }
+  .excluded-whole { color: var(--alv-ink-soft); font-size: 0.85em; }
+
+  /* RA41 - Excel Validation, summarised. No rule here sets both a fill and
+     an ink: tiles take a border, their numbers take the ink. */
+  .vs-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; }
+  .vs-tile { border: 1px solid var(--alv-line); border-radius: 8px; padding: 9px 10px; display: flex; flex-direction: column; }
+  .vs-n { font-size: 1.35rem; font-weight: 600; line-height: 1.1; }
+  .vs-l { font-size: 0.78rem; color: var(--alv-ink-soft); margin-top: 2px; }
+  .vs-ok .vs-n { color: var(--alv-good); }
+  .vs-err .vs-n { color: var(--alv-bad); }
+  .vs-warn .vs-n { color: var(--alv-warn); }
+  .vs-fix .vs-n { color: var(--alv-accent); }
+  .vs-out .vs-n { color: var(--alv-ink-soft); }
+  .vs-sec { border: 1px solid var(--alv-line); border-radius: 8px; margin-bottom: 8px; overflow: hidden; }
+  .vs-sec > summary { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-weight: 600; cursor: pointer; }
+  .vs-sec > summary:hover { color: var(--alv-accent); }
+  .vs-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .vs-sec-err .vs-dot { background: var(--alv-bad); }
+  .vs-sec-warn .vs-dot { background: var(--alv-warn); }
+  .vs-sec-out .vs-dot { background: var(--alv-ink-soft); }
+  .vs-sec-fix .vs-dot { background: var(--alv-accent); }
+  .vs-sec-ok .vs-dot { background: var(--alv-good); }
+  .vs-cnt { margin-left: auto; font-weight: 400; font-size: 0.85rem; color: var(--alv-ink-soft); }
+  .vs-kind { margin: 0 12px; border-top: 1px solid var(--alv-line-soft); }
+  .vs-kind > summary { display: flex; align-items: center; gap: 10px; padding: 7px 0; cursor: pointer; font-size: 0.92rem; }
+  .vs-kind > summary:hover .vs-k { color: var(--alv-accent); }
+  .vs-k { flex: 1.2; }
+  .vs-ex { flex: 1; font-size: 0.8rem; color: var(--alv-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vs-c { min-width: 42px; text-align: right; font-weight: 600; }
+  .vs-kind .validation-table { width: 100%; margin-bottom: 8px; }
+  .vs-hint, .vs-line { margin: 4px 12px 10px; font-size: 0.85rem; }
+  .vs-guide { margin: -4px 0 10px; font-size: 0.85rem; color: var(--alv-ink-soft); }
+  @media screen and (max-width: 768px) {
+    .vs-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .vs-ex { display: none; }
+  }
 
   /* Inline error-fix controls */
   .fix-cell { white-space: nowrap; }
@@ -1099,6 +1181,8 @@
     .modal-footer form .btn { width: 100%; }
   }
 </style>
+
+{% include "crs/_column_guide.html" %}
 
 {% render_help_modal "crs_submissions" %}
 

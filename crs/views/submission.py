@@ -36,6 +36,8 @@ from crs.models import CountryConfiguration, ReportingFI, Submission, Submission
 from crs.services.parser import parse, ParseResult, Error as ParseError
 from crs.services.tokens import resolve_strict
 from crs.services import xml_builder, parser
+from crs.services.validation_summary import summarise as summarise_validation
+from crs.services import column_guide
 from crs.services.xml_validator import validate as validate_xml
 
 
@@ -196,7 +198,8 @@ def _render_detail(request, submission, header_form=None, excel_form=None):
     if submission.uploaded_excel:
         try:
             with submission.uploaded_excel.open("rb") as fh:
-                parse_result = parse(fh)
+                parse_result = parse(fh, schema_version=submission.country_config.oecd_version,
+                                     reporting_year=submission.year)
         except FileNotFoundError:
             parse_result = ParseResult()
             parse_result.errors.append(ParseError(
@@ -220,6 +223,13 @@ def _render_detail(request, submission, header_form=None, excel_form=None):
             "result":            result,
         })
 
+    # RA41 - everyone the XML will leave out (US, the FI's own country, no
+    # residence), with the reason; shown once the workbook parses.
+    excluded = []
+    if parse_result and parse_result.accounts:
+        excluded = xml_builder.excluded_people(
+            parse_result, submission.reporting_fi.res_country_code)
+
     any_structural_errors = False
     if parse_result:
         for e in parse_result.errors:
@@ -242,6 +252,12 @@ def _render_detail(request, submission, header_form=None, excel_form=None):
         "error_groups":      _group_by_account(parse_result.errors, _row_to_account_label(parse_result.accounts), parse_result.row_context) if parse_result else [],
         "correction_groups": _group_by_account(parse_result.corrections, _row_to_account_label(parse_result.accounts), parse_result.row_context) if parse_result else [],
         "any_structural_errors": any_structural_errors,
+        "excluded": excluded,
+        # RA41 - the Excel Validation section, summarised (status, counts,
+        # each kind of issue once). Built after .fixable is set.
+        "vsum": summarise_validation(parse_result, excluded) if parse_result else None,
+        # RA41 - the Column Guide pop-up (Excel card and Excel Validation).
+        "column_guide": column_guide.build(),
     })
 
 @login_required
@@ -547,7 +563,11 @@ def submission_generate_xml(request, pk):
 
         # Re-parse so we always work from the workbook's current state
         try:
-            parse_result = parser.parse(submission.uploaded_excel.path)
+            parse_result = parser.parse(
+                submission.uploaded_excel.path,
+                schema_version=submission.country_config.oecd_version,
+                reporting_year=submission.year,
+            )
         except Exception as exc:
             messages.error(request, f"Parse failed: {exc}")
             return redirect("crs:submission_detail", pk=pk)

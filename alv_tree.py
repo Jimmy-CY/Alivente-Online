@@ -1219,6 +1219,8 @@ CRS_HOUSE = [
     'crs/submission_list.html', # X6 - the Submissions list and its badges
     'crs/submission_start.html',  # X7 - the Start Submission entry screen
     'crs/submission_detail.html',  # X8 colour, X9 sections+tables, X10 rest
+    'crs/_column_guide.html',   # RA41 - the Column Guide pop-up, built on
+                                # house tokens and house buttons from the start
 ]
 
 

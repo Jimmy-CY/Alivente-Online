@@ -282,9 +282,12 @@ for rel in CRS:
 ok(not any('modal-header bg-danger' in code_only(read(alv_tree.last_join(r)))
            for r in CRS),
    'not one Bootstrap danger header survives in the CRS root')
-ok(all(w.count('<i class="fas fa-exclamation-triangle"></i>')
+# RA41, 3 Dec 2026 - counted in the Delete headers themselves. RA41 rebuilt
+# the Excel Validation section and its old error banner, which carried the
+# same icon, went with it; no modal header changed.
+ok(all(w.count('<i class="fas fa-exclamation-triangle"></i> Delete')
        == read(alv_tree.last_join(r)).count(
-           '<i class="fas fa-exclamation-triangle"></i>')
+           '<i class="fas fa-exclamation-triangle"></i> Delete')
        for r, w in ((r, was(alv_tree.last_join(r))) for r in CRS)),
    '  CONTROL: and every title and icon came through unchanged - this is '
    'a class change, not a rewrite')

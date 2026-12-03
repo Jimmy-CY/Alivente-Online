@@ -98,7 +98,7 @@ PS1 = 'Push-PendingChanges.ps1'
 MAIN_N = 157   # RA31, 26 Nov 2026 - secret_santa.html, the Secret Santa page, an ordinary pages/templates page that joins every tree-wide count.   # (was 156)   # RA15, 23 Nov 2026 - user_activity.html, the Activity page, an ordinary pages/templates page that joins every tree-wide count.   # (was 155)   # CG-1, 13 Nov 2026 - celebration_gifts.html, the My gifts page with the Christmas list, an ordinary pages/templates page that joins every tree-wide count.   # (was 154)   # GL-1, 28 Oct 2026 - company_details.html, the Company Details screen, an ordinary pages/templates page that joins every tree-wide count.   # (was 153)   # LS-1, 27 Oct 2026 - tenant_lease_signing_status.html, the Lease Signing Status report, an ordinary pages/templates page that joins every tree-wide count.   # (was 152)   # ES-7, 25 Oct 2026 - house_marks.html, the Signature and Stamp screen, an ordinary pages/templates page that joins every tree-wide count.   # (was 151)   # ES-6, 25 Oct 2026 - lease_signing_detail.html, the envelope page, an ordinary pages/templates page that joins every tree-wide count.   # (was 150)   # ES-3b, 24 Oct 2026 - the Send for Signature screen, an ordinary page that joins every tree-wide count.   # (was 149)   # ES-4, 24 Oct 2026 - the four public signing templates. They are ordinary pages/templates files, so they join every tree-wide count; they cannot extend base, which is why they are standalone.   # (was 145)   # ES-3a, 23 Oct 2026 - lease_signing_list.html, the envelope register. An ordinary pages/templates page, so it joins every tree-wide count.   # (was 144)   # RV-1, 23 Oct 2026 - cash_receipt_detail.html. This is the shape of the tree, which is what this file is for.   # (was 143)   # PP-1, 20 Oct 2026 - the printable meal plan is a
                # new page: 142 + 1. (was 142)   # RD-1, 19 Oct 2026 - the quick-look dialog adds two:
                # the partial and its shell. (was 140)   # RT-1, 18 Oct 2026 - MN-1 retired four meal-plan screens and the planner replaced them: 143 - 4 + 1. This is the shape of the tree, which is what this file is for.   # (was 143)
-CRS_N = 8
+CRS_N = 9   # RA41, 3 Dec 2026 - crs/_column_guide.html, the Column Guide pop-up, a partial included into two CRS pages.   # (was 8)
 # RA19, 23 Nov 2026 - A THIRD ROOT: acquisitions/templates, the Property
 # Acquisitions app, kept beside its code the way CRS is. Fourteen
 # templates, every basename distinct from the other two roots.
@@ -110,6 +110,7 @@ ACQ_N = 21
 TOTAL_N = MAIN_N + CRS_N + ACQ_N
 
 CRS_PAGES = [
+    'crs/_column_guide.html',   # RA41
     'crs/country_form.html', 'crs/country_list.html', 'crs/fi_form.html',
     'crs/fi_list.html', 'crs/index.html', 'crs/submission_detail.html',
     'crs/submission_list.html', 'crs/submission_start.html',
@@ -253,7 +254,7 @@ ok(len(crs) == CRS_N, 'crs/templates holds %d - AND NO GATE HAD SEEN THEM'
 ok(len(all_t) == TOTAL_N, 'the tree is %d templates, not %d'
    % (TOTAL_N, MAIN_N))
 ok(sorted(alv_tree.rel(p) for p in crs) == CRS_PAGES,
-   '  and they are the eight CRS Reporting screens',
+   '  and they are the eight CRS Reporting screens and the Column Guide partial',
    sorted(alv_tree.rel(p) for p in crs))
 
 # THE FACT DOZENS OF OTHER SUITES DEPEND ON WITHOUT SAYING SO.

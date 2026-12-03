@@ -276,11 +276,12 @@ head('1. THE CENSUS BUG, MADE PERMANENT')
 # RA27, 25 Nov 2026 - the four RA27 partials, in acquisitions/ (was 180 and 42).
 # RA28, 26 Nov 2026 - _filter_fields.html, in acquisitions/ (was 184 and 46).
 # RA31, 26 Nov 2026 - secret_santa.html, at the top of pages/templates (was 185 and 138).
-ok(len(tree) == 186, 'a WALK finds 186 templates', len(tree))
+# RA41, 3 Dec 2026 - crs/_column_guide.html, in crs/ (was 186 and 47).
+ok(len(tree) == 187, 'a WALK finds 187 templates', len(tree))
 ok(len(top) == 139, '  a flat listing finds 139 - 120 was what H7 '
    'counted, 122 after MN-1, and RD-1 adds the quick-look pair',
    len(top))
-ok(len(sub) == 47, '  so 47 live in subdirectories and H7 never saw them',
+ok(len(sub) == 48, '  so 48 live in subdirectories and H7 never saw them',
    len(sub))
 folders = sorted({rel.split('/')[0] for rel, _ in sub})
 ok(len(folders) == 8, '  across %d folders: %s' % (len(folders),

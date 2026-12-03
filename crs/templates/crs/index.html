@@ -47,6 +47,65 @@
         <span class="crs-count">{{ submission_count }} total{% if draft_count %} &middot; {{ draft_count }} draft{% endif %}{% if closed_count %} &middot; {{ closed_count }} closed{% endif %}{% if submitted_count %} &middot; {{ submitted_count }} submitted{% endif %}{% if acknowledged_count %} &middot; {{ acknowledged_count }} acknowledged{% endif %}{% if rejected_count %} &middot; {{ rejected_count }} rejected{% endif %}</span>
       </a>
 
+      <!-- Workbooks (RA41): the latest blank workbook and the sample -->
+      <button type="button" class="crs-btn" data-toggle="modal" data-target="#crsWorkbooksModal">
+        <i class="fas fa-file-excel"></i>
+        <h6>Workbooks</h6>
+        <span class="crs-count">Blank, sample, column guide</span>
+      </button>
+
+    </div>
+  </div>
+</div>
+
+<!-- Workbooks Modal (RA41) -->
+<div class="modal fade" id="crsWorkbooksModal" tabindex="-1" role="dialog" aria-labelledby="crsWorkbooksTitle">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header alv-modal-head">
+        <h5 class="modal-title" id="crsWorkbooksTitle">
+          <i class="fas fa-file-excel"></i> Workbooks
+        </h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+          <span>&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="crs-wb-row">
+          <i class="fas fa-file-excel crs-wb-icon"></i>
+          <div class="crs-wb-text">
+            <strong>Blank Workbook</strong>
+            <small>Template v3 (CRS XML Schema v3.0). Empty Individual and Organisation sheets with all the drop-downs. Use it for every new submission.</small>
+          </div>
+          <a href="{% url 'crs:download_template' %}" class="btn action-primary" aria-label="Download the blank workbook">
+            <i class="fas fa-download"></i> Download
+          </a>
+        </div>
+        <div class="crs-wb-row">
+          <i class="fas fa-file-excel crs-wb-icon"></i>
+          <div class="crs-wb-text">
+            <strong>Sample Workbook</strong>
+            <small>The same template filled with dummy data: individuals (single, joint, closed, dormant, custodial, insurance, equity interest in a trust, e-money, undocumented, under 18, closed with a balance, US and Cyprus residents) and organisations (CRS101 with two controlling persons, CRS102, CRS103, Not known answers, closed). Column A names each scenario.</small>
+          </div>
+          <a href="{% url 'crs:download_sample' %}" class="btn action-primary" aria-label="Download the sample workbook">
+            <i class="fas fa-download"></i> Download
+          </a>
+        </div>
+        <div class="crs-wb-row">
+          <i class="fas fa-table crs-wb-icon"></i>
+          <div class="crs-wb-text">
+            <strong>Column Guide</strong>
+            <small>Every column explained: what to enter, whether it&rsquo;s required, what is accepted and tidied for you, and what fails. Check a workbook against it before you upload.</small>
+          </div>
+          <button type="button" class="btn action-primary" id="crsOpenColumnGuide" aria-label="Open the column guide">
+            <i class="fas fa-table"></i> Open
+          </button>
+        </div>
+        <p class="crs-wb-note">The sample is for reference only &mdash; don&rsquo;t upload it as a real submission. &ldquo;Download Excel Template&rdquo; on a submission gives the same blank workbook.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn action-secondary" data-dismiss="modal">Close</button>
+      </div>
     </div>
   </div>
 </div>
@@ -78,7 +137,7 @@
   /* ==================== CARD GRID ==================== */
   .crs-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 20px;
   }
 
@@ -98,6 +157,29 @@
     background-color: var(--alv-accent);
     border: none;
   }
+
+  /* RA41 - the Workbooks tile is a <button>: same look as the links. */
+  button.crs-btn {
+    width: 100%;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  /* RA41 - Workbooks modal rows */
+  .crs-wb-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border: 1px solid var(--alv-line);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+  .crs-wb-icon { font-size: 1.8rem; color: var(--alv-good); }
+  .crs-wb-text { flex: 1; }
+  .crs-wb-text strong { display: block; }
+  .crs-wb-text small { color: var(--alv-ink-soft); line-height: 1.4; display: block; }
+  .crs-wb-note { font-size: 0.85rem; color: var(--alv-ink-soft); margin: 4px 0 0; }
 
   .crs-btn:not(.coming-soon):hover {
     transform: scale(1.05);
@@ -153,6 +235,21 @@
     }
   }
 </style>
+
+{% include "crs/_column_guide.html" %}
+<script>
+  // RA41 - from the Workbooks window to the Column Guide: close one, then open
+  // the other, so Bootstrap never has two open at once.
+  (function () {
+    var b = document.getElementById('crsOpenColumnGuide');
+    if (!b || !window.jQuery) { return; }
+    b.addEventListener('click', function () {
+      jQuery('#crsWorkbooksModal').one('hidden.bs.modal', function () {
+        jQuery('#crsColumnGuideModal').modal('show');
+      }).modal('hide');
+    });
+  })();
+</script>
 
 {% render_help_modal "crs" %}
 

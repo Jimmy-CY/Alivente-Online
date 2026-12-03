@@ -438,11 +438,12 @@ for p in alv_tree.templates():
             others.setdefault(rel, []).append(m.group(1))
 ok(not others,
    'and NO CRS template still paints one of the five lifecycle statuses '
-   'with a rule of its own - all eight of them, not just the two this '
+   'with a rule of its own - all nine of them, not just the two this '
    'round edited', others)
 crs_pages = [alv_tree.rel(p).replace('\\', '/') for p in alv_tree.templates()
              if alv_tree.rel(p).replace('\\', '/').startswith('crs/')]
-ok(len(crs_pages) == 8, '  and there are eight of them to have asked',
+# RA41, 3 Dec 2026 - nine (was eight): crs/_column_guide.html, the Column Guide pop-up.
+ok(len(crs_pages) == 9, '  and there are nine of them to have asked',
    crs_pages)
 
 # ==========================================================================

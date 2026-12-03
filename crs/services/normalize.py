@@ -16,13 +16,16 @@ Cleaning policy has two tiers:
   - Default fields (TINs, account numbers, codes): minimal cleanup - only
     remove characters that would make the XML invalid (XML 1.0 control
     characters, surrogates, noncharacters). Accents and punctuation kept.
-  - Name / address fields (restrict_charset=True): additionally transliterate
+  - Name / address fields (restrict_charset=True): additionally write Greek
+    and Cyrillic in Latin letters (RA41), '&' as 'and' (RA41), transliterate
     accents and special Latin letters to ASCII, drop anything outside
     [A-Za-z0-9 plus space ' . , / - ( ) #], and collapse repeated spaces.
+    A value with nothing left after that is an error, not a blank cell.
 
-Amounts are coerced to whole-number Decimals: thousand separators stripped,
-negatives clamped to zero (CRS forbids negative amounts), value rounded to
-the nearest integer (CRS reports whole currency units).
+Amounts are coerced to Decimals with two decimal places: thousand separators
+stripped, negatives clamped to zero (CRS forbids negative amounts), value
+rounded to the cent. (RA41, 3 Dec 2026: was whole units; the OECD v3.0
+guide shows 1000.00. The v2.0 builder still writes whole units.)
 """
 import re
 import unicodedata
@@ -64,6 +67,125 @@ _TRANSLITERATE = {
     "\u2026": "...",                   # ellipsis
 }
 
+# --- RA41, 3 Dec 2026 - Greek and Cyrillic in Latin letters ----------------
+# Before RA41 every Greek or Cyrillic letter was simply dropped, so
+# "Γιώργος" arrived as an empty cell and was reported as a missing value.
+# Greek follows ELOT 743 (the Greek passport standard): the digraphs ου, αυ,
+# ευ, μπ, ντ, γγ, γκ are read as pairs, a diaeresis (ϊ, ϋ) breaks a pair,
+# and αυ/ευ become af/ef before a voiceless consonant or at a word's end.
+# Cyrillic follows ICAO 9303 (the passport standard). Upper case stays upper
+# case: ΘΕΟΔΩΡΟΣ -> THEODOROS, Θεόδωρος -> Theodoros.
+_GREEK = {
+    "α": "a", "β": "v", "γ": "g", "δ": "d", "ε": "e", "ζ": "z", "η": "i",
+    "θ": "th", "ι": "i", "κ": "k", "λ": "l", "μ": "m", "ν": "n", "ξ": "x",
+    "ο": "o", "π": "p", "ρ": "r", "σ": "s", "ς": "s", "τ": "t", "υ": "y",
+    "φ": "f", "χ": "ch", "ψ": "ps", "ω": "o",
+}
+_GREEK_VOICELESS = set("θκξπστφχψ")
+_CYRILLIC = {
+    "а": "a", "б": "b", "в": "v", "г": "g", "ґ": "g", "д": "d", "е": "e",
+    "ё": "e", "є": "ie", "ж": "zh", "з": "z", "и": "i", "і": "i", "ї": "i",
+    "й": "i", "к": "k", "л": "l", "м": "m", "н": "n", "о": "o", "п": "p",
+    "р": "r", "с": "s", "т": "t", "у": "u", "ф": "f", "х": "kh", "ц": "ts",
+    "ч": "ch", "ш": "sh", "щ": "shch", "ъ": "ie", "ы": "y", "ь": "", "э": "e",
+    "ю": "iu", "я": "ia", "ў": "u",
+}
+
+
+def _cased(latin, src, word_caps):
+    """Give `latin` the case of its source letters (src: 1 or 2 chars).
+    A capital in an all-capitals word stays all capitals (TH); a capital
+    starting a word in lower case becomes Th."""
+    if not latin or not src[0].isupper():
+        return latin
+    if word_caps or (len(src) > 1 and src[1].isupper()):
+        return latin.upper()
+    return latin[0].upper() + latin[1:]
+
+
+def _greek_to_latin(text):
+    """Greek letters -> Latin (ELOT 743). Other characters untouched."""
+    # Split each letter from its marks, remembering a diaeresis.
+    letters = []
+    for ch in unicodedata.normalize("NFD", text):
+        if unicodedata.combining(ch):
+            if ch == "\u0308" and letters:
+                letters[-1][1] = True
+            continue
+        letters.append([ch, False])
+    out, i, n = [], 0, len(letters)
+
+    def low(k):
+        return letters[k][0].lower() if 0 <= k < n else ""
+
+    def is_greek(k):
+        return low(k) in _GREEK
+
+    while i < n:
+        ch = letters[i][0]
+        lo = ch.lower()
+        if lo not in _GREEK:
+            out.append(ch)
+            i += 1
+            continue
+        word = []
+        j = i
+        while j < n and is_greek(j):
+            word.append(letters[j][0])
+            j += 1
+        caps = len(word) > 1 and all(c.isupper() for c in word)
+        k = i
+        while k < j:
+            a, b = low(k), low(k + 1) if k + 1 < j else ""
+            pair = letters[k][0] + (letters[k + 1][0] if b else "")
+            b_split = b and letters[k + 1][1]
+            start = k == i
+            if b and not b_split and a + b == "ου":
+                out.append(_cased("ou", pair, caps)); k += 2; continue
+            if b and not b_split and a in "αε" and b == "υ":
+                nxt = low(k + 2) if k + 2 < j else ""
+                tail = "f" if (not nxt or nxt in _GREEK_VOICELESS) else "v"
+                out.append(_cased(("a" if a == "α" else "e") + tail, pair, caps)); k += 2; continue
+            if b and a + b == "μπ":
+                out.append(_cased("b" if start else "mp", pair, caps)); k += 2; continue
+            if b and a + b == "ντ":
+                out.append(_cased("d" if start else "nt", pair, caps)); k += 2; continue
+            if b and a + b == "γγ":
+                out.append(_cased("ng", pair, caps)); k += 2; continue
+            if b and a + b == "γκ":
+                out.append(_cased("g" if start else "gk", pair, caps)); k += 2; continue
+            out.append(_cased(_GREEK[a], letters[k][0], caps))
+            k += 1
+        i = j
+    return unicodedata.normalize("NFC", "".join(out))
+
+
+def _cyrillic_to_latin(text):
+    """Cyrillic letters -> Latin (ICAO 9303). Other characters untouched."""
+    out = []
+    chars = list(text)
+    for idx, ch in enumerate(chars):
+        lat = _CYRILLIC.get(ch.lower())
+        if lat is None:
+            out.append(ch)
+            continue
+        if ch.isupper() and lat:
+            nb = chars[idx + 1] if idx + 1 < len(chars) else ""
+            pb = chars[idx - 1] if idx else ""
+            caps = (nb.isupper() and nb.lower() in _CYRILLIC) or (pb.isupper() and pb.lower() in _CYRILLIC)
+            lat = lat.upper() if caps else lat[0].upper() + lat[1:]
+        out.append(lat)
+    return "".join(out)
+
+
+def _has_greek(s):
+    return any("\u0370" <= c <= "\u03ff" or "\u1f00" <= c <= "\u1fff" for c in s)
+
+
+def _has_cyrillic(s):
+    return any("\u0400" <= c <= "\u04ff" for c in s)
+
+
 _DATE_FORMATS = [
     ("%Y-%m-%d", "YYYY-MM-DD"),
     ("%d/%m/%Y", "DD/MM/YYYY"),
@@ -98,6 +220,16 @@ def normalize_string(raw, max_length=200, restrict_charset=False):
         corrections.append("removed XML-invalid characters")
 
     if restrict_charset:
+        before = work
+        if _has_greek(work):
+            work = _greek_to_latin(work)
+            corrections.append("Greek letters written in Latin (ELOT 743)")
+        if _has_cyrillic(work):
+            work = _cyrillic_to_latin(work)
+            corrections.append("Cyrillic letters written in Latin (ICAO 9303)")
+        if "&" in work:
+            work = re.sub(r"\s*&\s*", " and ", work)
+            corrections.append("'&' written as 'and'")
         mapped = "".join(_TRANSLITERATE.get(c, c) for c in work)
         decomposed = unicodedata.normalize("NFKD", mapped)
         no_accents = "".join(c for c in decomposed if not unicodedata.combining(c))
@@ -110,6 +242,9 @@ def normalize_string(raw, max_length=200, restrict_charset=False):
         if collapsed != work:
             corrections.append("normalized accents / removed disallowed characters")
         work = collapsed
+        if not work.strip() and before.strip():
+            return None, ("nothing is left once the characters CRS doesn't allow are "
+                          "removed - write it in Latin letters"), None
 
     trimmed = work.strip()
     if trimmed != work and not corrections:
@@ -125,12 +260,12 @@ def normalize_string(raw, max_length=200, restrict_charset=False):
 
 
 # ---------------------------------------------------------------------------
-# Amount - strip thousand separators, clamp negatives to zero, round to integer
+# Amount - strip thousand separators, clamp negatives to zero, round to cents
 # ---------------------------------------------------------------------------
 def normalize_amount(raw):
-    """Parse to a whole-number Decimal. Strips thousand separators, clamps
-    negatives to zero (CRS forbids negative amounts), and rounds to the
-    nearest integer (CRS reports whole currency units)."""
+    """Parse to a Decimal with two decimal places. Strips thousand
+    separators, clamps negatives to zero (CRS forbids negative amounts), and
+    rounds to the cent (the OECD guide: 1000.00)."""
     if _is_blank(raw):
         return None, None, None
 
@@ -148,6 +283,12 @@ def normalize_amount(raw):
     else:
         s = str(raw).strip()
         original = s
+        # RA41, 3 Dec 2026 - a comma is only ever a thousands separator
+        # (1,234.56). Before, "1,5" became 15.00 and "1.234,56" 1.23,
+        # quietly. Now anything else with a comma is refused.
+        if "," in s and not re.fullmatch(r"-?\d{1,3}(,\d{3})+(\.\d+)?", s):
+            return None, (f"'{raw}' - use a point for decimals and commas only for "
+                          f"thousands (1,234.56)"), None
         # Strip common thousand separators: comma, apostrophe, NBSP, regular space
         cleaned = s.replace(",", "").replace("'", "").replace("\u00A0", "").replace(" ", "")
         try:
@@ -161,9 +302,9 @@ def normalize_amount(raw):
         d = Decimal("0")
         corrections.append("negative amount set to zero")
 
-    rounded = d.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    rounded = d.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     if rounded != d:
-        corrections.append("rounded to whole number")
+        corrections.append("rounded to 2 decimal places")
 
     return rounded, None, ("; ".join(corrections) if corrections else None)
 
@@ -258,6 +399,45 @@ def normalize_boolean(raw):
 # ---------------------------------------------------------------------------
 # Generic picklist - for Account Type / IN Type / Holder Type / CP Type
 # ---------------------------------------------------------------------------
+def normalize_mapped(raw, mapping, label):
+    """RA41 - a plain-words picklist (template v3). Matches a key of
+    `mapping` ignoring case, spaces and the dash style, and returns the
+    mapped value (the OECD code). A match that needed tidying is a
+    correction."""
+    if _is_blank(raw):
+        return None, None, None
+    s_raw = str(raw)
+
+    def key(s):
+        s = s.replace("\u2013", "-").replace("\u2014", "-")
+        return re.sub(r"\s+", " ", re.sub(r"\s*-\s*", " - ", s)).strip().lower()
+
+    want = key(s_raw)
+    for k, v in mapping.items():
+        if key(k) == want:
+            return v, None, (None if s_raw == k else f"matched to '{k}'")
+    allowed = ", ".join(mapping)
+    return None, f"'{raw}' is not a valid {label} (allowed: {allowed})", None
+
+
+def normalize_count(raw, minimum=2):
+    """RA41 - a whole number of at least `minimum` (Number of Holders)."""
+    if _is_blank(raw):
+        return None, None, None
+    if isinstance(raw, bool):
+        return None, f"'{raw}' is not a whole number", None
+    try:
+        d = Decimal(str(raw).strip())
+    except InvalidOperation:
+        return None, f"'{raw}' is not a whole number", None
+    if d != d.to_integral_value():
+        return None, f"'{raw}' is not a whole number", None
+    n = int(d)
+    if n < minimum:
+        return None, f"must be {minimum} or more (got {n})", None
+    return n, None, None
+
+
 def normalize_choice(raw, valid_set, label):
     """Trim and validate against an allowed set. Case-sensitive match
     (the Excel picklists are case-specific: 'IBAN' not 'iban', 'CRS101' not 'crs101')."""

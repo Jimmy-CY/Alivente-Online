@@ -1,0 +1,152 @@
+{% comment %}RA41, 3 Dec 2026 - the Column Guide pop-up. Every column of template v3:
+what to enter, whether it's required, what is accepted and tidied, and what
+fails. Built from crs.services.column_guide (letters and headings come from
+the parser's own layout). Opened from the Workbooks window, the Excel card
+and the Excel Validation section. Included once per page that needs it.{% endcomment %}
+<div class="modal fade" id="crsColumnGuideModal" tabindex="-1" role="dialog" aria-labelledby="crsColumnGuideTitle">
+  <div class="modal-dialog modal-xl cg-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header alv-modal-head">
+        <h5 class="modal-title" id="crsColumnGuideTitle"><i class="fas fa-table"></i> Column Guide &middot; template v3</h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close"><span>&times;</span></button>
+      </div>
+      <div class="modal-body cg-body">
+        <p class="cg-intro">Every column of the workbook: what to enter, whether it&rsquo;s required, what the system accepts and tidies for you, and what will fail. Use it to check a workbook before you upload it. <a href="{% url 'crs:download_template' %}"><i class="fas fa-download"></i> Blank Workbook</a> &middot; <a href="{% url 'crs:download_sample' %}"><i class="fas fa-download"></i> Sample Workbook</a></p>
+        <div class="cg-bar">
+          <div class="cg-tabs" role="tablist">
+            {% for s in column_guide %}
+            <button type="button" class="cg-tab{% if forloop.first %} is-on{% endif %}" data-cg-sheet="{{ s.sheet }}" role="tab" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}">{{ s.sheet }} sheet</button>
+            {% endfor %}
+          </div>
+          <input type="search" class="cg-find" placeholder="Find a column (e.g. TIN, Currency, Q)" aria-label="Find a column" autocomplete="off">
+        </div>
+        <div class="cg-legend">
+          <span class="cg-need cg-need-req">Required</span> must be filled
+          <span class="cg-need cg-need-cond">Required when&hellip;</span> depends on another column
+          <span class="cg-need cg-need-opt">Optional</span> may be left empty
+        </div>
+
+        {% for s in column_guide %}
+        <div class="cg-sheet" data-cg-panel="{{ s.sheet }}"{% if not forloop.first %} hidden{% endif %}>
+          <p class="cg-sheet-note"><i class="fas fa-info-circle"></i> {{ s.note }} {{ s.column_a }}</p>
+          {% for g in s.groups %}
+          <h6 class="cg-group">{{ g.name }}</h6>
+          {% for c in g.columns %}
+          <div class="cg-col" data-cg-find="{{ c.letter }} {{ c.heading }} {{ g.name }}">
+            <div class="cg-head">
+              <span class="cg-letter">{{ c.letter }}</span>
+              <span class="cg-name">{{ c.heading }}</span>
+              <span class="cg-need {% if c.required %}cg-need-req{% elif 'Optional' == c.need %}cg-need-opt{% else %}cg-need-cond{% endif %}">{{ c.need }}</span>
+            </div>
+            <div class="cg-what">{{ c.what }}{% if c.choices %}
+              <div class="cg-choices">{% for ch in c.choices %}<code>{{ ch }}</code>{% endfor %}</div>{% endif %}
+              {% if c.note %}<div class="cg-note"><i class="fas fa-exclamation-triangle"></i> {{ c.note }}</div>{% endif %}
+            </div>
+            <div class="cg-ex">
+              {% if c.ok %}<div class="cg-ex-h cg-ex-ok"><i class="fas fa-check"></i> Accepted (and tidied)</div>
+              <ul>{% for i, o in c.ok %}<li><code>{{ i }}</code>{% if o != 'unchanged' and o != i %} &rarr; <code>{{ o }}</code>{% endif %}</li>{% endfor %}</ul>{% endif %}
+            </div>
+            <div class="cg-ex">
+              {% if c.fail %}<div class="cg-ex-h cg-ex-bad"><i class="fas fa-times"></i> Fails</div>
+              <ul>{% for i, why in c.fail %}<li><code>{{ i }}</code> &mdash; {{ why }}</li>{% endfor %}</ul>{% endif %}
+            </div>
+          </div>
+          {% endfor %}
+          {% endfor %}
+        </div>
+        {% endfor %}
+        <p class="cg-none" hidden>No column matches.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn action-secondary" data-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+<style>
+  /* RA41 - Column Guide. No rule sets both a fill and an ink. */
+  .cg-dialog { max-width: 1100px; }
+  .cg-body { padding-top: 12px; }
+  .cg-intro { font-size: 0.9rem; color: var(--alv-ink-soft); margin-bottom: 10px; }
+  .cg-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .cg-tabs { display: flex; gap: 6px; }
+  .cg-tab { border: 1px solid var(--alv-line); border-radius: 18px; padding: 5px 14px; font-size: 0.88rem; cursor: pointer; background: transparent; }
+  .cg-tab.is-on { border-color: var(--alv-accent); font-weight: 600; }
+  .cg-tab.is-on, .cg-tab:hover { color: var(--alv-accent); }
+  .cg-find { flex: 1; min-width: 200px; max-width: 340px; border: 1px solid var(--alv-line); border-radius: 8px; padding: 5px 10px; font-size: 0.88rem; }
+  .cg-legend { font-size: 0.8rem; color: var(--alv-ink-soft); margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+  .cg-sheet-note { font-size: 0.85rem; border-left: 3px solid var(--alv-accent); padding: 4px 10px; margin-bottom: 6px; }
+  .cg-group { margin: 16px 0 6px; font-weight: 700; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--alv-ink-soft); }
+  .cg-col { display: grid; grid-template-columns: 1.15fr 1.25fr 1fr 1fr; gap: 6px 16px; border: 1px solid var(--alv-line); border-radius: 8px; padding: 10px 12px; margin-bottom: 6px; font-size: 0.85rem; }
+  .cg-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+  .cg-letter { font-family: monospace; font-weight: 700; min-width: 24px; color: var(--alv-accent); }
+  .cg-name { font-weight: 600; }
+  .cg-need { border: 1px solid currentColor; border-radius: 10px; padding: 0 7px; font-size: 0.72rem; white-space: nowrap; }
+  .cg-need-req { color: var(--alv-bad); }
+  .cg-need-cond { color: var(--alv-warn); }
+  .cg-need-opt { color: var(--alv-ink-soft); }
+  .cg-what { color: var(--alv-ink); }
+  .cg-choices { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .cg-choices code, .cg-ex code { font-size: 0.8rem; white-space: pre-wrap; }
+  .cg-note { margin-top: 5px; font-size: 0.8rem; color: var(--alv-warn); }
+  .cg-ex ul { margin: 2px 0 0; padding-left: 16px; }
+  .cg-ex li { margin-bottom: 2px; }
+  .cg-ex-h { font-size: 0.75rem; font-weight: 600; }
+  .cg-ex-ok { color: var(--alv-good); }
+  .cg-ex-bad { color: var(--alv-bad); }
+  .cg-none { font-size: 0.9rem; color: var(--alv-ink-soft); }
+  @media screen and (max-width: 900px) {
+    .cg-col { grid-template-columns: 1fr 1fr; }
+    .cg-head, .cg-what { grid-column: 1 / -1; }
+  }
+  @media screen and (max-width: 560px) {
+    .cg-col { grid-template-columns: 1fr; }
+  }
+</style>
+<script>
+(function () {
+  var box = document.getElementById('crsColumnGuideModal');
+  if (!box) { return; }
+  var tabs = box.querySelectorAll('.cg-tab');
+  var panels = box.querySelectorAll('.cg-sheet');
+  var find = box.querySelector('.cg-find');
+  var none = box.querySelector('.cg-none');
+  function apply() {
+    var q = (find.value || '').trim().toLowerCase();
+    var on = box.querySelector('.cg-tab.is-on').getAttribute('data-cg-sheet');
+    var shown = 0;
+    panels.forEach(function (p) {
+      var mine = p.getAttribute('data-cg-panel') === on;
+      p.hidden = !mine;
+      if (!mine) { return; }
+      p.querySelectorAll('.cg-col').forEach(function (c) {
+        var hay = c.getAttribute('data-cg-find').toLowerCase();
+        var hit = !q || hay.indexOf(q) !== -1 || hay.split(' ')[0] === q;
+        c.hidden = !hit;
+        if (hit) { shown++; }
+      });
+      p.querySelectorAll('.cg-group').forEach(function (h) {
+        var n = h.nextElementSibling, any = false;
+        while (n && !n.classList.contains('cg-group')) { if (!n.hidden) { any = true; } n = n.nextElementSibling; }
+        h.hidden = !any;
+      });
+    });
+    none.hidden = shown > 0;
+  }
+  tabs.forEach(function (t) {
+    t.addEventListener('click', function () {
+      tabs.forEach(function (x) { x.classList.remove('is-on'); x.setAttribute('aria-selected', 'false'); });
+      t.classList.add('is-on'); t.setAttribute('aria-selected', 'true');
+      apply();
+    });
+  });
+  find.addEventListener('input', apply);
+  // A button anywhere with data-cg-open="Organisation" opens it on that sheet.
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-cg-open]');
+    if (!b) { return; }
+    var want = b.getAttribute('data-cg-open');
+    tabs.forEach(function (t) { if (t.getAttribute('data-cg-sheet') === want) { t.click(); } });
+  });
+})();
+</script>

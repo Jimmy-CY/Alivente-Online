@@ -1736,6 +1736,8 @@ ROUNDS = [
     '.bak_ra39',
     # RA40, 3 Dec 2026 - CRS: the OECD v3.0 schema bundled beside v2.0.
     '.bak_ra40',
+    # RA41, 3 Dec 2026 - CRS: template v3, the Workbooks, a clearer Excel Validation.
+    '.bak_ra41',
 ]
 
 

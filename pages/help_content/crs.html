@@ -77,8 +77,8 @@
     <h6 style="font-weight:600; color:#2c3e50; margin-bottom:10px;"><i class="fas fa-redo" style="color:#2b6cb0;"></i> Annual filing cycle</h6>
     <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:18px;">
       <div style="background:#eef4fb; border-radius:8px; padding:10px 14px; font-size:13px; color:#2c3e50;"><span style="background:#2b6cb0; color:white; border-radius:50%; padding:1px 7px; margin-right:8px; font-size:11px;">1</span> <strong>Start submission</strong> &mdash; pick the FI and the period end. A draft is created and a unique MessageRefId is generated.</div>
-      <div style="background:#eef4fb; border-radius:8px; padding:10px 14px; font-size:13px; color:#2c3e50;"><span style="background:#2b6cb0; color:white; border-radius:50%; padding:1px 7px; margin-right:8px; font-size:11px;">2</span> <strong>Download the Excel template</strong> and fill one row per reportable account.</div>
-      <div style="background:#eef4fb; border-radius:8px; padding:10px 14px; font-size:13px; color:#2c3e50;"><span style="background:#2b6cb0; color:white; border-radius:50%; padding:1px 7px; margin-right:8px; font-size:11px;">3</span> <strong>Upload the workbook</strong> &mdash; it is parsed, normalised and validated synchronously, with a diagnostic summary.</div>
+      <div style="background:#eef4fb; border-radius:8px; padding:10px 14px; font-size:13px; color:#2c3e50;"><span style="background:#2b6cb0; color:white; border-radius:50%; padding:1px 7px; margin-right:8px; font-size:11px;">2</span> <strong>Download the Blank Workbook</strong> (the Workbooks tile, or on the submission) and fill one row per reportable account. The Sample Workbook shows every scenario.</div>
+      <div style="background:#eef4fb; border-radius:8px; padding:10px 14px; font-size:13px; color:#2c3e50;"><span style="background:#2b6cb0; color:white; border-radius:50%; padding:1px 7px; margin-right:8px; font-size:11px;">3</span> <strong>Upload the workbook</strong> &mdash; it is read, tidied and checked straight away. The <strong>Excel Validation</strong> section then shows what to fix, what to check, and who is left out of the XML.</div>
       <div style="background:#eef4fb; border-radius:8px; padding:10px 14px; font-size:13px; color:#2c3e50;"><span style="background:#2b6cb0; color:white; border-radius:50%; padding:1px 7px; margin-right:8px; font-size:11px;">4</span> <strong>Generate XML</strong> &mdash; one file per receiving country (or a single combined file where configured), each validated against the OECD schema.</div>
       <div style="background:#eef4fb; border-radius:8px; padding:10px 14px; font-size:13px; color:#2c3e50;"><span style="background:#2b6cb0; color:white; border-radius:50%; padding:1px 7px; margin-right:8px; font-size:11px;">5</span> <strong>Review &amp; close</strong> &mdash; once every file is valid, close the submission to freeze it.</div>
       <div style="background:#eef4fb; border-radius:8px; padding:10px 14px; font-size:13px; color:#2c3e50;"><span style="background:#2b6cb0; color:white; border-radius:50%; padding:1px 7px; margin-right:8px; font-size:11px;">6</span> <strong>Submit externally</strong> &mdash; upload the XML to the tax authority's portal, then mark it submitted here.</div>
@@ -87,6 +87,43 @@
 
     <div class="alert alert-info" style="border-left:4px solid #2b6cb0;">
       <i class="fas fa-info-circle"></i> The full detail of each step &mdash; the Excel layout, what the parser does, every validation rule, and how the XML is built &mdash; lives in the <strong>Submissions</strong> help.
+    </div>
+  </article>
+
+  <!-- RA41, 3 Dec 2026 - the Workbooks tile and template v3 -->
+  <article data-tab-slug="crs-workbooks"
+           data-tab-name="Workbooks"
+           data-tab-icon="fa-file-excel">
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">The <strong>Workbooks</strong> tile keeps the two Excel files and the Column Guide in one place. Both workbooks use <strong>template v3</strong>, made for CRS XML Schema v3.0 (the amended CRS, compulsory from 2027).</p>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:18px;">
+      <div style="background:#eef4fb; border:1px solid #bcd4ee; border-radius:8px; padding:14px;"><div style="font-weight:600; color:#2b6cb0; margin-bottom:4px;"><i class="fas fa-file-excel"></i> Blank Workbook</div><div style="font-size:13px; color:#6c757d;">Always the latest template: empty Individual and Organisation sheets with every drop-down. &ldquo;Download Excel Template&rdquo; on a submission gives the same file.</div></div>
+      <div style="background:#eef4fb; border:1px solid #bcd4ee; border-radius:8px; padding:14px;"><div style="font-weight:600; color:#2b6cb0; margin-bottom:4px;"><i class="fas fa-file-excel"></i> Sample Workbook</div><div style="font-size:13px; color:#6c757d;">The same template filled with dummy data, one row per scenario &mdash; column A names it. For reference only; never upload it as a real submission.</div></div>
+    </div>
+    <div class="alert alert-info" style="border-left:4px solid #2b6cb0; font-size:13px;">
+      <i class="fas fa-table"></i> <strong>Column Guide</strong> &mdash; every column of both sheets: its letter and heading, whether it&rsquo;s <strong>Required</strong>, <strong>Required when&hellip;</strong> (it depends on another column) or <strong>Optional</strong>, what to enter, examples that are <strong>accepted and tidied</strong> (e.g. <code>yes</code> &rarr; <code>TRUE</code>, <code>05/03/1980</code> &rarr; <code>1980-03-05</code>) and examples that <strong>fail</strong> (e.g. <code>Cyprus</code> instead of <code>CY</code>). Pick a sheet, or type a heading or column letter to find one. Open it from the Workbooks tile, from the Excel card on a submission, or from its Excel Validation section.
+    </div>
+    <h6 style="font-weight:600; color:#2c3e50; margin-bottom:10px;"><i class="fas fa-plus-circle" style="color:#2b6cb0;"></i> What template v3 adds</h6>
+    <ul style="font-size:13px; color:#2c3e50; line-height:1.8; padding-left:18px; margin-bottom:14px;">
+      <li><strong>Account Number Type</strong> (was &ldquo;Account Type&rdquo;): IBAN, OBAN, ISIN, OSIN, Other, and now <strong>E-money Product</strong>.</li>
+      <li><strong>Financial Account Type</strong>: Depository, Custodial, Insurance or Annuity, Debt or Equity Interest.</li>
+      <li><strong>Due Diligence</strong>: New or Pre-existing account.</li>
+      <li><strong>Joint Account</strong> (Yes/No) and <strong>Number of Holders</strong> &mdash; give one row per holder, each with the same account number.</li>
+      <li><strong>Self-Certification Obtained</strong> for the holder, and <strong>CP Self-Certification Obtained</strong> for each controlling person.</li>
+      <li><strong>Equity Interest Role 1 and 2</strong> &mdash; only for an equity interest in a trust or similar arrangement (Financial Account Type: Debt or Equity Interest).</li>
+      <li><strong>Ctrl. Person Type 2 and 3</strong> &mdash; a controlling person can hold several roles. Type 1 is required.</li>
+    </ul>
+    <div class="alert alert-warning" style="border-left:4px solid #d69e2e; font-size:13px;">
+      <i class="fas fa-exclamation-triangle"></i> <strong>Not known</strong> is accepted for Financial Account Type, Due Diligence, both Self-Certifications and Ctrl. Person Type. The XML then carries the OECD&rsquo;s transitional &ldquo;not reported&rdquo; code, and the submission page lists each one as a warning to review.
+    </div>
+    <h6 style="font-weight:600; color:#2c3e50; margin-bottom:10px;"><i class="fas fa-clipboard-check" style="color:#2b6cb0;"></i> What the submission page shows after upload</h6>
+    <ul style="font-size:13px; color:#2c3e50; line-height:1.8; padding-left:18px; margin-bottom:14px;">
+      <li><strong>Errors</strong> &mdash; must be fixed before the XML can be built (on screen where it&rsquo;s a single cell, otherwise in Excel).</li>
+      <li><strong>Auto-corrections</strong> &mdash; tidied for you: spaces, accents, Greek and Cyrillic written in Latin letters, &amp; written as &ldquo;and&rdquo;, date formats, thousand separators, amounts rounded to 2 decimals, negative amounts set to 0.</li>
+      <li><strong>Warnings</strong> &mdash; accepted, but check them: Not known answers; anyone <strong>under 18</strong> at 31 December of the reporting year; a <strong>closed account with a balance</strong> (set to 0.00).</li>
+      <li><strong>People left out of the XML</strong> &mdash; each with the reason: US residents (FATCA, not CRS), residents of the Reporting FI&rsquo;s own country, and anyone with no tax residence.</li>
+    </ul>
+    <div class="alert alert-info" style="border-left:4px solid #2b6cb0; font-size:13px;">
+      <i class="fas fa-info-circle"></i> An old (v2) workbook is still read while a country is on schema 2.0. Once a country moves to 3.0 it is refused &mdash; download the Blank Workbook and copy the data across.
     </div>
   </article>
 
@@ -260,7 +297,7 @@
     <div style="display:flex; flex-direction:column; gap:10px;">
       <div style="background:#f8f9fa; border-radius:8px; padding:14px; border-left:4px solid #2b6cb0;">
         <div style="font-weight:700; color:#2c3e50; margin-bottom:4px; font-size:13px;">TIN Regex</div>
-        <div style="font-size:12px; color:#6c757d;">A regular expression used to validate Tax Identification Numbers for accounts reported into this jurisdiction. The default <code>[a-zA-Z0-9]*</code> accepts any alphanumeric TIN. Tighten it for a jurisdiction with a stricter TIN format.</div>
+        <div style="font-size:12px; color:#6c757d;">A regular expression describing this jurisdiction&rsquo;s Tax Identification Number format, kept for reference. Uploads don&rsquo;t check TINs against it &mdash; a TIN is reported as entered.</div>
       </div>
     </div>
   </article>
@@ -282,7 +319,7 @@
     <div class="card mb-3" style="border-left:4px solid #28a745;">
       <div class="card-body">
         <h6 style="color:#28a745;"><i class="fas fa-compress-arrows-alt"></i> <strong>Combined Domestic</strong></h6>
-        <p class="mb-1">A <strong>single file</strong> for the FI's home jurisdiction, containing foreign-resident accounts <strong>together with</strong> domestic-resident accounts. This suits an authority that prefers one ingestion file with domestic accounts included.</p>
+        <p class="mb-1">A <strong>single file</strong> for the FI's home jurisdiction, holding every reportable account whatever the holder&rsquo;s country, instead of one file per country. Residents of the FI&rsquo;s own country are still left out, as in split mode. This suits an authority that prefers one ingestion file.</p>
         <p class="mb-0"><small class="text-muted">In combined mode the builder also groups multiple controlling persons under a single account element rather than over-decomposing, keeping the record count compact without changing its meaning.</small></p>
       </div>
     </div>
@@ -291,10 +328,10 @@
     <p style="font-size:13px; color:#6c757d; margin-bottom:12px;">Regardless of strategy, the builder applies two rules so you never accidentally over-report:</p>
     <div style="display:flex; flex-direction:column; gap:10px;">
       <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:12px; font-size:13px; color:#721c24;">
-        <strong><i class="fas fa-flag-usa"></i> US residents are always dropped.</strong> They are out of scope for CRS (reportable under FATCA instead). The parser flags them and the builder excludes them with an informational message.
+        <strong><i class="fas fa-flag-usa"></i> US residents are always dropped.</strong> They are out of scope for CRS (reportable under FATCA instead). The builder leaves them out, and the submission page lists each one under <strong>Left out of the XML</strong>.
       </div>
       <div style="background:#fff3cd; border:1px solid #ffc107; border-radius:8px; padding:12px; font-size:13px; color:#856404;">
-        <strong><i class="fas fa-home"></i> Domestic residents are dropped in split mode.</strong> For split-by-residence jurisdictions, accounts of the FI's own residence-country residents are excluded (they fall under domestic tax rules). Combined-domestic jurisdictions are exempt &mdash; they intentionally include domestic accounts.
+        <strong><i class="fas fa-home"></i> Domestic residents are always dropped.</strong> People resident in the FI's own country are not reportable under CRS (they fall under domestic tax rules), whichever strategy the country uses. Each one is listed on the submission page under <strong>Left out of the XML</strong>.
       </div>
     </div>
   </article>
@@ -305,11 +342,11 @@
     <h6 style="font-weight:700; color:#2c3e50; margin-bottom:16px; border-bottom:2px solid #2b6cb0; padding-bottom:6px;"><i class="fas fa-lightbulb" style="color:#2b6cb0;"></i> Best practices</h6>
     <ul style="line-height:1.8;">
       <li><strong>Leave the seeded baseline alone unless you have a reason.</strong> The 30 shipped jurisdictions cover the common cases. Add a row only when you report into something outside it.</li>
-      <li><strong>Use the right strategy.</strong> Most jurisdictions &mdash; including Cyprus &mdash; use <code>Split by Residence</code>. Switch a row to <code>Combined Domestic</code> only when that authority asks for a single combined file that includes domestic accounts.</li>
+      <li><strong>Use the right strategy.</strong> Most jurisdictions &mdash; including Cyprus &mdash; use <code>Split by Residence</code>. Switch a row to <code>Combined Domestic</code> only when that authority asks for a single combined file.</li>
       <li><strong>Match the reference-ID templates to the portal.</strong> The MessageRefId, DocRefId and filename templates exist so each jurisdiction's output matches what its portal expects &mdash; only change them if the portal's conventions differ.</li>
       <li><strong>Deactivate, don't delete.</strong> To stop using a jurisdiction, set it inactive. That removes it from new submissions while preserving the configuration.</li>
       <li><strong>Get the ISO code exactly right.</strong> It's the primary key and drives validation. A wrong or non-OECD code will cause downstream XSD failures.</li>
-      <li><strong>Trust the exclusions.</strong> If a count looks lower than your raw data, the US and domestic exclusions are usually why &mdash; that's correct behaviour, not a missing record.</li>
+      <li><strong>Trust the exclusions.</strong> If a count looks lower than your raw data, the US and domestic exclusions are usually why &mdash; that's correct behaviour, not a missing record. <strong>Left out of the XML</strong> on the submission page names every person and the reason.</li>
     </ul>
   </article>
 
@@ -486,17 +523,20 @@
            data-tab-name="Excel Template"
            data-tab-icon="fa-file-excel">
     <h6 style="font-weight:700; color:#2c3e50; margin-bottom:16px; border-bottom:2px solid #2b6cb0; padding-bottom:6px;"><i class="fas fa-file-excel" style="color:#2b6cb0;"></i> The data template</h6>
-    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">From the submission detail page, click <strong>Download Excel Template</strong>. You'll get the bundled workbook with the exact column layout, header naming and dropdown validation the parser expects. Fill in <strong>one row per reportable account</strong>, then upload it back.</p>
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">Download the <strong>Blank Workbook</strong> from the <strong>Workbooks</strong> tile on the CRS page (or <strong>Download Excel Template</strong> on a submission &mdash; the same file). It is <strong>template v3</strong>, made for CRS XML Schema v3.0, with the exact columns, headings and drop-downs the system expects. Fill in <strong>one row per reportable account</strong> (a joint account has one row per holder; an entity has one extra row per further controlling person), then upload it. The <strong>Sample Workbook</strong> beside it shows every scenario filled in, named in column A, and the <strong>Column Guide</strong> explains every column &mdash; required or not, what is tidied, what fails &mdash; so you can check a workbook before uploading it.</p>
 
     <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;">
       <div style="background:#f8f9fa; border-radius:8px; padding:12px; border-left:4px solid #28a745; font-size:13px; color:#6c757d;">
         <strong style="color:#2c3e50;">Use the template as-is.</strong> Column positions and header names matter &mdash; the parser validates them. Don't rearrange columns, rename headers, or delete the header row.
       </div>
       <div style="background:#f8f9fa; border-radius:8px; padding:12px; border-left:4px solid #0e7c8b; font-size:13px; color:#6c757d;">
-        <strong style="color:#2c3e50;">Respect the dropdowns.</strong> Where the template offers a dropdown (e.g. holder-type and code fields), pick from it. Free-typing values that aren't recognised will surface as validation errors on upload.
+        <strong style="color:#2c3e50;">Respect the dropdowns.</strong> Where the template offers a dropdown (e.g. holder-type and code fields), pick from it. Free-typing values that aren't recognised will surface as validation errors on upload. Small differences in capitals, spaces or dashes are matched for you.
+      </div>
+      <div style="background:#f8f9fa; border-radius:8px; padding:12px; border-left:4px solid #d69e2e; font-size:13px; color:#6c757d;">
+        <strong style="color:#2c3e50;">&ldquo;Not known&rdquo; is allowed &mdash; sparingly.</strong> Financial Account Type, Due Diligence, both Self-Certifications and Ctrl. Person Type accept <em>Not known</em>. It is reported with the OECD&rsquo;s transitional code and listed as a warning, so use it only where the answer really isn&rsquo;t on file.
       </div>
       <div style="background:#f8f9fa; border-radius:8px; padding:12px; border-left:4px solid #2b6cb0; font-size:13px; color:#6c757d;">
-        <strong style="color:#2c3e50;">Account holder types matter.</strong> The holder type drives how each account is built in XML &mdash; an individual, a passive entity reported with its controlling persons inline, or an entity whose controlling persons are reported separately. The <strong>Validation Rules</strong> tab explains the rules the parser enforces here.
+        <strong style="color:#2c3e50;">Account holder types matter.</strong> The holder type drives how each account is built in XML &mdash; CRS101 (a passive entity with reportable controlling persons), CRS102 (a reportable entity, no controlling persons) or CRS103 (a passive entity that is itself reportable, with its controlling persons). The <strong>Validation Rules</strong> tab explains the rules the parser enforces here.
       </div>
     </div>
 
@@ -522,15 +562,15 @@
       </div>
       <div style="background:#f8f9fa; border-radius:8px; padding:14px; border-left:4px solid #2b6cb0;">
         <div style="font-weight:700; color:#2c3e50; margin-bottom:4px; font-size:13px;"><span style="background:#2b6cb0; color:white; border-radius:50%; padding:1px 7px; margin-right:6px; font-size:11px;">3</span> Cross-check reference data</div>
-        <div style="font-size:12px; color:#6c757d;">Cleaned values are checked against the OECD-recognised lists &mdash; ISO country codes, ISO currency codes, holder-type and IN-type enumerations &mdash; and TINs against the jurisdiction's TIN regex, so anything that would later fail the schema is caught now.</div>
+        <div style="font-size:12px; color:#6c757d;">Cleaned values are checked against the OECD-recognised lists &mdash; ISO country codes, ISO currency codes, holder-type and IN-type enumerations &mdash; &mdash; plus the template v3 drop-downs, so anything that would later fail the schema is caught now. Ages are checked against 31 December of the reporting year. TIN formats are not checked.</div>
       </div>
     </div>
 
     <div class="alert alert-success" style="border-left:4px solid #28a745; margin-top:18px;">
-      <i class="fas fa-check-circle"></i> <strong>On success</strong> the file is attached to the submission and a parse summary is shown.
+      <i class="fas fa-check-circle"></i> <strong>The file is always kept on the draft</strong> and the <strong>Excel Validation</strong> section opens with one status line and five counts: accounts read, errors to fix, warnings to check, tidied for you, and left out of the XML.
     </div>
     <div class="alert alert-danger" style="border-left:4px solid #dc3545;">
-      <i class="fas fa-times-circle"></i> <strong>On error</strong> the upload is rejected with a diagnostic and the submission stays in draft, awaiting a corrected workbook. Nothing partial is saved.
+      <i class="fas fa-times-circle"></i> <strong>While there are errors</strong> the XML can&rsquo;t be generated. Fix single cells on the page with <strong>Apply</strong>, or correct the workbook in Excel and upload it again &mdash; the submission stays in draft until it&rsquo;s clean.
     </div>
   </article>
 
@@ -538,14 +578,15 @@
            data-tab-name="Validation Rules"
            data-tab-icon="fa-clipboard-check">
     <h6 style="font-weight:700; color:#2c3e50; margin-bottom:16px; border-bottom:2px solid #2b6cb0; padding-bottom:6px;"><i class="fas fa-clipboard-check" style="color:#2b6cb0;"></i> What's auto-fixed vs what blocks</h6>
-    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:18px;">There are two kinds of rule. <strong>Auto-corrections</strong> quietly clean your data so it conforms. <strong>Blocking errors</strong> stop the upload because the system can't safely guess your intent.</p>
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:18px;">Every result falls into one of four groups, shown in this order on the submission page. <strong>Errors</strong> block the XML because the system can&rsquo;t safely guess your intent. <strong>Warnings</strong> are accepted but worth a look. <strong>People left out of the XML</strong> are listed with the reason. <strong>Tidied for you</strong> quietly cleans data so it conforms. Each group shows every kind of problem once, with a count and an example; click it to see the cells.</p>
 
     <h6 style="font-weight:600; color:#28a745; margin-bottom:10px;"><i class="fas fa-magic"></i> Auto-corrections (applied for you)</h6>
     <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:20px;">
-      <div style="background:#f0fff4; border:1px solid #c3e6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#155724;"><strong>Monetary amounts</strong> &mdash; negatives are clamped to zero, thousand separators are stripped, and values are reduced to whole integers.</div>
+      <div style="background:#f0fff4; border:1px solid #c3e6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#155724;"><strong>Monetary amounts</strong> &mdash; negatives are set to zero, thousand separators are stripped, and values are rounded to 2 decimal places.</div>
       <div style="background:#f0fff4; border:1px solid #c3e6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#155724;"><strong>Dates</strong> &mdash; reformatted to <code>YYYY-MM-DD</code>. For ambiguous input the day-first (DD/MM/YYYY) reading is assumed.</div>
-      <div style="background:#f0fff4; border:1px solid #c3e6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#155724;"><strong>Names &amp; addresses</strong> &mdash; restricted to letters, digits and a safe punctuation set <code>' . , / - ( ) #</code>. Accented characters are transliterated (e.g. <code>&oslash;&rarr;o</code>, <code>&szlig;&rarr;ss</code>); anything with no mapping is dropped, and runs of whitespace are collapsed.</div>
+      <div style="background:#f0fff4; border:1px solid #c3e6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#155724;"><strong>Names &amp; addresses</strong> &mdash; restricted to letters, digits and a safe punctuation set <code>' . , / - ( ) #</code>. Greek is written in Latin letters by ELOT 743, the Greek passport standard (<code>&Gamma;&iota;&#974;&rho;&gamma;&omicron;&sigmaf;&rarr;Giorgos</code>), Cyrillic by ICAO 9303 (<code>&#1048;&#1074;&#1072;&#1085;&rarr;Ivan</code>), <code>&amp;</code> becomes <code>and</code>, and accented characters are transliterated (e.g. <code>&oslash;&rarr;o</code>, <code>&szlig;&rarr;ss</code>); anything else with no mapping is dropped, and runs of whitespace are collapsed. A name with nothing left (e.g. Chinese script) is an error, not a blank.</div>
       <div style="background:#f0fff4; border:1px solid #c3e6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#155724;"><strong>Codes</strong> &mdash; ISO country and currency codes are uppercased and trimmed; empty cells are emptied to null rather than left as blank strings.</div>
+      <div style="background:#f0fff4; border:1px solid #c3e6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#155724;"><strong>Drop-down answers</strong> &mdash; a value that differs only in capitals, spaces or dash style (e.g. <code>depository</code>) is matched to the list entry.</div>
     </div>
 
     <h6 style="font-weight:600; color:#dc3545; margin-bottom:10px;"><i class="fas fa-hand-paper"></i> Blocking errors (you must fix these)</h6>
@@ -553,23 +594,34 @@
       <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#721c24;"><strong>Invalid currency code</strong> &mdash; must be a recognised ISO 4217 code.</div>
       <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#721c24;"><strong>Invalid country code</strong> &mdash; must be a recognised ISO 3166-1 alpha-2 code.</div>
       <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#721c24;"><strong>Unparseable date</strong> &mdash; if a date can't be read at all, it can't be reformatted, so it stops.</div>
+      <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#721c24;"><strong>A comma for decimals</strong> &mdash; <code>1.234,56</code> or <code>1,5</code> is refused rather than guessed; write <code>1234.56</code>. A comma is only read as a thousands separator (<code>1,234.56</code>).</div>
       <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#721c24;"><strong>Missing required field</strong> &mdash; a row that omits a mandatory value can't be reported.</div>
-      <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#721c24;"><strong>Holder-type / controlling-person mismatch</strong> &mdash; the holder type and the presence (or absence) of controlling persons must be consistent. A passive entity reported as an individual-style holder, or controlling persons attached to a holder type that can't carry them, is rejected.</div>
+      <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#721c24;"><strong>Holder-type / controlling-person mismatch</strong> &mdash; the holder type and the presence (or absence) of controlling persons must be consistent. A CRS101 with no controlling persons, or controlling persons on a CRS102, is rejected.</div>
+      <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#721c24;"><strong>Template v3 rules</strong> &mdash; Joint <em>Yes</em> needs a Number of Holders of 2 or more (and <em>No</em> needs it blank); Equity Interest roles only on a <em>Debt or Equity Interest</em> (or Not known) account, never the same role twice; Ctrl. Person Type 1, Self-Certification and CP Self-Certification are required; the same CP type twice, or <em>Not known</em> with another type, is rejected.</div>
+      <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#721c24;"><strong>Wrong template</strong> &mdash; a v2 workbook for a country on schema 3.0, or sheets from two template versions, is refused: download the Blank Workbook and copy the data across.</div>
+    </div>
+
+    <h6 style="font-weight:600; color:#d69e2e; margin-bottom:10px;"><i class="fas fa-exclamation-triangle"></i> Warnings (accepted &mdash; please check)</h6>
+    <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:18px;">
+      <div style="background:#fff3cd; border:1px solid #ffc107; border-radius:8px; padding:11px 14px; font-size:13px; color:#856404;"><strong>Not known</strong> answers &mdash; reported with the OECD&rsquo;s transitional code.</div>
+      <div style="background:#fff3cd; border:1px solid #ffc107; border-radius:8px; padding:11px 14px; font-size:13px; color:#856404;"><strong>Under 18</strong> at 31 December of the reporting year, or born after it &mdash; account holders and controlling persons.</div>
+      <div style="background:#fff3cd; border:1px solid #ffc107; border-radius:8px; padding:11px 14px; font-size:13px; color:#856404;"><strong>Closed account with a balance</strong> &mdash; the balance is set to 0.00, as CRS requires for a closed account.</div>
     </div>
 
     <h6 style="font-weight:600; color:#2c3e50; margin-bottom:10px;"><i class="fas fa-filter" style="color:#2b6cb0;"></i> Reportability rules (applied at build time)</h6>
-    <p style="font-size:13px; color:#6c757d; margin-bottom:10px;">Beyond cleaning and validating, two rules decide whether a row is reported at all:</p>
+    <p style="font-size:13px; color:#6c757d; margin-bottom:10px;">Beyond cleaning and validating, these rules decide whether a person is reported at all. Everyone left out is listed under <strong>Left out of the XML</strong> with the reason, and whether the whole account drops out:</p>
     <ul style="line-height:1.8; font-size:13px; color:#6c757d; margin-bottom:18px;">
-      <li><strong>US residents</strong> are excluded (FATCA, not CRS), with an informational message.</li>
-      <li><strong>Domestic residents</strong> are excluded for split-by-residence jurisdictions; combined-domestic mode intentionally keeps them.</li>
+      <li><strong>US residents</strong> &mdash; reported under FATCA, not CRS.</li>
+      <li><strong>Residents of the Reporting FI&rsquo;s own country</strong> &mdash; not reportable under CRS.</li>
+      <li><strong>No tax residence given</strong> &mdash; nowhere to report them.</li>
     </ul>
 
     <h6 style="font-weight:600; color:#2c3e50; margin-bottom:10px;"><i class="fas fa-cubes" style="color:#2b6cb0;"></i> Entity decomposition (CRS101 / CRS102 / CRS103)</h6>
     <p style="font-size:13px; color:#6c757d; margin-bottom:10px;">Account-holder types are handled per the OECD rules when the XML is built:</p>
     <div style="display:flex; flex-direction:column; gap:8px;">
-      <div style="background:#f8f9fa; border-radius:8px; padding:11px 14px; font-size:13px; color:#6c757d; border-left:3px solid #2b6cb0;"><strong style="color:#2c3e50;">CRS102</strong> &mdash; a passive entity whose controlling persons are carried <em>inline</em> within the same element.</div>
-      <div style="background:#f8f9fa; border-radius:8px; padding:11px 14px; font-size:13px; color:#6c757d; border-left:3px solid #2b6cb0;"><strong style="color:#2c3e50;">CRS103</strong> &mdash; an entity reported on its own. Its controlling persons are split out into <em>separate</em> CRS101 elements, because the OECD validation rules say controlling persons don't belong on a CRS103 element.</div>
-      <div style="background:#f8f9fa; border-radius:8px; padding:11px 14px; font-size:13px; color:#6c757d; border-left:3px solid #2b6cb0;"><strong style="color:#2c3e50;">CRS101</strong> &mdash; a controlling person (natural person) reported against an underlying entity holder.</div>
+      <div style="background:#f8f9fa; border-radius:8px; padding:11px 14px; font-size:13px; color:#6c757d; border-left:3px solid #2b6cb0;"><strong style="color:#2c3e50;">CRS101</strong> &mdash; a passive entity with reportable controlling persons. The entity is never reported on its own; each controlling person is reported (in their country&rsquo;s file) with the entity as account holder.</div>
+      <div style="background:#f8f9fa; border-radius:8px; padding:11px 14px; font-size:13px; color:#6c757d; border-left:3px solid #2b6cb0;"><strong style="color:#2c3e50;">CRS102</strong> &mdash; a reportable entity with no controlling persons, reported on its own.</div>
+      <div style="background:#f8f9fa; border-radius:8px; padding:11px 14px; font-size:13px; color:#6c757d; border-left:3px solid #2b6cb0;"><strong style="color:#2c3e50;">CRS103</strong> &mdash; a passive entity that is itself reportable. The entity is reported on its own as CRS103, and its controlling persons go in <em>separate</em> CRS101 records, because the OECD rules say controlling persons don&rsquo;t belong on a CRS103 element.</div>
       <div style="background:#eef4fb; border-radius:8px; padding:11px 14px; font-size:13px; color:#2b6cb0; border-left:3px solid #2b6cb0;"><strong>Combined-domestic mode</strong> &mdash; multiple controlling persons are grouped under a single CRS101 element keyed on the account, avoiding record inflation without losing any information.</div>
     </div>
   </article>
@@ -578,20 +630,27 @@
            data-tab-name="Fixing Problems"
            data-tab-icon="fa-wrench">
     <h6 style="font-weight:700; color:#2c3e50; margin-bottom:16px; border-bottom:2px solid #2b6cb0; padding-bottom:6px;"><i class="fas fa-wrench" style="color:#2b6cb0;"></i> When the upload reports a problem</h6>
-    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:18px;">The diagnostic tells you which rows and fields need attention. The fix depends on the kind of message.</p>
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:18px;">The <strong>Excel Validation</strong> section tells you which cells need attention: each kind of problem once, with a count and an example, and the cells beneath it (with the account and the person&rsquo;s name). The fix depends on the group.</p>
 
     <div class="card mb-3" style="border-left:4px solid #28a745;">
       <div class="card-body">
-        <h6 style="color:#28a745;"><i class="fas fa-check"></i> Informational messages &mdash; no action needed</h6>
-        <p class="mb-0">Notices such as "US-resident account excluded" or "domestic account excluded" are telling you the system did the right thing. They explain why a count is lower than your raw row count &mdash; they're not errors.</p>
+        <h6 style="color:#28a745;"><i class="fas fa-check"></i> Tidied for you and Left out of the XML &mdash; no action needed</h6>
+        <p class="mb-0">Tidying is the system doing the right thing with formatting. <strong>Left out of the XML</strong> lists each person not reported, with the reason (US resident, the FI&rsquo;s own country, no tax residence) &mdash; it explains why the reported count is lower than your row count. Glance through it to confirm nobody is there by mistake.</p>
       </div>
     </div>
 
     <div class="card mb-3" style="border-left:4px solid #dc3545;">
       <div class="card-body">
-        <h6 style="color:#dc3545;"><i class="fas fa-edit"></i> Blocking errors &mdash; fix in Excel and re-upload</h6>
-        <p class="mb-1">Invalid codes, unparseable dates, missing required fields and holder-type mismatches all need correcting in the spreadsheet. Edit the flagged rows, save the workbook, and upload it again.</p>
+        <h6 style="color:#dc3545;"><i class="fas fa-edit"></i> Errors &mdash; fix on the page or in Excel</h6>
+        <p class="mb-1">A single wrong or empty cell can be fixed on the page: type the new value and click <strong>Apply</strong>. Problems marked <em>fix in Excel</em> (a missing account number, a holder-type mismatch) need the workbook: download it (it includes the fixes you applied), correct it, and upload it again.</p>
         <p class="mb-0"><small class="text-muted">The submission stays in draft until a clean workbook is accepted, so you can iterate as many times as you need.</small></p>
+      </div>
+    </div>
+
+    <div class="card mb-3" style="border-left:4px solid #d69e2e;">
+      <div class="card-body">
+        <h6 style="color:#d69e2e;"><i class="fas fa-exclamation-triangle"></i> Warnings &mdash; check, then fix or accept</h6>
+        <p class="mb-0">Warnings don&rsquo;t stop the XML. Check each one: replace a <em>Not known</em> if the answer is on file, confirm an under-18 date of birth is right, and confirm a closed account really closed in the year.</p>
       </div>
     </div>
 
@@ -609,11 +668,11 @@
     <div style="display:flex; flex-direction:column; gap:12px; margin-bottom:18px;">
       <div style="background:#f8f9fa; border-radius:8px; padding:14px; border-left:4px solid #2b6cb0;">
         <div style="font-weight:700; color:#2c3e50; margin-bottom:4px; font-size:13px;"><i class="fas fa-folder-open" style="color:#2b6cb0;"></i> Output file set</div>
-        <div style="font-size:12px; color:#6c757d;">Each receiving country's strategy decides the files: <strong>split-by-residence</strong> produces one file per country (residents of that country only); <strong>combined-domestic</strong> produces a single file with foreign and domestic accounts together. The filename follows that country's Output Filename template.</div>
+        <div style="font-size:12px; color:#6c757d;">Each receiving country's strategy decides the files: <strong>split-by-residence</strong> produces one file per country (residents of that country only); <strong>combined-domestic</strong> produces a single file holding every reportable account. The filename follows that country's Output Filename template.</div>
       </div>
       <div style="background:#f8f9fa; border-radius:8px; padding:14px; border-left:4px solid #2b6cb0;">
         <div style="font-weight:700; color:#2c3e50; margin-bottom:4px; font-size:13px;"><i class="fas fa-filter" style="color:#2b6cb0;"></i> Exclusions &amp; decomposition</div>
-        <div style="font-size:12px; color:#6c757d;">US and (where applicable) domestic accounts are dropped, and entity holder types are decomposed into the correct CRS101 / CRS102 / CRS103 structure &mdash; as described in the Validation Rules tab.</div>
+        <div style="font-size:12px; color:#6c757d;">US residents, residents of the FI&rsquo;s own country and anyone with no tax residence are dropped (listed under Left out of the XML), and entity holder types are decomposed into the correct CRS101 / CRS102 / CRS103 structure &mdash; as described in the Validation Rules tab.</div>
       </div>
       <div style="background:#f8f9fa; border-radius:8px; padding:14px; border-left:4px solid #2b6cb0;">
         <div style="font-weight:700; color:#2c3e50; margin-bottom:4px; font-size:13px;"><i class="fas fa-fingerprint" style="color:#2b6cb0;"></i> Header &amp; identifiers</div>
@@ -653,10 +712,10 @@
            data-tab-icon="fa-lightbulb">
     <h6 style="font-weight:700; color:#2c3e50; margin-bottom:16px; border-bottom:2px solid #2b6cb0; padding-bottom:6px;"><i class="fas fa-lightbulb" style="color:#2b6cb0;"></i> Best practices</h6>
     <ul style="line-height:1.8;">
-      <li><strong>Always start from a freshly downloaded template.</strong> It guarantees the column positions, headers and dropdowns the parser expects &mdash; an old or hand-built workbook is the most common source of upload errors.</li>
-      <li><strong>Read the parse summary, not just the row count.</strong> Informational exclusion messages explain why the reported count differs from your spreadsheet &mdash; that difference is usually correct.</li>
+      <li><strong>Always start from the Blank Workbook.</strong> It guarantees the column positions, headers and dropdowns the system expects &mdash; an old or hand-built workbook is the most common source of upload errors. Unsure how to fill a row? Find the same case in the Sample Workbook.</li>
+      <li><strong>Read the whole Excel Validation section, not just the error count.</strong> Warnings and the people left out of the XML explain why the reported count differs from your spreadsheet &mdash; that difference is usually correct, but check it.</li>
       <li><strong>Fix once, regenerate, re-validate.</strong> After correcting Excel, re-upload and regenerate; the per-file validation tells you immediately whether you're clear to close.</li>
-      <li><strong>Don't fight the auto-corrections.</strong> Negatives, separators, accents and date formats are cleaned for you. Focus your effort on the facts and the holder-type rules, which only you can get right.</li>
+      <li><strong>Don't fight the auto-corrections.</strong> Negatives, separators, accents, date formats and 2-decimal rounding are handled for you. Focus your effort on the facts and the holder-type rules, which only you can get right.</li>
       <li><strong>Close only when every file is green</strong> &mdash; that's the same bar the portal applies, so a clean close means a clean upload.</li>
       <li><strong>To correct a closed filing, delete and redo.</strong> There's no re-open by design; a fresh submission gets a new MessageRefId and keeps the audit trail clean.</li>
     </ul>

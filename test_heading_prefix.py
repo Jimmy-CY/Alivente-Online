@@ -355,7 +355,9 @@ print('        %d standalone template(s) do not inherit the tab: %s'
 # plot and home results pages, which extend base.
 # RA28, 26 Nov 2026 - 25 -> 26. _filter_fields.html, the results pages'
 # filter fields, included into pages that extend base.
-check('  the standalone set is small and known', len(_alone) <= 26,
+# RA41, 3 Dec 2026 - 26 -> 27. crs/_column_guide.html, the CRS Column Guide
+# pop-up, included into the CRS page and the submission page, which extend base.
+check('  the standalone set is small and known', len(_alone) <= 27,
       '%d' % len(_alone))
 
 # ===========================================================================

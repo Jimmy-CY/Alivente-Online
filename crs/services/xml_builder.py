@@ -183,6 +183,58 @@ def _is_reportable(person_residence_country, fi_residence_country):
     return True
 
 
+def exclusion_reason(person_residence_country, fi_residence_country):
+    """RA41 - why _is_reportable() said no, in words; None if reportable."""
+    if not person_residence_country:
+        return "No tax residence given"
+    if person_residence_country == "US":
+        return "US resident - reported under FATCA, not CRS"
+    if person_residence_country == fi_residence_country:
+        return (f"Resident in {person_residence_country}, the Reporting FI's "
+                f"own country - not reportable under CRS")
+    return None
+
+
+def excluded_people(parse_result, fi_residence_country):
+    """RA41, 3 Dec 2026 - everyone the XML leaves out, with the reason.
+
+    Mirrors enumerate_reports(): an Individual or a CRS102/CRS103 entity is
+    left out when its residence isn't reportable; a controlling person of a
+    CRS101/CRS103 entity likewise. A CRS101 entity is never reported itself
+    (only its controlling persons are), so it is not listed. Each row also
+    says whether the whole account ends up with nothing in the XML."""
+    out = []
+    reported_rows = set()
+    for slices in enumerate_reports(parse_result, fi_residence_country,
+                                    "split_by_residence").values():
+        for s in slices:
+            reported_rows.add((s.account.sheet, s.account.row_number))
+    for acct in parse_result.accounts:
+        whole = (acct.sheet, acct.row_number) not in reported_rows
+        if acct.sheet == "Individual":
+            people = [("Account holder", f"{acct.holder_first_name} {acct.holder_last_name}",
+                       acct.tax_residence, acct.row_number)]
+        else:
+            people = []
+            if acct.holder_type in ("CRS102", "CRS103"):
+                people.append(("Account holder (entity)", acct.holder_name,
+                               acct.tax_residence, acct.row_number))
+            if acct.holder_type in ("CRS101", "CRS103"):
+                for cp in acct.controlling_persons:
+                    people.append(("Controlling person", f"{cp.first_name} {cp.last_name}",
+                                   cp.tax_residence, cp.row_number))
+        for role, name, res, row in people:
+            reason = exclusion_reason(res, fi_residence_country)
+            if reason:
+                out.append({
+                    "sheet": acct.sheet, "row": row,
+                    "account_number": acct.account_number,
+                    "name": name, "role": role, "residence": res or "",
+                    "reason": reason, "account_left_out": whole,
+                })
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Slice enumeration — pure function, no Django/IO
 # ---------------------------------------------------------------------------
