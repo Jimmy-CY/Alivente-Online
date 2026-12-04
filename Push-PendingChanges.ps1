@@ -3441,7 +3441,9 @@ $suites = @(
     # RA41, 3 Dec 2026 - CRS: template v3, the Workbooks, a clearer Excel Validation.
     'test_ra41_crs_workbooks.py',
     # RA42, 3 Dec 2026 - CRS: the XML builder writes Schema v3.0 for a 3.0 country.
-    'test_ra42_crs_xml_v3.py'
+    'test_ra42_crs_xml_v3.py',
+    # RA43, 4 Dec 2026 - CRS: Demetri's restyled Blank Workbook; the Sample rebuilt on it.
+    'test_ra43_crs_workbook_style.py'
 )
 # NUMBER EVERY SUITE AS IT RUNS - Demetri, 1 Oct 2026: "for every check of
 # the 203, it shows 1/203 and then name for the first one... This way I can

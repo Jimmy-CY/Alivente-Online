@@ -1740,6 +1740,8 @@ ROUNDS = [
     '.bak_ra41',
     # RA42, 3 Dec 2026 - CRS: the XML builder writes Schema v3.0 for a 3.0 country.
     '.bak_ra42',
+    # RA43, 4 Dec 2026 - CRS: Demetri's restyled Blank Workbook; the Sample rebuilt on it.
+    '.bak_ra43',
 ]
 
 
