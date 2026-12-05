@@ -222,6 +222,14 @@ class CountryConfiguration(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    @property
+    def deadline_label(self):
+        """RA45 - "31 May (following year)", or "" when not set."""
+        import calendar
+        if not (self.deadline_month and self.deadline_day):
+            return ""
+        return f"{self.deadline_day} {calendar.month_name[self.deadline_month]} (following year)"
+
     def deadline_for(self, year):
         """RA44 - the deadline for reporting `year`, or None."""
         import datetime as _dt

@@ -145,8 +145,15 @@
         <div class="view-row"><label>Status:</label> <span id="vc_status"></span></div>
         <div class="view-row"><label>Schema Version:</label> <span id="vc_schema"></span></div>
         <div class="view-row"><label>Receiving Country Strategy:</label> <span id="vc_strategy"></span></div>
-        <div class="view-row"><label>Notes:</label> <span id="vc_notes"></span></div>
+        <div class="view-row"><label>Default Currency:</label> <span id="vc_currency"></span></div>
         <div class="view-row"><label>Last Updated:</label> <span id="vc_updated"></span></div>
+
+        {# RA45 - the authority's own rules (RA44 fields) #}
+        <div class="view-section-h">Authority Rules</div>
+        <div class="view-row"><label>Amount Decimals:</label> <span id="vc_decimals"></span></div>
+        <div class="view-row"><label>One Upload Per Year:</label> <span id="vc_one_upload"></span></div>
+        <div class="view-row"><label>Deadline:</label> <span id="vc_deadline"></span></div>
+        <div class="view-row"><label>Authority Notes:</label> <span id="vc_auth_notes"></span></div>
 
         <div class="view-section-h">Reference ID Templates</div>
         <div class="view-row"><label>Message Ref ID:</label> <code id="vc_msg_tpl" class="view-code"></code></div>
@@ -174,7 +181,11 @@
       status:         "{{ country.is_active|yesno:'Active,Inactive' }}",
       schema:         "{{ country.oecd_version }}",
       strategy:       "{{ country.get_receiving_country_strategy_display|default:country.receiving_country_strategy|escapejs }}",
-      notes:          "{{ country.notes|default:''|escapejs }}",
+      currency:       "{{ country.default_currency|default:''|escapejs }}",
+      decimals:       "{{ country.get_amount_decimals_display|escapejs }}",
+      one_upload:     "{{ country.one_upload_per_year|yesno:'Yes,No' }}",
+      deadline:       "{{ country.deadline_label|escapejs }}",
+      auth_notes:     "{{ country.authority_notes|default:''|escapejs }}",
       updated:        "{{ country.updated_at|date:'d M Y H:i' }}",
       msg_tpl:        "{{ country.message_ref_id_template|default:''|escapejs }}",
       fi_doc_tpl:     "{{ country.fi_doc_ref_id_template|default:''|escapejs }}",
@@ -193,7 +204,11 @@
     document.getElementById('vc_status').textContent       = c.status;
     document.getElementById('vc_schema').textContent       = c.schema;
     document.getElementById('vc_strategy').textContent     = c.strategy;
-    document.getElementById('vc_notes').textContent        = c.notes || '(none)';
+    document.getElementById('vc_currency').textContent     = c.currency || '(none)';
+    document.getElementById('vc_decimals').textContent     = c.decimals;
+    document.getElementById('vc_one_upload').textContent   = c.one_upload;
+    document.getElementById('vc_deadline').textContent     = c.deadline || 'Not set';
+    document.getElementById('vc_auth_notes').textContent   = c.auth_notes || '(none)';
     document.getElementById('vc_updated').textContent      = c.updated;
     document.getElementById('vc_msg_tpl').textContent      = c.msg_tpl      || '(none)';
     document.getElementById('vc_fi_doc_tpl').textContent   = c.fi_doc_tpl   || '(none)';

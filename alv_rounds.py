@@ -1744,6 +1744,8 @@ ROUNDS = [
     '.bak_ra43',
     # RA44, 4 Dec 2026 - CRS: every country on v3.0, each authority's rules, no Not known.
     '.bak_ra44',
+    # RA45, 5 Dec 2026 - CRS: the country view pop-up shows the Authority Rules.
+    '.bak_ra45',
 ]
 
 

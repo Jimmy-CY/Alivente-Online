@@ -3445,7 +3445,9 @@ $suites = @(
     # RA43, 4 Dec 2026 - CRS: Demetri's restyled Blank Workbook; the Sample rebuilt on it.
     'test_ra43_crs_workbook_style.py',
     # RA44, 4 Dec 2026 - CRS: every country on v3.0, each authority's rules, no Not known.
-    'test_ra44_crs_switch_v3.py'
+    'test_ra44_crs_switch_v3.py',
+    # RA45, 5 Dec 2026 - CRS: the country view pop-up shows the Authority Rules.
+    'test_ra45_crs_country_view.py'
 )
 # NUMBER EVERY SUITE AS IT RUNS - Demetri, 1 Oct 2026: "for every check of
 # the 203, it shows 1/203 and then name for the first one... This way I can
