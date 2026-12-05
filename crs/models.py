@@ -128,7 +128,7 @@ class CountryConfiguration(models.Model):
 # ----- Schema version --------------------------------------------------
     oecd_version = models.CharField(
         max_length=10,
-        default="2.0",
+        default="3.0",   # RA44 - the amended CRS for every new country
         help_text="OECD CRS XML schema version for submissions to this country.",
     )
     # ----- Filing strategy -------------------------------------------------
@@ -187,9 +187,50 @@ class CountryConfiguration(models.Model):
         help_text="Default currency for new submissions (ISO 4217 alpha-3).",
     )
 
+    # ----- RA44, 4 Dec 2026: the authority's own rules --------------------
+    AMOUNT_DECIMALS_CHOICES = [
+        (2, "2 decimals (OECD standard)"),
+        (0, "Whole units"),
+    ]
+    amount_decimals = models.PositiveSmallIntegerField(
+        choices=AMOUNT_DECIMALS_CHOICES,
+        default=2,
+        help_text="Decimals written in amounts (balances and payments) in a v3.0 file. "
+                  "The OECD standard is 2.",
+    )
+    one_upload_per_year = models.BooleanField(
+        default=False,
+        help_text="The authority accepts only one upload per year (e.g. Mauritius) - "
+                  "a reminder is shown before the XML is generated.",
+    )
+    deadline_month = models.PositiveSmallIntegerField(
+        null=True, blank=True,
+        help_text="Month of the reporting deadline (1-12), in the year after the "
+                  "reporting year. Leave empty if not confirmed.",
+    )
+    deadline_day = models.PositiveSmallIntegerField(
+        null=True, blank=True,
+        help_text="Day of the reporting deadline.",
+    )
+    authority_notes = models.TextField(
+        blank=True, default="",
+        help_text="The authority's own rules worth remembering (file layout, "
+                  "portal, references). Shown on the submission page.",
+    )
+
     # ----- Audit timestamps ------------------------------------------------
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    def deadline_for(self, year):
+        """RA44 - the deadline for reporting `year`, or None."""
+        import datetime as _dt
+        if not (self.deadline_month and self.deadline_day):
+            return None
+        try:
+            return _dt.date(int(year) + 1, self.deadline_month, self.deadline_day)
+        except ValueError:
+            return None
 
     class Meta:
         ordering = ["country_code"]
@@ -383,6 +424,12 @@ class Submission(models.Model):
         null=True, blank=True,
         related_name="crs_submissions",
         help_text="User who created this submission.",
+    )
+    # RA44 - the CRS XML Schema the files were generated in ("2.0", "3.0"),
+    # set when the XML is generated; empty until then.
+    schema_version = models.CharField(
+        max_length=10, blank=True, default="",
+        help_text="CRS XML Schema the generated files are written in.",
     )
     is_nil_return = models.BooleanField(
         default=False,

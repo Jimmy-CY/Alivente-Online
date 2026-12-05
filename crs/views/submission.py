@@ -72,7 +72,7 @@ def submission_start(request):
 
                 ref_id = resolve_strict(
                     country.message_ref_id_template,
-                    {"SENDING_FI_IN": sending_in, "YEAR": year},
+                    xml_builder.start_context(sending_in, year, fi_obj.res_country_code),
                 )
 
                 submission = Submission.objects.create(
@@ -262,6 +262,8 @@ def _render_detail(request, submission, header_form=None, excel_form=None):
         "vsum": summarise_validation(parse_result, excluded) if parse_result else None,
         # RA41 - the Column Guide pop-up (Excel card and Excel Validation).
         "column_guide": column_guide.build(),
+        # RA44 - the authority's deadline for this reporting year, if set.
+        "deadline": submission.country_config.deadline_for(submission.year),
     })
 
 @login_required
@@ -621,6 +623,7 @@ def submission_generate_xml(request, pk):
         filename = resolve_strict(base_template, {
             "SENDING_FI_IN":     submission.sending_company_in,
             "YEAR":              submission.year,
+            "TRANSMITTING_COUNTRY": submission.transmitting_country,
             "RECEIVING_COUNTRY": rc,
         })
         # Count AccountReport elements as cheap metadata for the UI
@@ -636,7 +639,9 @@ def submission_generate_xml(request, pk):
         xml_file.save()
 
     submission.xml_generated_at = timezone.now()
-    submission.save(update_fields=["xml_generated_at", "updated_at"])
+    # RA44 - remember the schema the files were written in (Submissions list).
+    submission.schema_version = xml_builder.schema_for(cc).version
+    submission.save(update_fields=["xml_generated_at", "schema_version", "updated_at"])
 
     n = len(files_by_rc)
     rc_list = ", ".join(sorted(files_by_rc.keys()))

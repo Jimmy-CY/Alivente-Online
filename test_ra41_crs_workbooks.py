@@ -166,7 +166,8 @@ R = parse_bytes(SAMPLE_BYTES)
 ok(R.template_version == '3', 'sample: read as template v3')
 ok(not R.errors, 'sample: no errors', [(e.sheet, e.row, e.field, e.reason) for e in R.errors][:4])
 ok(len(R.accounts) == 20, 'sample: 20 accounts', len(R.accounts))
-ok(len(R.warnings) == 5, 'sample: 5 warnings (3 Not known, under 18, closed with a balance)',
+# RA44 - "Not known" is refused on a new report; the Sample gives real answers.
+ok(len(R.warnings) == 2, 'sample: 2 warnings (under 18, closed with a balance)',
    [(w.row, w.field, w.reason) for w in R.warnings])
 EX = XB.excluded_people(R, 'CY')
 ok(len(EX) == 3 and sorted(x['residence'] for x in EX) == ['CY', 'CY', 'US'],
@@ -227,9 +228,9 @@ ok(errs_at(r, 'Organisation', 4, 'cp_self_cert'), 'CP Self-Certification is requ
 cps = [cp for a in R.accounts for cp in a.controlling_persons if a.row_number == 7 and a.sheet == 'Organisation']
 ok(cps and cps[0].cp_types and len(cps[0].cp_types) == 2 and cps[0].cp_type == cps[0].cp_types[0],
    'a CP with two roles keeps both; cp_type is the first', [(c.cp_types, c.cp_type) for c in cps])
-nk = [cp for a in R.accounts for cp in a.controlling_persons if a.row_number == 8 and a.sheet == 'Organisation']
-ok(nk and nk[0].cp_types == ['CRS800'] and nk[0].cp_type == '', '"Not known" maps to CRS800; cp_type stays empty',
-   [(c.cp_types, c.cp_type) for c in nk])
+# RA44 - "Not known" is an error now (was CRS800 with a warning).
+r = parse_bytes(edited([('Organisation', 8, 'cp_type1', 'Not known')]))
+ok(errs_at(r, 'Organisation', 8, 'cp_type1'), '"Not known" CP type is an error (RA44)')
 
 head('4. AGES, CLOSED ACCOUNTS, AMOUNTS')
 r = parse_bytes(SAMPLE_BYTES, year=2032)
@@ -376,9 +377,9 @@ ok(not wrong, 'every "accepted" example is accepted as shown and every "fails" e
 
 head('6. THE SUMMARY')
 S = summarise(R, EX)
-ok(S['status'] != 'error' and S['counts'] == {'accounts': 20, 'errors': 0, 'warnings': 5,
+ok(S['status'] != 'error' and S['counts'] == {'accounts': 20, 'errors': 0, 'warnings': 2,
    'corrections': len(R.corrections), 'excluded': 3}, 'sample: status and the five counts', S['counts'])
-ok(sum(k['count'] for k in S['warnings']) == 5 and sum(k['count'] for k in S['excluded']) == 3,
+ok(sum(k['count'] for k in S['warnings']) == 2 and sum(k['count'] for k in S['excluded']) == 3,
    '  each warning and each person is in exactly one kind')
 bad = parse_bytes(edited([('Individual', 4, 'first', None), ('Individual', 5, 'first', None),
                           ('Individual', 6, 'fin_type', 'Savings')]))

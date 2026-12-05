@@ -32,10 +32,11 @@
         <thead>
       <tr>
         <th style="text-align: left; width: 8%">Year</th>
-        <th style="width: 10%">Country</th>
-        <th style="width: 24%">FI</th>
-        <th style="width: 14%">Status</th>
-        <th style="width: 22%">MessageRefID</th>
+        <th style="width: 8%">Country</th>
+        <th style="width: 8%">Schema</th>
+        <th style="width: 22%">FI</th>
+        <th style="width: 12%">Status</th>
+        <th style="width: 20%">MessageRefID</th>
         <th style="width: 12%">Created</th>
         <th class="desktop-action-cell cell-actions" style="width: 10%">Actions</th>
       </tr>
@@ -45,6 +46,8 @@
         <tr>
           <td data-label="Year" style="text-align: left"><strong>{{ sub.year }}</strong></td>
           <td data-label="Country">{{ sub.country_config.country_code }}</td>
+          {# RA44 - the schema the XML was generated in; a draft shows its country's #}
+          <td data-label="Schema">v{% if sub.schema_version %}{{ sub.schema_version }}{% else %}{{ sub.country_config.oecd_version }}{% endif %}</td>
           <td data-label="FI">{{ sub.reporting_fi.name }}</td>
           <td data-label="Status">
             <span class="{{ sub.pill_class }}">{{ sub.get_status_display }}</span>
@@ -153,6 +156,7 @@
         <div class="view-row"><label>Document Type:</label> <span id="vs_doc_type"></span></div>
         <div class="view-row"><label>Message Type:</label> <span id="vs_msg_type"></span></div>
         <div class="view-row"><label>MessageRefID:</label> <code id="vs_msg_ref" class="view-code"></code></div>
+        <div class="view-row"><label>Schema:</label> <span id="vs_schema"></span></div>
         <div class="view-row"><label>Warning:</label> <span id="vs_warning"></span></div>
 
         <div class="view-section-h">Source Excel</div>
@@ -202,6 +206,7 @@
       doc_type:       "{{ sub.get_document_type_display|escapejs }}",
       msg_type:       "{{ sub.get_message_type_display|escapejs }}",
       msg_ref:        "{{ sub.message_ref_id|escapejs }}",
+      schema:         "v{% if sub.schema_version %}{{ sub.schema_version|escapejs }}{% else %}{{ sub.country_config.oecd_version|escapejs }}{% endif %}",
       warning:        "{{ sub.warning|default:''|escapejs }}",
       excel_name:     "{% if sub.uploaded_excel %}{{ sub.uploaded_excel.name|escapejs }}{% endif %}",
       created:        "{{ sub.created_at|date:'d M Y H:i' }}",
@@ -257,6 +262,7 @@
     document.getElementById('vs_doc_type').textContent   = s.doc_type;
     document.getElementById('vs_msg_type').textContent   = s.msg_type;
     document.getElementById('vs_msg_ref').textContent    = s.msg_ref;
+    document.getElementById('vs_schema').textContent     = s.schema;
     document.getElementById('vs_warning').textContent    = s.warning || '(none)';
 
     // Source Excel — explain GDPR removal for post-draft submissions

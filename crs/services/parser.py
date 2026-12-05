@@ -374,11 +374,6 @@ def _make_extractor(result, sheet, row_num):
                 sheet, row_num, col, field_name,
                 _disp(raw), _disp(value), correction,
             ))
-        if value in ref.TRANSITIONAL_CODES:
-            result.warnings.append(ParseWarning(
-                sheet, row_num, col, field_name, _disp(raw),
-                f"Not known - reported with the transitional code {value}",
-            ))
         return value
     return extract
 
@@ -524,12 +519,12 @@ def _extract_v3_account(e, L, row, row_num, result, sheet):
                                    "Equity Interest Role 2", _disp(L.get(row, "eq2")),
                                    "same as Equity Interest Role 1"))
         ok = False
-    if eq and fin is not None and fin not in ("CRS1104", "CRS1100"):
+    if eq and fin is not None and fin != "CRS1104":
         key, label, _c = eq[0]
         result.errors.append(Error(sheet, row_num, _col_letter(L.col(key)), label,
                                    _disp(L.get(row, key)),
-                                   "Equity Interest Roles are only for a Debt or Equity "
-                                   "Interest account (Financial Account Type)"))
+                                   "OECD rule 60019: Equity Interest Roles are only for a "
+                                   "Debt or Equity Interest account (Financial Account Type)"))
         ok = False
     if fin is None or dd is None or self_cert is None or not ok:
         return _MISSING
@@ -950,4 +945,61 @@ def parse(file_obj, schema_version=None, reporting_year=None):
         _validate_headers(ws, "Organisation", L.headers, result)
         _parse_organisation_sheet(ws, result, L)
 
+    if version == "3":
+        oecd_cross_checks(result)
+
     return result
+
+
+# ---------------------------------------------------------------------------
+# RA44, 4 Dec 2026 - the OECD cross-checks (CRS User Guide v3.0 / Status
+# Message record errors 60017-60023). An authority rejects the WHOLE file on
+# any of them, so they are upload errors here. 60019 is checked with the
+# Equity Interest Roles above.
+# ---------------------------------------------------------------------------
+_FIN_WORDS = {v: k for k, v in ref.FIN_ACCOUNT_TYPES.items()}
+_PAY_COLS = {
+    "Dividend":      ("pay_div", "Dividend"),
+    "Interest":      ("pay_int", "Interest"),
+    "GrossProceeds": ("pay_gp",  "Gross Proceeds"),
+    "Other":         ("pay_oth", "Other Payment"),
+}
+# AccountType -> the payment types it may carry (60021, 60022, 60023).
+PAYMENTS_ALLOWED = {
+    "CRS1101": ("60021", ("Interest",), "Interest"),
+    "CRS1104": ("60022", ("GrossProceeds", "Other"), "Gross Proceeds or Other Payment"),
+    "CRS1103": ("60023", ("GrossProceeds", "Other"), "Gross Proceeds or Other Payment"),
+}
+
+
+def oecd_cross_checks(result):
+    """Add an error for each account that breaks 60017, 60018, 60020-60023."""
+    for a in result.accounts:
+        fin = a.financial_account_type
+        if not fin:
+            continue
+        L = Layout(a.sheet, "3")
+        word = _FIN_WORDS.get(fin, fin)
+
+        def err(key, field_name, value, reason):
+            result.errors.append(Error(a.sheet, a.row_number, _col_letter(L.col(key)),
+                                       field_name, value, reason))
+
+        ntype = a.account_number_type
+        if ntype == "E-money Product" and fin != "CRS1101":
+            err("fin_type", "Financial Account Type", word,
+                "OECD rule 60017: an E-money Product account must be Depository")
+        if ntype == "IBAN" and fin != "CRS1101":
+            err("fin_type", "Financial Account Type", word,
+                "OECD rule 60018: an IBAN account must be Depository")
+        if fin == "CRS1103" and ntype and ntype != "Other":
+            err("acct_num_type", "Account Number Type", ntype,
+                "OECD rule 60020: an Insurance or Annuity account must use "
+                "Account Number Type Other")
+        if fin in PAYMENTS_ALLOWED:
+            rule, allowed, words = PAYMENTS_ALLOWED[fin]
+            for p in a.payments:
+                if p.type not in allowed:
+                    key, label = _PAY_COLS[p.type]
+                    err(key, f"{label} Amount", _disp(p.amount),
+                        f"OECD rule {rule}: a {word} account can only report {words}")

@@ -113,13 +113,13 @@
       <li><strong>Ctrl. Person Type 2 and 3</strong> &mdash; a controlling person can hold several roles. Type 1 is required.</li>
     </ul>
     <div class="alert alert-warning" style="border-left:4px solid #d69e2e; font-size:13px;">
-      <i class="fas fa-exclamation-triangle"></i> <strong>Not known</strong> is accepted for Financial Account Type, Due Diligence, both Self-Certifications and Ctrl. Person Type. The XML then carries the OECD&rsquo;s transitional &ldquo;not reported&rdquo; code, and the submission page lists each one as a warning to review.
+      <i class="fas fa-exclamation-triangle"></i> <strong>No &ldquo;Not known&rdquo;.</strong> Financial Account Type, Due Diligence, both Self-Certifications and Ctrl. Person Type each need the real answer. The OECD&rsquo;s transitional &ldquo;not reported&rdquo; codes are only for correcting a report first filed in v2.0, never for a new one, so <em>Not known</em> is no longer in the drop-downs and an upload that still has it is refused &mdash; ask the client for the answer.
     </div>
     <h6 style="font-weight:600; color:#2c3e50; margin-bottom:10px;"><i class="fas fa-clipboard-check" style="color:#2b6cb0;"></i> What the submission page shows after upload</h6>
     <ul style="font-size:13px; color:#2c3e50; line-height:1.8; padding-left:18px; margin-bottom:14px;">
       <li><strong>Errors</strong> &mdash; must be fixed before the XML can be built (on screen where it&rsquo;s a single cell, otherwise in Excel).</li>
-      <li><strong>Auto-corrections</strong> &mdash; tidied for you: spaces, accents, Greek and Cyrillic written in Latin letters, &amp; written as &ldquo;and&rdquo;, date formats, thousand separators, amounts rounded to 2 decimals, negative amounts set to 0.</li>
-      <li><strong>Warnings</strong> &mdash; accepted, but check them: Not known answers; anyone <strong>under 18</strong> at 31 December of the reporting year; a <strong>closed account with a balance</strong> (set to 0.00).</li>
+      <li><strong>Auto-corrections</strong> &mdash; tidied for you: spaces, accents, Greek and Cyrillic written in Latin letters, &amp; written as &ldquo;and&rdquo;, the characters tax portals refuse (<code>' " * # &lt; &gt;</code> and a double dash) removed for every country, date formats, thousand separators, amounts rounded to 2 decimals, negative amounts set to 0.</li>
+      <li><strong>Warnings</strong> &mdash; accepted, but check them: anyone <strong>under 18</strong> at 31 December of the reporting year; a <strong>closed account with a balance</strong> (set to 0.00).</li>
       <li><strong>People left out of the XML</strong> &mdash; each with the reason: US residents (FATCA, not CRS), residents of the Reporting FI&rsquo;s own country, and anyone with no tax residence.</li>
     </ul>
     <div class="alert alert-info" style="border-left:4px solid #2b6cb0; font-size:13px;">
@@ -293,6 +293,26 @@
       </div>
     </div>
 
+    <h6 style="font-weight:600; color:#2b6cb0; margin-bottom:10px;"><i class="fas fa-landmark"></i> Authority Rules</h6>
+    <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:18px;">
+      <div style="background:#f8f9fa; border-radius:8px; padding:14px; border-left:4px solid #2b6cb0;">
+        <div style="font-weight:700; color:#2c3e50; margin-bottom:4px; font-size:13px;">Amount Decimals</div>
+        <div style="font-size:12px; color:#6c757d;">How many decimals a v3.0 file writes in balances and payments: <strong>2</strong> (the OECD standard, every country&rsquo;s default) or whole units.</div>
+      </div>
+      <div style="background:#f8f9fa; border-radius:8px; padding:14px; border-left:4px solid #2b6cb0;">
+        <div style="font-weight:700; color:#2c3e50; margin-bottom:4px; font-size:13px;">One Upload Per Year</div>
+        <div style="font-size:12px; color:#6c757d;">For an authority that accepts the file only once a year (Mauritius). The submission page reminds you to generate only when the data is final.</div>
+      </div>
+      <div style="background:#f8f9fa; border-radius:8px; padding:14px; border-left:4px solid #2b6cb0;">
+        <div style="font-weight:700; color:#2c3e50; margin-bottom:4px; font-size:13px;">Deadline Day and Month</div>
+        <div style="font-size:12px; color:#6c757d;">The reporting deadline, in the year after the reporting year &mdash; shown on each submission. Leave both empty until the authority confirms it.</div>
+      </div>
+      <div style="background:#f8f9fa; border-radius:8px; padding:14px; border-left:4px solid #2b6cb0;">
+        <div style="font-weight:700; color:#2c3e50; margin-bottom:4px; font-size:13px;">Authority Notes</div>
+        <div style="font-size:12px; color:#6c757d;">The authority&rsquo;s own rules worth remembering &mdash; shown on each submission for that country.</div>
+      </div>
+    </div>
+
     <h6 style="font-weight:600; color:#2b6cb0; margin-bottom:10px;"><i class="fas fa-clipboard-check"></i> Validation</h6>
     <div style="display:flex; flex-direction:column; gap:10px;">
       <div style="background:#f8f9fa; border-radius:8px; padding:14px; border-left:4px solid #2b6cb0;">
@@ -323,6 +343,15 @@
         <p class="mb-0"><small class="text-muted">In combined mode the builder also groups multiple controlling persons under a single account element rather than over-decomposing, keeping the record count compact without changing its meaning.</small></p>
       </div>
     </div>
+
+    <h6 style="font-weight:600; color:#2c3e50; margin:20px 0 10px;"><i class="fas fa-landmark" style="color:#2b6cb0;"></i> Each authority&rsquo;s rules (December 2026)</h6>
+    <ul style="font-size:13px; color:#6c757d; line-height:1.8; margin-bottom:14px;">
+      <li><strong>Cyprus</strong> &mdash; split by residence; v3.0 only from 18 January 2027; MessageRefId <code>TIN.YYYY_serial</code>; deadline 30 June.</li>
+      <li><strong>United Kingdom</strong> &mdash; one combined return per FI; HMRC&rsquo;s new service opens in 2027 and its file rules aren&rsquo;t published yet; deadline 31 May.</li>
+      <li><strong>Mauritius</strong> &mdash; one combined file, one upload a year; deadline not confirmed.</li>
+      <li><strong>Vanuatu</strong> &mdash; one combined file (Transmitting = Receiving = VU); SendingCompanyIN is the TIN of the entity logged in to MDES; references <code>VU[YEAR][SENDING_FI_IN].[SEQ]</code> (e.g. <code>VU2026P12345.000001</code>); deadline 31 May.</li>
+    </ul>
+    <p style="font-size:13px; color:#6c757d; margin-bottom:12px;">Every country is on schema 3.0 with 2 decimals. <code>python manage.py crs_switch_v3</code> lists the settings above against each country (a dry run); <code>--apply</code> sets them.</p>
 
     <h6 style="font-weight:600; color:#2c3e50; margin:20px 0 10px;"><i class="fas fa-filter" style="color:#2b6cb0;"></i> Two automatic exclusions</h6>
     <p style="font-size:13px; color:#6c757d; margin-bottom:12px;">Regardless of strategy, the builder applies two rules so you never accidentally over-report:</p>
@@ -468,6 +497,7 @@
       <div style="background:#eef4fb; border-radius:8px; padding:10px 14px; font-size:13px; color:#2c3e50;"><i class="fas fa-fingerprint" style="color:#2b6cb0; width:18px;"></i> A unique <strong>MessageRefId</strong> is generated when you start the submission and stays with it for life.</div>
       <div style="background:#eef4fb; border-radius:8px; padding:10px 14px; font-size:13px; color:#2c3e50;"><i class="fas fa-file-excel" style="color:#2b6cb0; width:18px;"></i> The uploaded <strong>Excel workbook</strong> is the data source for that filing.</div>
       <div style="background:#eef4fb; border-radius:8px; padding:10px 14px; font-size:13px; color:#2c3e50;"><i class="fas fa-code" style="color:#2b6cb0; width:18px;"></i> One or more <strong>XML files</strong> are generated from it, each with its own validation result and record count.</div>
+      <div style="background:#eef4fb; border-radius:8px; padding:10px 14px; font-size:13px; color:#2c3e50;"><i class="fas fa-code-branch" style="color:#2b6cb0; width:18px;"></i> The <strong>Schema</strong> column on the Submissions list shows the CRS XML version each submission was generated in &mdash; v2.0 for those filed before the amended CRS, v3.0 after. A draft not yet generated shows its country&rsquo;s version.</div>
     </div>
 
     <p style="font-size:13px; color:#6c757d;">The tabs in this help cover, in order: the <strong>lifecycle</strong>, the <strong>Excel template</strong>, what happens on <strong>upload &amp; parsing</strong>, every <strong>validation rule</strong>, how to <strong>fix problems</strong>, how the <strong>XML is generated</strong>, and the <strong>nil-return</strong> path.</p>
@@ -533,7 +563,7 @@
         <strong style="color:#2c3e50;">Respect the dropdowns.</strong> Where the template offers a dropdown (e.g. holder-type and code fields), pick from it. Free-typing values that aren't recognised will surface as validation errors on upload. Small differences in capitals, spaces or dashes are matched for you.
       </div>
       <div style="background:#f8f9fa; border-radius:8px; padding:12px; border-left:4px solid #d69e2e; font-size:13px; color:#6c757d;">
-        <strong style="color:#2c3e50;">&ldquo;Not known&rdquo; is allowed &mdash; sparingly.</strong> Financial Account Type, Due Diligence, both Self-Certifications and Ctrl. Person Type accept <em>Not known</em>. It is reported with the OECD&rsquo;s transitional code and listed as a warning, so use it only where the answer really isn&rsquo;t on file.
+        <strong style="color:#2c3e50;">Every answer is needed &mdash; no &ldquo;Not known&rdquo;.</strong> From January 2027 a new report must give Financial Account Type, Due Diligence, both Self-Certifications and Ctrl. Person Type. If the client can&rsquo;t answer, the account can&rsquo;t be reported until they do.
       </div>
       <div style="background:#f8f9fa; border-radius:8px; padding:12px; border-left:4px solid #2b6cb0; font-size:13px; color:#6c757d;">
         <strong style="color:#2c3e50;">Account holder types matter.</strong> The holder type drives how each account is built in XML &mdash; CRS101 (a passive entity with reportable controlling persons), CRS102 (a reportable entity, no controlling persons) or CRS103 (a passive entity that is itself reportable, with its controlling persons). The <strong>Validation Rules</strong> tab explains the rules the parser enforces here.
@@ -597,13 +627,14 @@
       <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#721c24;"><strong>A comma for decimals</strong> &mdash; <code>1.234,56</code> or <code>1,5</code> is refused rather than guessed; write <code>1234.56</code>. A comma is only read as a thousands separator (<code>1,234.56</code>).</div>
       <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#721c24;"><strong>Missing required field</strong> &mdash; a row that omits a mandatory value can't be reported.</div>
       <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#721c24;"><strong>Holder-type / controlling-person mismatch</strong> &mdash; the holder type and the presence (or absence) of controlling persons must be consistent. A CRS101 with no controlling persons, or controlling persons on a CRS102, is rejected.</div>
-      <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#721c24;"><strong>Template v3 rules</strong> &mdash; Joint <em>Yes</em> needs a Number of Holders from 2 to 200 (and <em>No</em> needs it blank); Equity Interest roles only on a <em>Debt or Equity Interest</em> (or Not known) account, never the same role twice; Ctrl. Person Type 1, Self-Certification and CP Self-Certification are required; the same CP type twice, or <em>Not known</em> with another type, is rejected.</div>
+      <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#721c24;"><strong>Template v3 rules</strong> &mdash; Joint <em>Yes</em> needs a Number of Holders from 2 to 200 (and <em>No</em> needs it blank); Equity Interest roles only on a <em>Debt or Equity Interest</em> account (OECD 60019), never the same role twice; Ctrl. Person Type 1, Self-Certification and CP Self-Certification are required; the same CP type twice is rejected.</div>
+      <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#721c24;"><strong>Not known</strong> &mdash; refused on a new report (the OECD&rsquo;s transitional codes are only for correcting a v2.0 report).</div>
+      <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#721c24;"><strong>OECD cross-checks</strong> &mdash; an authority rejects the whole file if one account breaks them, so they stop the upload here: an <em>IBAN</em> or <em>E-money Product</em> account must be <em>Depository</em> (60018, 60017); an <em>Insurance or Annuity</em> account uses Account Number Type <em>Other</em> (60020); a <em>Depository</em> account reports Interest only (60021); a <em>Debt or Equity Interest</em> or <em>Insurance or Annuity</em> account reports Gross Proceeds or Other Payment only (60022, 60023). A <em>Custodial</em> account may report any payment.</div>
       <div style="background:#fdecea; border:1px solid #f5c6cb; border-radius:8px; padding:11px 14px; font-size:13px; color:#721c24;"><strong>Wrong template</strong> &mdash; a v2 workbook for a country on schema 3.0, or sheets from two template versions, is refused: download the Blank Workbook and copy the data across.</div>
     </div>
 
     <h6 style="font-weight:600; color:#d69e2e; margin-bottom:10px;"><i class="fas fa-exclamation-triangle"></i> Warnings (accepted &mdash; please check)</h6>
     <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:18px;">
-      <div style="background:#fff3cd; border:1px solid #ffc107; border-radius:8px; padding:11px 14px; font-size:13px; color:#856404;"><strong>Not known</strong> answers &mdash; reported with the OECD&rsquo;s transitional code.</div>
       <div style="background:#fff3cd; border:1px solid #ffc107; border-radius:8px; padding:11px 14px; font-size:13px; color:#856404;"><strong>Under 18</strong> at 31 December of the reporting year, or born after it &mdash; account holders and controlling persons.</div>
       <div style="background:#fff3cd; border:1px solid #ffc107; border-radius:8px; padding:11px 14px; font-size:13px; color:#856404;"><strong>Closed account with a balance</strong> &mdash; the balance is set to 0.00, as CRS requires for a closed account.</div>
     </div>
@@ -650,7 +681,7 @@
     <div class="card mb-3" style="border-left:4px solid #d69e2e;">
       <div class="card-body">
         <h6 style="color:#d69e2e;"><i class="fas fa-exclamation-triangle"></i> Warnings &mdash; check, then fix or accept</h6>
-        <p class="mb-0">Warnings don&rsquo;t stop the XML. Check each one: replace a <em>Not known</em> if the answer is on file, confirm an under-18 date of birth is right, and confirm a closed account really closed in the year.</p>
+        <p class="mb-0">Warnings don&rsquo;t stop the XML. Check each one: confirm an under-18 date of birth is right, and confirm a closed account really closed in the year.</p>
       </div>
     </div>
 
@@ -676,7 +707,7 @@
       </div>
       <div style="background:#f8f9fa; border-radius:8px; padding:14px; border-left:4px solid #2b6cb0;">
         <div style="font-weight:700; color:#2c3e50; margin-bottom:4px; font-size:13px;"><i class="fas fa-fingerprint" style="color:#2b6cb0;"></i> Header &amp; identifiers</div>
-        <div style="font-size:12px; color:#6c757d;">The MessageHeader (MessageRefId, type, reporting period, timestamp) and per-record DocRefId values are built from the country's reference-ID templates, so each file and each record is uniquely identified as the OECD User Guide requires.</div>
+        <div style="font-size:12px; color:#6c757d;">The MessageHeader (MessageRefId, type, reporting period, timestamp) and per-record DocRefId values are built from the country's reference-ID templates, so each file and each record is uniquely identified as the OECD User Guide requires. A split file adds its receiving country to the MessageRefId (<code>&hellip;_FR</code>); a combined file keeps it exactly as minted. <code>[SEQ]</code> numbers the file&rsquo;s references 000001 (the MessageRefId), 000002, 000003&hellip; as Vanuatu asks.</div>
       </div>
       <div style="background:#f8f9fa; border-radius:8px; padding:14px; border-left:4px solid #28a745;">
         <div style="font-weight:700; color:#2c3e50; margin-bottom:4px; font-size:13px;"><i class="fas fa-check-double" style="color:#28a745;"></i> XSD validation</div>
@@ -687,10 +718,10 @@
     <h6 style="font-weight:600; color:#2c3e50; margin-bottom:10px;"><i class="fas fa-code-branch" style="color:#2b6cb0;"></i> What a v3.0 file adds</h6>
     <ul style="line-height:1.8; font-size:13px; color:#6c757d; margin-bottom:18px;">
       <li><strong>Account holder</strong> &mdash; its Equity Interest roles (if any) and its Self-Certification.</li>
-      <li><strong>Controlling person</strong> &mdash; every Ctrl. Person Type they hold (up to three; <em>Not known</em> is CRS800) and their Self-Certification.</li>
+      <li><strong>Controlling person</strong> &mdash; every Ctrl. Person Type they hold (up to three) and their Self-Certification.</li>
       <li><strong>Account</strong> &mdash; Due Diligence (DDProcedure), Financial Account Type (AccountType), and for a joint account the Number of Holders.</li>
       <li><strong>E-money Product</strong> account numbers are typed OECD606 (a v2.0 file writes them as OECD605, Other).</li>
-      <li><strong>Amounts</strong> are written with two decimals (<code>5000.00</code>); v2.0 files keep whole units, as before.</li>
+      <li><strong>Amounts</strong> are written with the country&rsquo;s <strong>Amount Decimals</strong> &mdash; two (<code>5000.00</code>, the OECD standard) unless set to whole units; v2.0 files keep whole units, as before.</li>
     </ul>
 
     <h6 style="font-weight:600; color:#2c3e50; margin-bottom:10px;"><i class="fas fa-eye" style="color:#2b6cb0;"></i> Review, then close</h6>

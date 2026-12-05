@@ -419,8 +419,12 @@ def build_all(submission, parse_result):
     strategy     = submission.country_config.receiving_country_strategy
     slices_by_rc = enumerate_reports(parse_result, fi_residence, strategy)
 
+    # RA44 - a combined file is the only one, so its MessageRefId stays as
+    # minted (Vanuatu's MDES reads it as CC+YEAR+TIN.000001); split files
+    # keep the receiving-country suffix that makes each one unique.
+    suffix = strategy == "split_by_residence"
     return {
-        rc: _build_xml_doc(submission, slices, rc)
+        rc: _build_xml_doc(submission, slices, rc, append_rc_suffix=suffix)
         for rc, slices in slices_by_rc.items()
     }
 
@@ -457,7 +461,7 @@ def _ce(parent, qname, text):
     return e
 
 
-def _format_amount(amount, sch=None):
+def _format_amount(amount, sch=None, decimals=2):
     """Monetary values. v2.0: whole units (CRS reports rounded whole
     currency units; the parser has already rounded) - unchanged since it
     was accepted in Cyprus. v3.0 (RA42): two decimals, as MonAmnt_Type
@@ -466,7 +470,11 @@ def _format_amount(amount, sch=None):
         return ""
     if not isinstance(amount, Decimal):
         amount = Decimal(str(amount))
-    step = Decimal("0.01") if (sch is not None and sch.v3) else Decimal("1")
+    # RA44 - v3.0 uses the country's Amount Decimals (OECD standard: 2).
+    if sch is not None and sch.v3:
+        step = Decimal(1).scaleb(-int(decimals)) if int(decimals) > 0 else Decimal("1")
+    else:
+        step = Decimal("1")
     return format(amount.quantize(step, rounding=ROUND_HALF_UP), "f")
 
 
@@ -489,7 +497,7 @@ def _build_xml_doc(submission, slices, receiving_country,
     _build_message_spec(root, submission, receiving_country, now, sch,
                         message_type_indic_override=message_type_indic_override,
                         append_rc_suffix=append_rc_suffix)
-    _build_crs_body(root, submission, slices, sch)
+    _build_crs_body(root, submission, slices, sch, _RefContext(submission, receiving_country))
 
     return etree.tostring(
         root, pretty_print=True, xml_declaration=True, encoding="UTF-8"
@@ -541,17 +549,50 @@ def _build_message_spec(parent, submission, receiving_country, now, sch,
 # ---------------------------------------------------------------------------
 # CrsBody — now iterates slices
 # ---------------------------------------------------------------------------
-def _build_crs_body(parent, submission, slices, sch):
-    body = etree.SubElement(parent, sch.crs + "CrsBody")
+class _RefContext:
+    """RA44 - the tokens a file's DocRefIds may use: the sending IN, the
+    year, both countries, and [SEQ], a six-digit running number that starts
+    at 000002 (000001 is the file's MessageRefId) and only moves when a
+    template uses it."""
 
-    _build_reporting_fi(body, submission, sch)
+    def __init__(self, submission, receiving_country):
+        self.base = {
+            "SENDING_FI_IN": submission.sending_company_in,
+            "YEAR": submission.year,
+            "TRANSMITTING_COUNTRY": submission.transmitting_country,
+            "RECEIVING_COUNTRY": receiving_country,
+        }
+        self.seq = 1
+
+    def resolve(self, template):
+        ctx = dict(self.base)
+        if "[SEQ]" in template:
+            self.seq += 1
+            ctx["SEQ"] = f"{self.seq:06d}"
+        return resolve_strict(template, ctx)
+
+
+def start_context(sending_in, year, fi_country):
+    """RA44 - the tokens for the MessageRefId minted when a submission
+    starts: both countries are the FI's own (a split file adds its own
+    receiving country as a suffix) and [SEQ] is 000001."""
+    return {"SENDING_FI_IN": sending_in, "YEAR": year,
+            "TRANSMITTING_COUNTRY": fi_country, "RECEIVING_COUNTRY": fi_country,
+            "SEQ": "000001"}
+
+
+def _build_crs_body(parent, submission, slices, sch, refs=None):
+    body = etree.SubElement(parent, sch.crs + "CrsBody")
+    refs = refs or _RefContext(submission, submission.receiving_country)
+
+    _build_reporting_fi(body, submission, sch, refs)
 
     group = etree.SubElement(body, sch.crs + "ReportingGroup")
     for slice_ in slices:
-        _build_account_report(group, slice_, submission, sch)
+        _build_account_report(group, slice_, submission, sch, refs)
 
 
-def _build_reporting_fi(parent, submission, sch):
+def _build_reporting_fi(parent, submission, sch, refs=None):
     C = sch.crs
     fi = submission.reporting_fi
     cc = submission.country_config
@@ -573,10 +614,8 @@ def _build_reporting_fi(parent, submission, sch):
 
     _build_address(fi_elem, fi.address_country_code, fi.address_free, fi.address_type, sch=sch)
 
-    fi_doc_ref = resolve_strict(
-        cc.fi_doc_ref_id_template,
-        {"SENDING_FI_IN": submission.sending_company_in, "YEAR": submission.year},
-    )
+    refs = refs or _RefContext(submission, submission.receiving_country)
+    fi_doc_ref = refs.resolve(cc.fi_doc_ref_id_template)
     _build_doc_spec(fi_elem, submission.document_type, fi_doc_ref, sch=sch)
 
 
@@ -591,7 +630,7 @@ def _need(value, what, acct):
     return value
 
 
-def _build_account_report(parent, slice_, submission, sch):
+def _build_account_report(parent, slice_, submission, sch, refs=None):
     """Build one AccountReport from a slice. Slice carries the original
     account for everything OTHER than CPs and AcctHolderType, both of which
     come from the slice's per-file scope."""
@@ -601,10 +640,8 @@ def _build_account_report(parent, slice_, submission, sch):
 
     report = etree.SubElement(parent, C + "AccountReport")
 
-    acct_doc_ref = resolve_strict(
-        cc.account_doc_ref_id_template,
-        {"SENDING_FI_IN": submission.sending_company_in, "YEAR": submission.year},
-    )
+    refs = refs or _RefContext(submission, submission.receiving_country)
+    acct_doc_ref = refs.resolve(cc.account_doc_ref_id_template)
     _build_doc_spec(report, submission.document_type, acct_doc_ref, sch=sch)
 
     acct_num = _ce(report, C + "AccountNumber", acct.account_number)
@@ -684,13 +721,13 @@ def _build_account_report(parent, slice_, submission, sch):
         elif cp.cp_type:
             _ce(cp_elem, C + "CtrlgPersonType", cp.cp_type)
 
-    balance = _ce(report, C + "AccountBalance", _format_amount(acct.balance, sch))
+    balance = _ce(report, C + "AccountBalance", _format_amount(acct.balance, sch, getattr(cc, "amount_decimals", 2)))
     balance.set("currCode", acct.balance_currency)
 
     for payment in acct.payments:
         p_elem = etree.SubElement(report, C + "Payment")
         _ce(p_elem, C + "Type", _PAYMENT_TYPE_MAP[payment.type])
-        amnt = _ce(p_elem, C + "PaymentAmnt", _format_amount(payment.amount, sch))
+        amnt = _ce(p_elem, C + "PaymentAmnt", _format_amount(payment.amount, sch, getattr(cc, "amount_decimals", 2)))
         amnt.set("currCode", payment.currency)
 
     if sch.v3:

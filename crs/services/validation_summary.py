@@ -55,6 +55,10 @@ def _error_kind(e):
         return "Column headings don't match the template"
     if r == "required field is missing" or r.startswith("required when"):
         return "Required cells left empty"
+    if r.startswith("Not known isn't accepted"):
+        return "Not known answers - not accepted on a new report"
+    if r.startswith("OECD rule"):
+        return "OECD cross-checks - account type, number type and payments don't fit"
     if " is not a valid " in r:
         return "Values not on the allowed list"
     if r.startswith("nothing is left once"):
@@ -75,8 +79,6 @@ def _error_example(e, pr):
 # --- warnings ---------------------------------------------------------------
 def _warning_kind(w):
     r = w.reason or ""
-    if r.startswith("Not known"):
-        return f"{w.field}: Not known"
     if r.startswith("under ") or r.startswith("born after"):
         return "Under 18 at the end of the reporting year"
     if r.startswith("closed account"):
@@ -97,6 +99,7 @@ _CORRECTION_KINDS = (   # first match wins
     ("Greek letters", "Greek written in Latin letters (ELOT 743)"),
     ("Cyrillic letters", "Cyrillic written in Latin letters (ICAO 9303)"),
     ("'&' written", "'&' written as 'and'"),
+    ("tax portals refuse", "Characters tax portals refuse removed (' \" * # < > --)"),
     ("accents", "Accents and special characters in names and addresses"),
     ("XML-invalid", "Accents and special characters in names and addresses"),
     ("matched to", "Drop-down answers matched (capitals, spaces, dashes)"),

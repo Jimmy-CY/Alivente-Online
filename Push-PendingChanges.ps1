@@ -3443,7 +3443,9 @@ $suites = @(
     # RA42, 3 Dec 2026 - CRS: the XML builder writes Schema v3.0 for a 3.0 country.
     'test_ra42_crs_xml_v3.py',
     # RA43, 4 Dec 2026 - CRS: Demetri's restyled Blank Workbook; the Sample rebuilt on it.
-    'test_ra43_crs_workbook_style.py'
+    'test_ra43_crs_workbook_style.py',
+    # RA44, 4 Dec 2026 - CRS: every country on v3.0, each authority's rules, no Not known.
+    'test_ra44_crs_switch_v3.py'
 )
 # NUMBER EVERY SUITE AS IT RUNS - Demetri, 1 Oct 2026: "for every check of
 # the 203, it shows 1/203 and then name for the first one... This way I can

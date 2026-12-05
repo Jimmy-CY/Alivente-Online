@@ -254,7 +254,10 @@ for rel in CRS_PAGES:
     t = read(p)
     was = before(p)
     n_before = len([1 for m in LABEL.finditer(was) if '<strong' in m.group(1)])
-    n_after = len([1 for m in LABEL.finditer(t) if '<strong' in m.group(1)])
+    # RA44 - counted on the page AS THIS ROUND LEFT IT: a later round
+    # (RA44's Authority Rules card) adds labels of its own, in the same shape.
+    n_after = len([1 for m in LABEL.finditer(alv_rounds.as_left_by(p, SUFFIX, read))
+                   if '<strong' in m.group(1)])
     wrapped += n_after - n_before
     for m in LABEL.finditer(t):
         i = m.group(1)

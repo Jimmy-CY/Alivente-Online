@@ -43,6 +43,20 @@
         <dd>{{ submission.year }} <small>(ReportingPeriod: {{ submission.reporting_period|date:"Y-m-d" }})</small></dd>
         <dt>Sending Company IN</dt>
         <dd><code>{{ submission.sending_company_in }}</code></dd>
+        <dt>Schema</dt>
+        <dd>v{% if submission.schema_version %}{{ submission.schema_version }}{% else %}{{ submission.country_config.oecd_version }}{% endif %}</dd>
+        {% if deadline %}
+        <dt>Deadline</dt>
+        <dd>{{ deadline|date:"j F Y" }}</dd>
+        {% endif %}
+        {% if submission.country_config.one_upload_per_year %}
+        <dt>Uploads</dt>
+        <dd>One upload per year &mdash; generate the XML only when the data is final.</dd>
+        {% endif %}
+        {% if submission.country_config.authority_notes %}
+        <dt>Authority Notes</dt>
+        <dd>{{ submission.country_config.authority_notes|linebreaksbr }}</dd>
+        {% endif %}
         {% if submission.is_nil_return %}
         <dt>Submission Type</dt>
         <dd><span class="alv-pill alv-pill-info">Nil Return (CRS703)</span></dd>
@@ -466,6 +480,9 @@
               Will produce one file per reportable receiving country (split-by-residence mode).
             {% else %}
               Will produce one combined file for the domestic authority (combined-domestic mode).
+            {% endif %}
+            {% if submission.country_config.one_upload_per_year %}
+              {{ submission.country_config.country_name }} accepts one upload a year &mdash; make sure the data is final.
             {% endif %}
           </small>
         </form>

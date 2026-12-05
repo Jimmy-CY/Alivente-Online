@@ -10,6 +10,12 @@ Supported tokens:
     [YYYYMMDDHHMM]   — current UTC timestamp, e.g. "202605211015"
     [CURRENT_DATE]   — current UTC date as YYYYMMDD, e.g. "20260521"
     [UUID]           — a fresh 12-char hex UUID slice (unique per resolution)
+    [TRANSMITTING_COUNTRY], [RECEIVING_COUNTRY] — the file's two countries
+                       (RA44; from context - they were in the seeded
+                       templates but never supplied)
+    [SEQ]            — RA44: a six-digit running number within one file
+                       (000001 for the MessageRefId, then each DocRefId),
+                       as Vanuatu's MDES asks: VU2026P12345.000001
 
 Each call to resolve() that hits a dynamic token ([YYYYMMDDHHMM], [CURRENT_DATE],
 [UUID]) generates a fresh value, so calling resolve() twice on the same template

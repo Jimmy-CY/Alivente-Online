@@ -92,8 +92,11 @@ IN_TYPES = frozenset([
 # ---------------------------------------------------------------------------
 # RA41, 3 Dec 2026 - workbook template v3 (CRS XML Schema v3.0).
 # The new columns take plain words in the workbook; each maps to the OECD
-# code written in the XML. "Not known" maps to the schema's transitional
-# "not reported" code and is listed as a warning on the submission page.
+# code written in the XML.
+# RA44, 4 Dec 2026 - "Not known" is gone from every list: the transitional
+# "not reported" codes (CRS800/900/1000/1100/1200) are only for correcting a
+# report first filed in v2.0, never for a new one (OECD; Vanuatu MDES guide
+# Q06). The parser refuses the words with a clear message.
 # ---------------------------------------------------------------------------
 NOT_KNOWN = "Not known"
 
@@ -105,22 +108,18 @@ FIN_ACCOUNT_TYPES = {                      # AccountType
     "Custodial":               "CRS1102",
     "Insurance or Annuity":    "CRS1103",
     "Debt or Equity Interest": "CRS1104",
-    NOT_KNOWN:                 "CRS1100",
 }
 DD_PROCEDURES = {                          # DDProcedure
     "New":          "CRS1201",
     "Pre-existing": "CRS1202",
-    NOT_KNOWN:      "CRS1200",
 }
 SELF_CERT = {                              # AccountHolder/SelfCert
     "Yes":     "CRS901",
     "No":      "CRS902",
-    NOT_KNOWN: "CRS900",
 }
 CP_SELF_CERT = {                           # ControllingPerson/SelfCert
     "Yes":     "CRS1001",
     "No":      "CRS1002",
-    NOT_KNOWN: "CRS1000",
 }
 JOINT = {"Yes": True, "No": False}
 EQUITY_ROLES = {                           # EquityInterestType
@@ -135,9 +134,8 @@ EQUITY_ROLES = {                           # EquityInterestType
     "Other arrangement - Beneficiary": "CRS409",
     "Other arrangement - Other":      "CRS410",
 }
-# Controlling person types keep their codes; v3 adds "Not known" (CRS800).
+# Controlling person types keep their codes (RA44: no "Not known").
 CTRL_PERSON_TYPES_V3 = {c: c for c in sorted(CTRL_PERSON_TYPES)}
-CTRL_PERSON_TYPES_V3[NOT_KNOWN] = "CRS800"
 
-# The transitional codes - a value mapping to one of these is a warning.
+# The transitional codes - never written on a new report (RA44).
 TRANSITIONAL_CODES = frozenset(["CRS1100", "CRS1200", "CRS900", "CRS1000", "CRS800"])

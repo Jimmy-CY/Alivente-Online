@@ -30,16 +30,17 @@ _NAME_OK = [
     ("Γιώργος Παπαδόπουλος",
      "Giorgos Papadopoulos"),
     ("Иван Петров", "Ivan Petrov"),
-    ("O’Brien", "O'Brien"),
+    ("O’Brien", "OBrien"),
 ]
 _NAME_FAIL = [
     ("(empty)", "required"),
     ("李小龍", "nothing left in Latin letters"),
 ]
 _CHARS = ("Greek and Cyrillic are written in Latin letters (ELOT 743 / ICAO 9303), "
-          "accents are removed, & becomes 'and', and anything other than letters, "
-          "digits, spaces and ' . , / - ( ) # is dropped. Every change is listed "
-          "under Tidied for you.")
+          "accents are removed, & becomes 'and', the characters tax portals refuse "
+          "(' \" * # < > and a double dash) are removed for every country, and anything "
+          "other than letters, digits, spaces and . , / - ( ) is dropped. Every change "
+          "is listed under Tidied for you.")
 
 
 def _country(what, need=REQUIRED, note=""):
@@ -94,8 +95,10 @@ _CP_CODES = [
     ("CRS811", "Other arrangement - protector-equivalent"),
     ("CRS812", "Other arrangement - beneficiary-equivalent"),
     ("CRS813", "Other arrangement - other-equivalent"),
-    (ref.NOT_KNOWN, "Not known (warning)"),
 ]
+
+# RA44 - the words of the "Not known" note.
+NK = ' "Not known" isn\'t accepted on a new report (OECD) - ask the client for the answer.'
 
 GUIDE = {
     "acct_num": dict(
@@ -109,7 +112,11 @@ GUIDE = {
         what="The kind of account number, from the drop-down. Capitals matter.",
         choices=sorted(ref.ACCOUNT_TYPES_V3 - {"Other"}) + ["Other"],
         ok=[(" IBAN ", "IBAN")],
-        fail=[("iban", "capitals matter - IBAN"), ("Bank account", "not on the list")]),
+        fail=[("iban", "capitals matter - IBAN"), ("Bank account", "not on the list"),
+              ("IBAN on a Custodial account", "OECD 60018 - an IBAN is Depository only"),
+              ("IBAN on an Insurance or Annuity account", "OECD 60020 - use Other")],
+        note="OECD cross-checks: an IBAN or E-money Product account must be Depository "
+             "(60018, 60017); an Insurance or Annuity account uses Other (60020)."),
     "closed": _yes_no_bool("Was the account closed during the reporting year?",
                            note="A closed account's balance is reported as 0.00 - a balance entered is "
                                 "set to 0.00 with a warning."),
@@ -118,14 +125,18 @@ GUIDE = {
     "fin_type": _mapped(
         ref.FIN_ACCOUNT_TYPES, "The kind of financial account.",
         ok=[("depository", "Depository"), ("INSURANCE OR ANNUITY", "Insurance or Annuity")],
-        fail=[("Savings", "not on the list - choose Depository"), ("(empty)", "required")],
-        note="Not known is accepted, reported with the transitional code, and listed as a warning."),
+        fail=[("Savings", "not on the list - choose Depository"), ("(empty)", "required"),
+              ("Not known", "not accepted on a new report")],
+        note="It decides which payments may be filled (OECD 60021-60023): Depository - Interest "
+             "only; Debt or Equity Interest and Insurance or Annuity - Gross Proceeds or Other "
+             "Payment only; Custodial - any." + NK),
     "dd": _mapped(
         ref.DD_PROCEDURES, "Due-diligence procedure the account went through: New (opened after "
         "CRS began) or Pre-existing.",
         ok=[("pre - existing", "Pre-existing"), ("NEW", "New")],
-        fail=[("Preexisting", "needs the dash - Pre-existing"), ("Old", "not on the list")],
-        note="Not known is accepted, with a warning."),
+        fail=[("Preexisting", "needs the dash - Pre-existing"), ("Old", "not on the list"),
+              ("Not known", "not accepted on a new report")],
+        note=NK.strip()),
     "joint": _mapped(
         ref.JOINT, "Is the account held jointly? Give each holder their own row with the same "
                    "account number.",
@@ -166,9 +177,10 @@ GUIDE = {
              "reported - they are listed under Left out of the XML."),
     "self_cert": _mapped(
         ref.SELF_CERT, "Was a self-certification obtained from the holder?",
-        ok=[("yes", "Yes"), ("not known", "Not known")],
-        fail=[("Y", "write Yes"), ("(empty)", "required")],
-        note="Not known is accepted, with a warning."),
+        ok=[("yes", "Yes"), ("NO", "No")],
+        fail=[("Y", "write Yes"), ("(empty)", "required"),
+              ("Not known", "not accepted on a new report")],
+        note=NK.strip()),
     "eq1": _mapped(
         ref.EQUITY_ROLES, "The holder's role, only for a Debt or Equity Interest account (an "
         "interest in a trust or similar arrangement). Leave empty otherwise.",
@@ -239,10 +251,10 @@ GUIDE.update({
     "cp_type1": dict(need="Required on a controlling person's row",
                      what="How the person controls the entity.",
                      choices=[f"{c} - {d}" for c, d in _CP_CODES],
-                     ok=[("CRS804", "CRS804"), ("crs801", "CRS801"), ("not known", "Not known")],
+                     ok=[("CRS804", "CRS804"), ("crs801", "CRS801")],
                      fail=[("CRS899", "not a code"), ("Owner", "use the code"),
-                           ("Not known with another type", "Not known stands alone")],
-                     note="Not known is accepted, with a warning."),
+                           ("Not known", "not accepted on a new report")],
+                     note=NK.strip()),
     "cp_type2": dict(need=OPTIONAL, what="A second way the same person controls the entity.",
                      ok=[("CRS807", "CRS807")],
                      fail=[("the same as Type 1", "give each type once")]),
@@ -255,8 +267,9 @@ GUIDE.update({
                                 "the XML and listed with the reason."),
     "cp_self_cert": _mapped(ref.CP_SELF_CERT, "Was a self-certification obtained from the controlling person?",
                             need="Required on a controlling person's row",
-                            ok=[("YES", "Yes")], fail=[("Y", "write Yes")],
-                            note="Not known is accepted, with a warning."),
+                            ok=[("YES", "Yes")],
+                            fail=[("Y", "write Yes"), ("Not known", "not accepted on a new report")],
+                            note=NK.strip()),
     "cp_tin": dict(need="Required on a controlling person's row",
                    what="The controlling person's TIN, as issued. Kept as entered.",
                    ok=[("987654321", "unchanged")], fail=[("(empty)", "required")]),

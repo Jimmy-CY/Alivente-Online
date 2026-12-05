@@ -265,8 +265,12 @@ class Command(BaseCommand):
 
         # Defaults applied to every row, can be overridden per-country in
         # the COUNTRY_CONFIGS dict if any country needs something different.
+        # RA44 - new rows start on v3.0; an existing row keeps its version and
+        # file layout (the seed used to reset them to 2.0 / split), and the
+        # four authorities we report to get their own rules.
+        from crs.management.commands.crs_switch_v3 import AUTHORITY_RULES
         common_defaults = {
-            "oecd_version":                  "2.0",
+            "oecd_version":                  "3.0",
             "receiving_country_strategy":    "split_by_residence",
             "output_filename_template":      "[SENDING_FI_IN]_[CURRENT_DATE].xml",
         }
@@ -286,6 +290,10 @@ class Command(BaseCommand):
             # Silently drop any keys not in the model schema (e.g. vendor-specific
             # fields like max_file_size_mb that this system doesn't model).
             defaults = {k: v for k, v in defaults.items() if k in valid_fields}
+            defaults.update(AUTHORITY_RULES.get(country_code, {}))
+            if CountryConfiguration.objects.filter(country_code=country_code).exists():
+                defaults.pop("oecd_version", None)
+                defaults.pop("receiving_country_strategy", None)
 
             if dry_run:
                 exists = CountryConfiguration.objects.filter(country_code=country_code).exists()

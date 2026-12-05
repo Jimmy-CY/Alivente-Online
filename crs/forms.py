@@ -37,6 +37,9 @@ class CountryConfigurationForm(forms.ModelForm):
             "default_currency", "tin_regex",
             "message_ref_id_template", "fi_doc_ref_id_template",
             "account_doc_ref_id_template", "output_filename_template",
+            # RA44 - the authority's own rules
+            "amount_decimals", "one_upload_per_year",
+            "deadline_day", "deadline_month", "authority_notes",
         ]
         widgets = {
             "country_code":               forms.TextInput(attrs={**_INPUT_2CH, "placeholder": "e.g. CY"}),
@@ -50,6 +53,11 @@ class CountryConfigurationForm(forms.ModelForm):
             "fi_doc_ref_id_template":      forms.TextInput(attrs=_INPUT),
             "account_doc_ref_id_template": forms.TextInput(attrs=_INPUT),
             "output_filename_template":    forms.TextInput(attrs=_INPUT),
+            "amount_decimals":             forms.Select(attrs=_INPUT),
+            "one_upload_per_year":         forms.CheckboxInput(attrs={"class": "form-check-input"}),
+            "deadline_day":                forms.NumberInput(attrs={**_INPUT, "min": 1, "max": 31, "placeholder": "e.g. 30"}),
+            "deadline_month":              forms.NumberInput(attrs={**_INPUT, "min": 1, "max": 12, "placeholder": "e.g. 6"}),
+            "authority_notes":             forms.Textarea(attrs={**_INPUT, "rows": 4}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -57,7 +65,7 @@ class CountryConfigurationForm(forms.ModelForm):
         # RA42 - say what the two values do (form text, so no migration).
         self.fields["oecd_version"].help_text = (
             "2.0 or 3.0 - the CRS XML Schema this country's files are written in. "
-            "3.0 is the amended CRS; switch only when the authority accepts it."
+            "3.0 is the amended CRS (every authority from January 2027)."
         )
         if self.instance and self.instance.pk:
             self.fields["country_code"].disabled = True
@@ -70,6 +78,20 @@ class CountryConfigurationForm(forms.ModelForm):
         if self.instance and self.instance.pk:
             return self.instance.country_code
         return value.upper().strip()
+
+    def clean(self):
+        """RA44 - a deadline needs both parts, and a real date."""
+        data = super().clean()
+        d, m = data.get("deadline_day"), data.get("deadline_month")
+        if (d is None) != (m is None):
+            raise forms.ValidationError("Give both the deadline day and month, or neither.")
+        if d is not None:
+            import datetime as _dt
+            try:
+                _dt.date(2027, m, d)
+            except ValueError:
+                raise forms.ValidationError("The deadline day and month aren't a real date.")
+        return data
 
     def clean_default_currency(self):
         return self.cleaned_data.get("default_currency", "").upper().strip()

@@ -46,7 +46,21 @@ _XML_INVALID_RE = re.compile(
 # period, comma, slash, hyphen, parentheses, hash. Accents are transliterated
 # to base Latin (via the map below + NFKD) first; anything still outside this
 # set is removed.
-_ALLOWED_RESTRICTED_RE = re.compile(r"[^A-Za-z0-9 #()'.,/\-]")
+_ALLOWED_RESTRICTED_RE = re.compile(r"[^A-Za-z0-9 ().,/\-]")
+
+# RA44, 4 Dec 2026 - characters tax portals refuse (Mauritius lists
+# ' * -- # & " < >; others filter the same ones), removed for every country.
+# '&' is written as 'and' in names and addresses (RA41).
+_REFUSED_CHARS = "'\"*#<>&"
+_REFUSED_RE = re.compile("[" + re.escape(_REFUSED_CHARS) + "]")
+REFUSED_NOTE = "removed characters tax portals refuse (' \" * # < > & --)"
+
+
+def _strip_refused(s):
+    """RA44 - drop the refused characters and turn '--' into '-'.
+    Returns (new, changed)."""
+    out = re.sub(r"-{2,}", "-", _REFUSED_RE.sub("", s))
+    return out, out != s
 
 # Non-decomposing Latin letters and common typographic characters mapped to
 # ASCII. Applied before NFKD accent-stripping; anything still outside the
@@ -237,14 +251,25 @@ def normalize_string(raw, max_length=200, restrict_charset=False):
         # boundaries survive the character filter, drop disallowed chars, then
         # collapse runs of spaces left behind by removed characters.
         spaced = re.sub(r"\s", " ", no_accents)
+        spaced, refused = _strip_refused(spaced)
+        if refused:
+            corrections.append(REFUSED_NOTE)
         filtered = _ALLOWED_RESTRICTED_RE.sub("", spaced)
         collapsed = re.sub(r" {2,}", " ", filtered)
-        if collapsed != work:
+        if collapsed != re.sub(r" {2,}", " ", _strip_refused(work)[0]):
             corrections.append("normalized accents / removed disallowed characters")
         work = collapsed
         if not work.strip() and before.strip():
             return None, ("nothing is left once the characters CRS doesn't allow are "
                           "removed - write it in Latin letters"), None
+
+    else:
+        work, refused = _strip_refused(work)
+        if refused:
+            corrections.append(REFUSED_NOTE)
+            work = re.sub(r" {2,}", " ", work)
+        if not work.strip() and s.strip():
+            return None, "nothing is left once the characters tax portals refuse are removed", None
 
     trimmed = work.strip()
     if trimmed != work and not corrections:
@@ -399,6 +424,10 @@ def normalize_boolean(raw):
 # ---------------------------------------------------------------------------
 # Generic picklist - for Account Type / IN Type / Holder Type / CP Type
 # ---------------------------------------------------------------------------
+NOT_KNOWN_MESSAGE = ("Not known isn't accepted on a new report - "
+                     "ask the client for the answer")
+
+
 def normalize_mapped(raw, mapping, label):
     """RA41 - a plain-words picklist (template v3). Matches a key of
     `mapping` ignoring case, spaces and the dash style, and returns the
@@ -413,10 +442,14 @@ def normalize_mapped(raw, mapping, label):
         return re.sub(r"\s+", " ", re.sub(r"\s*-\s*", " - ", s)).strip().lower()
 
     want = key(s_raw)
+    # RA44 - "Not known" (the transitional code) is only for correcting a
+    # report first filed in v2.0; a new report needs the real answer.
+    if want == "not known":
+        return None, NOT_KNOWN_MESSAGE, None
     for k, v in mapping.items():
         if key(k) == want:
             return v, None, (None if s_raw == k else f"matched to '{k}'")
-    allowed = ", ".join(mapping)
+    allowed = ", ".join(k for k in mapping if key(k) != "not known")
     return None, f"'{raw}' is not a valid {label} (allowed: {allowed})", None
 
 

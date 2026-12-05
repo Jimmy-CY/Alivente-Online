@@ -383,7 +383,10 @@ head('5. NO MIGRATION, BECAUSE A PROPERTY IS NOT A FIELD')
 # ==========================================================================
 bm = MODEL + SUFFIX
 if os.path.isfile(bm):
-    added = [l for l in read(MODEL).split('\n')
+    # RA44 - the model as THIS round left it: a later round (RA44's
+    # country rules) may add fields of its own.
+    now = as_left_by(MODEL, SUFFIX, read) if as_left_by else read(MODEL)
+    added = [l for l in now.split('\n')
              if l not in read(bm).split('\n')]
     fields = [l for l in added if re.search(r'models\.[A-Z]\w*Field\(', l)]
     ok(not fields,

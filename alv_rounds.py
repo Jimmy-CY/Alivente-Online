@@ -1742,6 +1742,8 @@ ROUNDS = [
     '.bak_ra42',
     # RA43, 4 Dec 2026 - CRS: Demetri's restyled Blank Workbook; the Sample rebuilt on it.
     '.bak_ra43',
+    # RA44, 4 Dec 2026 - CRS: every country on v3.0, each authority's rules, no Not known.
+    '.bak_ra44',
 ]
 
 

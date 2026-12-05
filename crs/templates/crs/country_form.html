@@ -87,7 +87,10 @@
     <div class="form-section-note">
       Tokens resolved at submission time:
       <code>[SENDING_FI_IN]</code>, <code>[YEAR]</code>,
-      <code>[YYYYMMDDHHMM]</code>, <code>[CURRENT_DATE]</code>, <code>[UUID]</code>.
+      <code>[YYYYMMDDHHMM]</code>, <code>[CURRENT_DATE]</code>, <code>[UUID]</code>,
+      <code>[TRANSMITTING_COUNTRY]</code>, <code>[RECEIVING_COUNTRY]</code>,
+      <code>[SEQ]</code> (a six-digit running number in each file: 000001 for the
+      MessageRefId, then each DocRefId).
     </div>
 
     <div class="form-group form-group-full">
@@ -109,6 +112,44 @@
       <label for="{{ form.output_filename_template.id_for_label }}"><strong>Output Filename Template</strong></label>
       {{ form.output_filename_template }}
       {% if form.output_filename_template.errors %}<div class="field-error">{{ form.output_filename_template.errors|join:" " }}</div>{% endif %}
+    </div>
+  </div>
+
+  <!-- RA44 - the authority's own rules -->
+  <div class="form-card">
+    <h3 class="form-section-title">Authority Rules</h3>
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="{{ form.amount_decimals.id_for_label }}"><strong>Amount Decimals</strong></label>
+        {{ form.amount_decimals }}
+        {% if form.amount_decimals.errors %}<div class="field-error">{{ form.amount_decimals.errors|join:" " }}</div>{% endif %}
+        <small class="form-text">{{ form.amount_decimals.help_text }}</small>
+      </div>
+      <div class="form-group form-group-check">
+        <label class="check-label">
+          {{ form.one_upload_per_year }}
+          <span>One upload per year</span>
+        </label>
+        <small class="form-text">{{ form.one_upload_per_year.help_text }}</small>
+      </div>
+      <div class="form-group">
+        <label for="{{ form.deadline_day.id_for_label }}"><strong>Deadline Day</strong></label>
+        {{ form.deadline_day }}
+        {% if form.deadline_day.errors %}<div class="field-error">{{ form.deadline_day.errors|join:" " }}</div>{% endif %}
+        <small class="form-text">{{ form.deadline_day.help_text }}</small>
+      </div>
+      <div class="form-group">
+        <label for="{{ form.deadline_month.id_for_label }}"><strong>Deadline Month</strong></label>
+        {{ form.deadline_month }}
+        {% if form.deadline_month.errors %}<div class="field-error">{{ form.deadline_month.errors|join:" " }}</div>{% endif %}
+        <small class="form-text">{{ form.deadline_month.help_text }}</small>
+      </div>
+      <div class="form-group form-group-full">
+        <label for="{{ form.authority_notes.id_for_label }}"><strong>Authority Notes</strong></label>
+        {{ form.authority_notes }}
+        {% if form.authority_notes.errors %}<div class="field-error">{{ form.authority_notes.errors|join:" " }}</div>{% endif %}
+        <small class="form-text">{{ form.authority_notes.help_text }}</small>
+      </div>
     </div>
   </div>
 

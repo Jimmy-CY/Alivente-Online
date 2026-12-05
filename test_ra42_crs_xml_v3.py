@@ -178,7 +178,9 @@ ok(cps and all(local(cp[0]) == 'Individual' and local(cp[-1]) == 'SelfCert'
                and all(local(c) == 'CtrlgPersonType' for c in cp[1:-1]) and len(cp) >= 3 for cp in cps),
    'ControllingPerson: Individual, one or more CtrlgPersonType, then SelfCert')
 ok(any(len(cp.findall('crs:CtrlgPersonType', N3)) > 1 for cp in cps), '  a person with two roles has both')
-ok(any(cp.findtext('crs:CtrlgPersonType', namespaces=N3) == 'CRS800' for cp in cps), '  "Not known" is CRS800')
+# RA44 - no transitional code on a new report ("Not known" is refused).
+ok(not any(e.text in ('CRS800', 'CRS900', 'CRS1000', 'CRS1100', 'CRS1200') for e in X3.iter()),
+   '  no transitional "not reported" code anywhere (RA44)')
 ok(any(r.find('crs:AccountNumber', N3).get('AcctNumberType') == 'OECD606' for r in reps), 'E-money Product: OECD606')
 amts = [e.text for e in X3.iter('{%s}AccountBalance' % XB.NS_CRS_V3)] + \
        [e.text for e in X3.iter('{%s}PaymentAmnt' % XB.NS_CRS_V3)]
@@ -209,6 +211,8 @@ if os.path.isfile(_was):
         s = b.decode('utf-8')
         s = re.sub(r'<crs:Timestamp>[^<]*</crs:Timestamp>', '', s)
         s = re.sub(r'<stf:DocRefId>[^<]*</stf:DocRefId>', '', s)
+        # RA44 - a combined file no longer adds _CY to its MessageRefId.
+        s = re.sub(r'(<crs:MessageRefId>[^<]*?)_[A-Z]{2}(</crs:MessageRefId>)', r'\1\2', s)
         return s.replace(' AcctNumberType="OECD605" ClosedAccount="false" UndocumentedAccount="false" DormantAccount="false">EMONEY',
                          ' ClosedAccount="false" UndocumentedAccount="false" DormantAccount="false">EMONEY')
     same = []

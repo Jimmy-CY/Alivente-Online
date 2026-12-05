@@ -56,7 +56,8 @@ PS1 = 'Push-PendingChanges.ps1'
 J = os.path.join
 TDIR = J(ROOT, 'crs/static/crs/templates')
 BLANK, SAMPLE = J(TDIR, 'crs_template.xlsx'), J(TDIR, 'crs_sample.xlsx')
-BLANK_SHA = '3457b5bd3eef16b3'      # Demetri's file as he sent it, 4 Dec 2026
+BLANK_SHA = '140c4f10c2c0e534'      # Demetri's file, with RA44's "Not known" taken out of four lists
+# (was 3457b5bd3eef16b3 as he sent it, 4 Dec 2026)
 
 passed = failed = skipped = 0
 
@@ -149,13 +150,18 @@ if os.path.isfile(WAS):
     W = load(WAS)
     vals = lambda wb: [(s, c.coordinate, c.value) for s in ('Individual', 'Organisation')    # noqa: E731
                        for row in wb[s].iter_rows(min_row=4) for c in row if c.value is not None]
-    ok(vals(W) == vals(S), 'every sample value is the one it was before (%d cells)' % len(vals(S)))
+    # RA44 - these cells changed: "Not known" answers replaced and the rows
+    # that broke the OECD cross-checks (60018, 60021) put right.
+    RA44 = {('Individual', c) for c in ('A7', 'Z7', 'AA7', 'AB7', 'AC7', 'A8', 'N8')} | \
+           {('Organisation', c) for c in ('A8', 'AH8', 'AL8', 'B7', 'C7', 'B10', 'C10')}
+    keep = lambda v: [x for x in v if (x[0], x[1]) not in RA44]                  # noqa: E731
+    ok(keep(vals(W)) == keep(vals(S)), 'every sample value is the one it was before, but RA44\'s (%d cells)' % len(vals(S)))
 else:
     skip('the RA42 sample', 'no %s backup' % SUFFIX)
 with open(SAMPLE, 'rb') as fh:
     R = P.parse(fh, schema_version='3.0', reporting_year=2026)
-ok((len(R.accounts), len(R.errors), len(R.warnings), len(XB.excluded_people(R, 'CY'))) == (20, 0, 5, 3),
-   'it reads as before: 20 accounts, 0 errors, 5 warnings, 3 left out of the XML')
+ok((len(R.accounts), len(R.errors), len(R.warnings), len(XB.excluded_people(R, 'CY'))) == (20, 0, 2, 3),
+   'it reads as before: 20 accounts, 0 errors, 2 warnings (RA44: no Not known), 3 left out of the XML')
 
 head('3. DRIVEN')
 os.environ.setdefault('SECRET_KEY', 'test-only-not-a-secret')
