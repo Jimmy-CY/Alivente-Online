@@ -1748,6 +1748,8 @@ ROUNDS = [
     '.bak_ra45',
     # RA46, 6 Dec 2026 - Travel: Plan my days - your day, visit lengths, move to a time, public holidays.
     '.bak_ra46',
+    # RA47, 6 Dec 2026 - Travel: a dragged thing to do gets a time that fits; adding one greys the page with a timer and goes back where you came from.
+    '.bak_ra47',
 ]
 
 

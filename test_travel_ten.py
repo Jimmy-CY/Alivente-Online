@@ -109,8 +109,10 @@ ok('translateY(' in ro and 'requestAnimationFrame(edge)' in ro and
    'window.scrollBy(0, v)' in ro,
    '  the row follows the finger, the others slide aside, the page scrolls '
    'at the top and bottom edge')
-ok("say('Order saved'" in ro and 'data-order-undo' in ro and
-   "post(box, {reset: '1'})" in ro,
+# RA47, 6 Dec 2026 - the message names a re-timed place when there is one,
+# and Undo sends the old times too, so the two are now built in steps.
+ok("'Order saved'" in ro and 'data-order-undo' in ro and
+   "{reset: '1'}" in ro and 'post(box, f)' in ro,
    '  saved on release; "Order saved - Undo" (back to automatic if it was)')
 ok("'ArrowUp'" in ro and "'ArrowDown'" in ro,
    '  arrow keys on a focused grip (keyboard)')

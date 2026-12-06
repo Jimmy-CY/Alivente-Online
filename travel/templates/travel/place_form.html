@@ -10,12 +10,12 @@
 <div class="page-action-buttons">
     {% if p %}<a href="{{ p.map_url }}" target="_blank" rel="noopener" class="btn action-secondary"><i class="fas fa-map"></i> Map</a>{% if p.website %}<a href="{{ p.website }}" target="_blank" rel="noopener" class="btn action-secondary"><i class="fas fa-globe"></i> Website</a>{% endif %}{% endif %}
     <button type="button" class="btn action-secondary" data-toggle="modal" data-target="#travelHelpModal" title="How Travel works" data-travel-help><i class="fas fa-question-circle"></i> Help</button>
-    <a href="{% if p and not p.day %}{% url 'travel:trip_wishlist' trip.pk %}{% else %}{% url 'travel:trip_itinerary' trip.pk %}{% endif %}" class="btn action-back" aria-label="Back to the trip"><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
+    <a href="{{ back }}" class="btn action-back" aria-label="Back to where you came from" data-place-back><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
 </div>
 <div class="tv-wrap" style="max-width: 820px; display: flex; flex-direction: column; gap: 14px">
 {% if not p %}
 <form method="post" class="form-card" data-place-new>
-    {% csrf_token %}
+    {% csrf_token %}<input type="hidden" name="next" value="{{ back }}">
     <div class="tv-form-grid">
         <div class="tv-wide"><label for="pq">Type a name, or paste a Google Maps or website link</label><input id="pq" name="q" class="form-control" maxlength="500" required value="{{ q }}" placeholder="e.g. Gulbenkian museum" autofocus></div>
         <div><label for="pd">Where should it go?</label><select id="pd" name="day" class="form-control"><option value="">Things to do (no day yet)</option>{% for d in days %}<option value="{{ d|date:'Y-m-d' }}"{% if d|date:'Y-m-d' == day_pick %} selected{% endif %}>{{ d|date:"D j M" }}</option>{% endfor %}</select></div>
@@ -26,17 +26,17 @@
     </div>
 </form>
 {% else %}
-{% if p.lookup == 'waiting' %}<div class="alert alert-info" role="status" data-looking><i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Looking it up on the web&hellip; this page refreshes by itself.</div>{% endif %}
+{% if p.lookup == 'waiting' %}{% include 'travel/_looking.html' %}{% endif %}
 {% if p.lookup == 'failed' %}<div class="alert alert-warning" role="status" data-lookup-failed>{{ p.lookup_note|default:"It could not be looked up." }} {% comment %} TR-5 - Try again looks up what is in the Name box now. {% endcomment %}<button type="submit" form="pedit" formaction="{% url 'travel:place_again' p.pk %}" class="btn btn-link btn-sm p-0" title="Look it up again by the name in the box below">Try again</button></div>{% endif %}
 {% if p.lookup == 'choose' %}{% comment %} TR-5 (Demetri, 16 Nov: "if it finds two or three options, then maybe the user must be given these options to choose from"). {% endcomment %}<section class="form-card" data-choose>
     <h3 class="form-section-title">Which one did you mean?</h3>
-    {% for o in p.options %}<form method="post" action="{% url 'travel:place_pick' p.pk %}" style="margin: 0 0 8px">{% csrf_token %}<input type="hidden" name="pick" value="{{ forloop.counter0 }}"><button type="submit" class="btn action-secondary" style="width: 100%; text-align: left; white-space: normal" data-option><b>{{ o.name }}</b>{% if o.city or o.country %} &middot; {{ o.city }}{% if o.city and o.country %}, {% endif %}{{ o.country }}{% endif %}{% if o.address %}<span class="tv-detail">{{ o.address }}</span>{% endif %}{% if o.about %}<span class="tv-detail">{{ o.about }}</span>{% endif %}</button></form>{% endfor %}
-    <form method="post" action="{% url 'travel:place_pick' p.pk %}" style="margin: 0">{% csrf_token %}<input type="hidden" name="pick" value="none"><button type="submit" class="btn btn-link btn-sm p-0" data-none>None of these &mdash; keep it as I typed it</button></form>
+    {% for o in p.options %}<form method="post" action="{% url 'travel:place_pick' p.pk %}" style="margin: 0 0 8px">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><input type="hidden" name="pick" value="{{ forloop.counter0 }}"><button type="submit" class="btn action-secondary" style="width: 100%; text-align: left; white-space: normal" data-option><b>{{ o.name }}</b>{% if o.city or o.country %} &middot; {{ o.city }}{% if o.city and o.country %}, {% endif %}{{ o.country }}{% endif %}{% if o.address %}<span class="tv-detail">{{ o.address }}</span>{% endif %}{% if o.about %}<span class="tv-detail">{{ o.about }}</span>{% endif %}</button></form>{% endfor %}
+    <form method="post" action="{% url 'travel:place_pick' p.pk %}" style="margin: 0">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><input type="hidden" name="pick" value="none"><button type="submit" class="btn btn-link btn-sm p-0" data-none>None of these &mdash; keep it as I typed it</button></form>
 </section>{% endif %}
 {% if p.booking %}<section class="form-card" data-booked><p style="margin: 0"><i class="fas fa-check-circle tv-paid" aria-hidden="true"></i> Booked: <a href="{% url 'travel:booking' p.booking.pk %}">{{ p.booking.title }}</a>{% if p.booking.start_date %} &middot; {{ p.booking.start_date|date:"D j M" }}{% if p.booking.start_time %} {{ p.booking.start_time|time:"H:i" }}{% endif %}{% endif %}. It is on the itinerary as the booking; cancel or delete the booking and it goes back to Things to do.</p></section>{% endif %}
 {% if p.about %}<section class="form-card"><p style="margin: 0">{{ p.about }}</p></section>{% endif %}
 <form method="post" class="form-card" data-place-edit id="pedit">
-    {% csrf_token %}
+    {% csrf_token %}{# RA47 - Save goes back where you came from (back, not next: Try again posts this form elsewhere and must stay here) #}<input type="hidden" name="back" value="{{ back }}">
     <div class="tv-form-grid">
         <div class="tv-wide"><label for="en">Name</label><input id="en" name="name" class="form-control" maxlength="160" required value="{{ p.name }}"></div>
         <div><label for="ek">Kind</label><select id="ek" name="kind" class="form-control">{% for k, l in kinds %}<option value="{{ k }}"{% if p.kind == k %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
@@ -55,7 +55,7 @@
         <button type="submit" form="pdel" class="btn action-secondary action-danger">Remove</button></div>
     </div>
 </form>
-<form id="pdel" method="post" action="{% url 'travel:place_delete' p.pk %}" onsubmit="return confirm('Remove {{ p.name|escapejs }} from the trip?');">{% csrf_token %}</form>
+<form id="pdel" method="post" action="{% url 'travel:place_delete' p.pk %}" onsubmit="return confirm('Remove {{ p.name|escapejs }} from the trip?');">{% csrf_token %}<input type="hidden" name="next" value="{{ back }}"></form>
 {% endif %}
 </div>
 {% render_help_modal "travel" %}

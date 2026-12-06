@@ -1,7 +1,7 @@
 {% comment %} TR-3 - one booking as a row on the phone; TR-4 - or a place. {% endcomment %}{% if b.is_place %}<a href="{% url 'travel:m_place' b.pk %}" class="tv-item{% if b.done %} tv-off{% endif %}" data-place>
   <span class="tv-ico" style="background: transparent; border: 1px dashed currentColor">{% include 'travel/m/_icon.html' with kind='other' %}</span>
   <span style="min-width: 0"><b>{{ b.name }}</b>{% if b.lookup == 'waiting' %} <span class="tv-tag sh">Looking it up</span>{% endif %}
-    <span class="tv-muted" style="display: block">{% if b.time %}<span class="tv-time">{{ b.time|time:"H:i" }}</span>{% if b.hours or b.price %} · {% endif %}{% endif %}{% if b.hours %}{{ b.hours|truncatechars:40 }}{% endif %}{% if b.price %}{% if b.hours %} · {% endif %}{{ b.price|truncatechars:30 }}{% endif %}</span></span>
+    <span class="tv-muted" style="display: block"><span class="tv-time" data-place-time>{% if b.time %}{{ b.time|time:"H:i" }}{% endif %}</span>{% if b.time %}{% if b.hours or b.price %} · {% endif %}{% endif %}{% if b.hours %}{{ b.hours|truncatechars:40 }}{% endif %}{% if b.price %}{% if b.hours %} · {% endif %}{{ b.price|truncatechars:30 }}{% endif %}</span></span>
   <span class="tv-muted" aria-hidden="true">›</span>
 </a>{% else %}<a href="{% url 'travel:m_booking' b.pk %}" class="tv-item{% if b.cancelled %} tv-off{% endif %}" data-booking>
   <span class="tv-ico">{% include 'travel/m/_icon.html' with kind=b.kind %}</span>

@@ -3,7 +3,8 @@ Demetri, 16 Nov: "I am not happy how the sorting happens on the mobile. It is cu
 Each day is a [data-reorder] box (data-url, data-day, data-custom) holding rows [data-key], each with a grip [data-grip].
 Only the grip starts a drag (touch-action: none on it), so the rest of the row still scrolls the page and opens the booking.
 The row lifts and follows the finger; the others slide aside; near the top or bottom of the screen the page scrolls.
-On release the order is saved at once, and "Order saved - Undo" shows for a few seconds. Arrow keys on a focused grip move it too. {% endcomment %}
+On release the order is saved at once, and "Order saved - Undo" shows for a few seconds. Arrow keys on a focused grip move it too.
+RA47, 6 Dec 2026 (Demetri: "even though I move them, it still keeps the original time, which is quite confusing") - the row moved is sent as moved=; a thing to do gets a time that fits where it was dropped, shown at once ("Casa Batllo now 11:15") with Undo, which puts the order AND the time back. {% endcomment %}
 <script>
 (function () {
   if (window.__tvReorder) { return; }
@@ -59,21 +60,39 @@ On release the order is saved at once, and "Order saved - Undo" shows for a few 
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { toast.classList.remove('on'); }, 5000);
   }
-  function saved(box, before, wasCustom, custom) {
+  function showTime(box, key, hhmm) {
+    var row = box.querySelector('[data-key="' + key + '"]');
+    var el = row ? row.querySelector('[data-place-time]') : null;
+    if (!el) { return; }
+    var sep = el.getAttribute('data-sep') || '';
+    el.textContent = hhmm ? hhmm + sep : '';
+    el.classList.toggle('tv-retimed', !!hhmm);
+  }
+  function saved(box, before, wasCustom, custom, retimed) {
     setCustom(box, custom !== false);
-    say('Order saved', function () {
+    retimed = retimed || [];
+    retimed.forEach(function (r) { showTime(box, r.key, r.time); });
+    var times = retimed.map(function (r) { return r.key + '=' + (r.was || ''); }).join(',');
+    say(retimed.length ? retimed[0].said : 'Order saved', function () {
       var now = keysOf(box);
       arrange(box, before);
-      (wasCustom ? post(box, {keys: before.join(',')}) : post(box, {reset: '1'}))
-        .then(function () { setCustom(box, wasCustom); say('Back as it was'); })
+      var f = wasCustom ? {keys: before.join(',')} : {reset: '1'};
+      if (times) { f.times = times; }
+      post(box, f)
+        .then(function () {
+          retimed.forEach(function (r) { showTime(box, r.key, r.was); });
+          setCustom(box, wasCustom); say('Back as it was');
+        })
         .catch(function () { arrange(box, now); say('Could not undo - please try again'); });
     });
   }
-  function commit(box, before, wasCustom) {
+  function commit(box, before, wasCustom, moved) {
     var after = keysOf(box);
     if (after.join(',') === before.join(',')) { return; }
-    post(box, {keys: after.join(',')})
-      .then(function (j) { saved(box, before, wasCustom, j && j.custom); })
+    var f = {keys: after.join(',')};
+    if (moved) { f.moved = moved; }
+    post(box, f)
+      .then(function (j) { saved(box, before, wasCustom, j && j.custom, j && j.retimed); })
       .catch(function () { arrange(box, before); say('The new order could not be saved - please try again'); });
   }
 
@@ -124,7 +143,7 @@ On release the order is saved at once, and "Order saved - Undo" shows for a few 
       }
       void box.offsetHeight;
       box.classList.remove('tv-still');
-      commit(box, before, wasCustom);
+      commit(box, before, wasCustom, row.getAttribute('data-key'));
     }
     grip.addEventListener('pointermove', move);
     grip.addEventListener('pointerup', end);
@@ -154,7 +173,7 @@ On release the order is saved at once, and "Order saved - Undo" shows for a few 
       var before = keysOf(box), wasCustom = box.getAttribute('data-custom') === '1';
       box.insertBefore(row, j < i ? rows[j] : rows[j].nextSibling);
       grip.focus();
-      commit(box, before, wasCustom);
+      commit(box, before, wasCustom, row.getAttribute('data-key'));
     });
   });
 })();

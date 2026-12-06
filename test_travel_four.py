@@ -481,7 +481,9 @@ if have_db:
             r = M.post('/travel/m/trip/%d/place/new/' % t.pk,
                        {'q': share, 'lookup': '1', 'day': ''})
             jm = Place.objects.get(trip=t, name='Jeronimos Monastery')
-            ok(r['Location'] == '/travel/m/place/%d/' % jm.pk and
+            # RA47, 6 Dec 2026 - the place's page now carries ?next= (where
+            # its Done, Back and Remove go), so only the start is fixed.
+            ok(r['Location'].startswith('/travel/m/place/%d/' % jm.pk) and
                jm.maps_link == 'https://maps.app.goo.gl/XyZ' and
                jm.address == 'Praca do Imperio, Lisboa',
                '  added: Maps\' own link and address kept')

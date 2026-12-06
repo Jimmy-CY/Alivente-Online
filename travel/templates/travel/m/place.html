@@ -1,12 +1,12 @@
 {% extends 'travel/m/base.html' %}
 {% comment %} TR-4 - Add a place on the phone (typed, pasted, or shared from Google Maps), or one place: what is known, where it goes. {% endcomment %}
 {% block title %}{% if p %}{{ p.name }}{% else %}Things to do{% endif %} - Travel{% endblock %}
-{% block top %}<div style="min-width: 0"><a class="tv-back" href="{% url 'travel:m_trip' trip.pk %}?tab={% if p and p.day %}itinerary{% else %}wish{% endif %}"><span aria-hidden="true">‹</span> {{ trip.name }}</a><h1>{% if p %}{{ p.name }}{% else %}Things to do{% endif %}</h1></div>{% endblock %}
+{% block top %}<div style="min-width: 0"><a class="tv-back" href="{{ back }}" data-place-back><span aria-hidden="true">‹</span> {{ trip.name }}</a><h1>{% if p %}{{ p.name }}{% else %}Things to do{% endif %}</h1></div>{% endblock %}
 {% block sub %}<div class="sub">{% if p %}{% if p.day %}{{ p.day|date:"D j M" }}{% if p.time %} · {{ p.time|time:"H:i" }}{% endif %}{% else %}In Things to do{% endif %}{% else %}No booking needed · museums, gardens, restaurants{% endif %}</div>{% endblock %}
 {% block content %}
-{% if p and p.lookup == 'waiting' %}<meta http-equiv="refresh" content="5"><div class="tv-msg" data-looking>Looking it up on the web&hellip; this refreshes by itself.</div>{% endif %}
+{% if p and p.lookup == 'waiting' %}<meta http-equiv="refresh" content="5">{% include 'travel/_looking.html' %}{% endif %}
 {% if not p %}
-<form method="post" class="tv-form" data-place-new>{% csrf_token %}
+<form method="post" class="tv-form" data-place-new>{% csrf_token %}<input type="hidden" name="next" value="{{ back }}">
   <label for="q" class="tv-muted tv-small">Type a name, or paste a Google Maps or website link</label>
   <textarea id="q" name="q" class="tv-input" rows="{% if q %}3{% else %}1{% endif %}" style="padding: 10px" maxlength="500" required placeholder="e.g. Gulbenkian museum">{{ q }}</textarea>
   <label for="d" class="tv-muted tv-small">Where should it go?</label>
@@ -19,18 +19,18 @@
 </form>
 {% else %}
 {% if p.lookup == 'failed' %}<div class="tv-msg err" data-lookup-failed>{{ p.lookup_note|default:"It could not be looked up." }}</div>
-<form method="post" action="{% url 'travel:m_place_again' p.pk %}" class="tv-card tv-form">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}">
+<form method="post" action="{% url 'travel:m_place_again' p.pk %}" class="tv-card tv-form">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
   <label for="rn" class="tv-muted tv-small">Name (add the town to help)</label><input id="rn" name="name" class="tv-input" maxlength="160" value="{{ p.name }}" required>
   <button type="submit" class="tv-btn">Look it up again</button></form>{% endif %}
 {% if p.lookup == 'choose' %}{% comment %} TR-5 - which of two or three places was meant. {% endcomment %}<section class="tv-card" data-choose><p class="tv-h2">Which one did you mean?</p>
-  {% for o in p.options %}<form method="post" action="{% url 'travel:m_place_pick' p.pk %}" style="margin: 0">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><input type="hidden" name="pick" value="{{ forloop.counter0 }}"><button type="submit" class="tv-btn sec wide" style="text-align: left; white-space: normal; height: auto; padding: 10px" data-option><b>{{ o.name }}</b>{% if o.city or o.country %} · {{ o.city }}{% if o.city and o.country %}, {% endif %}{{ o.country }}{% endif %}{% if o.address %}<span class="tv-muted tv-small" style="display: block">{{ o.address }}</span>{% endif %}</button></form>{% endfor %}
-  <form method="post" action="{% url 'travel:m_place_pick' p.pk %}" style="margin: 0">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><input type="hidden" name="pick" value="none"><button type="submit" class="tv-btn sec wide" data-none>None of these</button></form>
+  {% for o in p.options %}<form method="post" action="{% url 'travel:m_place_pick' p.pk %}" style="margin: 0">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><input type="hidden" name="pick" value="{{ forloop.counter0 }}"><button type="submit" class="tv-btn sec wide" style="text-align: left; white-space: normal; height: auto; padding: 10px" data-option><b>{{ o.name }}</b>{% if o.city or o.country %} · {{ o.city }}{% if o.city and o.country %}, {% endif %}{{ o.country }}{% endif %}{% if o.address %}<span class="tv-muted tv-small" style="display: block">{{ o.address }}</span>{% endif %}</button></form>{% endfor %}
+  <form method="post" action="{% url 'travel:m_place_pick' p.pk %}" style="margin: 0">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><input type="hidden" name="pick" value="none"><button type="submit" class="tv-btn sec wide" data-none>None of these</button></form>
 </section>{% endif %}
 {% if p.booking %}<div class="tv-msg" data-booked>Booked: <a href="{% url 'travel:m_booking' p.booking.pk %}">{{ p.booking.title }}</a> &mdash; on the itinerary as the booking.</div>{% endif %}
 <div class="tv-btns">
   <a class="tv-btn sec" href="{{ p.map_url }}" target="_blank" rel="noopener">Map</a>
   {% if p.website %}<a class="tv-btn sec" href="{{ p.website }}" target="_blank" rel="noopener">Website</a>{% endif %}
-  <form method="post" action="{% url 'travel:m_place_done' p.pk %}" style="display: contents">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button type="submit" class="tv-btn sec">{% if p.done %}Not done{% else %}Done ✓{% endif %}</button></form>
+  <form method="post" action="{% url 'travel:m_place_done' p.pk %}" style="display: contents">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" class="tv-btn sec">{% if p.done %}Not done{% else %}Done ✓{% endif %}</button></form>
 </div>
 <section class="tv-card">
   {% if p.about %}<p style="margin: 0">{{ p.about }}</p>{% endif %}
@@ -44,19 +44,20 @@
   {% if p.lookup == 'found' %}<p class="tv-muted tv-small" style="margin: 0">Filled in from the web &mdash; check the hours before you go.</p>{% endif %}
 </section>
 {% comment %} RA46, 6 Dec 2026 - your visit length; Plan my days uses it. {% endcomment %}
-<form method="post" action="{% url 'travel:m_place_length' p.pk %}" class="tv-card tv-form" data-place-length>{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}">
+<form method="post" action="{% url 'travel:m_place_length' p.pk %}" class="tv-card tv-form" data-place-length>{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
   <div class="tv-row"><p class="tv-h2">Visit length</p><span class="tv-muted tv-small">{% if p.estimate_minutes %}web estimate {{ p.estimate_minutes }} min{% else %}no web estimate yet{% endif %}</span></div>
   <div class="tv-inline" style="align-items: center"><label class="tv-sr" for="vl{{ p.pk }}">Visit length in minutes</label><input id="vl{{ p.pk }}" type="number" name="visit_minutes" class="tv-input" min="15" max="600" step="15" inputmode="numeric" value="{{ p.visit_minutes|default:'' }}" placeholder="{{ p.length_minutes }}" style="width: 110px"><span class="tv-muted">minutes</span><button type="submit" class="tv-btn">Save</button></div>
   {% if p.visit_minutes %}<button type="submit" name="reset" value="1" class="tv-linkbtn" style="align-self: flex-start">Back to the web&rsquo;s estimate</button>{% endif %}
   <p class="tv-muted tv-small" style="margin: 0">Plan my days times this visit at {{ p.length_minutes }} minutes.</p>
 </form>
-<form method="post" action="{% url 'travel:m_place_move' p.pk %}" class="tv-card tv-form" data-place-move>{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}">
+<form method="post" action="{% url 'travel:m_place_move' p.pk %}" class="tv-card tv-form" data-place-move>{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
   <p class="tv-h2">When</p>
   <select name="day" class="tv-select" aria-label="Day"><option value="">Things to do (no day yet)</option>{% for d in days %}<option value="{{ d|date:'Y-m-d' }}"{% if p.day == d %} selected{% endif %}>{{ d|date:"D j M" }}</option>{% endfor %}</select>
   <input type="time" name="time" class="tv-input" value="{{ p.time|time:'H:i' }}" aria-label="Time (optional)">
   <button type="submit" class="tv-btn">Save</button>
 </form>
-<form method="post" action="{% url 'travel:m_place_delete' p.pk %}">{% csrf_token %}<input type="hidden" name="next" value="/travel/m/trip/{{ trip.pk }}/?tab=wish"><button type="submit" class="tv-btn sec wide" data-confirm="Remove {{ p.name }} from the trip?">Remove</button></form>
+{# RA47 - Done: back to the page you added it from #}<a href="{{ back }}" class="tv-btn wide" data-place-done-back>Done</a>
+<form method="post" action="{% url 'travel:m_place_delete' p.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{{ back }}"><button type="submit" class="tv-btn sec wide" data-confirm="Remove {{ p.name }} from the trip?">Remove</button></form>
 <a href="{% url 'travel:place' p.pk %}" class="tv-muted tv-small tv-out" style="text-align: center">Change the details on the full site</a>
 {% endif %}
 {% endblock %}

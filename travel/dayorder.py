@@ -102,6 +102,80 @@ def ordered(rows, saved):
     return out, [key(r) for r in out] != [key(r) for r in rows]
 
 
+# ---------------------------------------------------------------- RA47
+# Demetri, 6 Dec 2026: "in the itinerary, after I accept the plan, I am
+# able to drag and drop activities. However, even though I move them, it
+# still keeps the original time, which is quite confusing." - agreed: the
+# moved thing to do gets a time that fits where it was dropped, with Undo.
+# Bookings never change time.
+GAP = 15        # minutes between two visits, as Plan my days uses
+
+
+def _m(t):
+    return t.hour * 60 + t.minute if t else None
+
+
+def _t(m):
+    return dt.time(min(m, 23 * 60 + 45) // 60, min(m, 23 * 60 + 45) % 60)
+
+
+def span(r, day):
+    """(start, end) in minutes of a row of the day, or None when it has no
+    time. A place lasts its visit length; a flight, train or ferry leaving
+    that day until it gets in (same day); any other booking is a moment."""
+    if getattr(r, 'is_place', False):
+        s = _m(r.time)
+        if s is None:
+            return None
+        from .planner import kind_minutes
+        return (s, s + kind_minutes(r))
+    s = _m(getattr(r, 'when', None))
+    if s is None:
+        return None
+    if getattr(r, 'what', '') == 'start':
+        a = arrival(r, day)
+        if a and a.date() == day and _m(a.time()) > s:
+            return (s, _m(a.time()))
+    return (s, s)
+
+
+def retime(rows, k, day):
+    """RA47 - after `k` (a place's key) is moved within `rows` (the day in
+    its new order): the time that fits where it now stands, or None when
+    its own time already fits. Returns (time, tight): it starts GAP after
+    the row above it ends (rounded up to 15 minutes); first in the day,
+    it ends GAP before the row below starts. tight = it still runs into
+    the row below."""
+    keys = [key(r) for r in rows]
+    if k not in keys:
+        return None
+    i = keys.index(k)
+    r = rows[i]
+    if not getattr(r, 'is_place', False):
+        return None
+    from .planner import kind_minutes
+    length = kind_minutes(r)
+    # Everything above must be over (a check-in placed after a late flight
+    # counts as late as the flight); everything below not yet begun.
+    ups = [span(x, day) for x in rows[:i]]
+    downs = [span(x, day) for x in rows[i + 1:]]
+    ups = [s for s in ups if s]
+    downs = [s for s in downs if s]
+    above = (0, max(s[1] for s in ups)) if ups else None
+    below = (min(s[0] for s in downs), 0) if downs else None
+    now = _m(r.time)
+    if now is not None and (above is None or now >= above[1]) and \
+            (below is None or now + length <= below[0]):
+        return None
+    if above is not None:
+        m = int(-(-(above[1] + GAP) // 15) * 15)
+    elif below is not None:
+        m = max(6 * 60, (below[0] - GAP - length) // 15 * 15)
+    else:
+        return None
+    return _t(m), bool(below is not None and m + length > below[0])
+
+
 def saved_for(trip):
     """{day: [key, ...]} for a trip."""
     from .models import DayOrder

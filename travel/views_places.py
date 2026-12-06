@@ -14,6 +14,7 @@ phone carries next=/travel/m/... and comes back there.
 import datetime as dt
 
 from django.contrib import messages
+from django.urls import reverse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -37,6 +38,25 @@ def _next(request, default):
     if nxt.startswith('/travel/') and '//' not in nxt:
         return redirect(nxt)
     return redirect(default)
+
+
+def _back(request, default):
+    """RA47 - the page to come back to: next= in the request, else the
+    travel page you came from, else `default`. Never a place's own page or
+    the add page (those would send you round in a circle)."""
+    import re as _re
+    from urllib.parse import urlsplit
+    cands = [request.POST.get('next'), request.GET.get('next')]
+    ref = urlsplit(request.META.get('HTTP_REFERER') or '')
+    if not ref.netloc or ref.netloc == request.get_host():
+        cands.append(ref.path + ('?' + ref.query if ref.query else ''))
+    for v in cands:
+        v = (v or '').strip()
+        if v.startswith('/travel/') and '//' not in v and not _re.match(
+                r'^/travel/(m/)?(place/\d+/|\d+/place/new/|trip/\d+/place/'
+                r'new/)', v):
+            return v
+    return default
 
 
 def _date(v):
@@ -124,13 +144,20 @@ def place_new(request, trip_id):
         messages.success(request, '%s added to %s.' % (
             p.name, 'Things to do' if not p.day else
             p.day.strftime('%a %d %b').replace(' 0', ' ')))
+        # RA47 - the place's page carries where you came from, so its
+        # Save (and Back, and Remove) takes you there.
+        from urllib.parse import quote
+        back = _back(request, _home(request, t))
         if request.path.startswith('/travel/m/'):
-            return redirect('travel:m_place', place_id=p.pk)
-        return redirect('travel:place', place_id=p.pk)
+            url = reverse('travel:m_place', kwargs={'place_id': p.pk})
+        else:
+            url = reverse('travel:place', kwargs={'place_id': p.pk})
+        return redirect('%s?next=%s' % (url, quote(back, safe='/?=&')))
     return render(request, _tpl(request), {
         'trip': t, 'p': None, 'tab': 'trips', 'days': trip_days(t),
         'q': request.GET.get('q', ''), 'kinds': Place.KINDS,
-        'day_pick': request.GET.get('day', '')})
+        'day_pick': request.GET.get('day', ''),
+        'back': _back(request, _home(request, t))})
 
 
 @travel_view
@@ -144,13 +171,68 @@ def place(request, place_id):
         _fields(p, request.POST)
         p.save()
         messages.success(request, 'Saved.')
+        # RA47 - back to the page you came from.
+        back = (request.POST.get('back') or '').strip()
+        if back.startswith('/travel/') and '//' not in back:
+            return redirect(back)
         if request.path.startswith('/travel/m/'):
             return _next(request, '/travel/m/trip/%d/?tab=itinerary'
                          % p.trip_id)
         return _next(request, '/travel/%d/itinerary/' % p.trip_id)
+    looking = 0
+    if p.lookup == 'waiting':
+        from django.utils import timezone
+        looking = max(0, int((timezone.now() - (p.started or p.created_at))
+                             .total_seconds()))
     return render(request, _tpl(request), {
         'trip': p.trip, 'p': p, 'tab': 'trips', 'days': trip_days(p.trip),
-        'kinds': Place.KINDS})
+        'kinds': Place.KINDS,
+        # RA47 - where Save, Back and Remove go; how long the look-up
+        # has been running (the timer on the grey cover counts on from it)
+        'back': _back(request, _home(request, p.trip, p)),
+        'looking': looking})
+
+
+def _retime(request, t, day):
+    """RA47 - give the moved thing to do a time that fits where it now is.
+    [{key, name, time, was, tight, said}] - empty when it already fitted,
+    or what moved was a booking."""
+    from .dayorder import retime, saved_for
+    from .phone import day_rows
+    k = request.POST.get('moved') or request.POST.get('move') or ''
+    if not (k.startswith('p') and k[1:].isdigit()) or \
+            request.POST.get('reset') or request.POST.get('times'):
+        return []
+    rows = day_rows(list(t.bookings.prefetch_related('travellers')),
+                    list(t.places.all()), day, saved_for(t))
+    got = retime(list(rows), k, day)
+    if not got:
+        return []
+    when, tight = got
+    p = t.places.filter(pk=int(k[1:]), day=day).first()
+    if p is None:
+        return []
+    was = p.time.strftime('%H:%M') if p.time else ''
+    p.time = when
+    p.save(update_fields=['time', 'updated_at'])
+    now = when.strftime('%H:%M')
+    said = '%s now %s' % (p.name, now)
+    if tight:
+        said += ' - no room before the next one, check the time'
+    return [{'key': k, 'name': p.name, 'time': now, 'was': was,
+             'tight': tight, 'said': said}]
+
+
+def _home(request, t, p=None):
+    """RA47 - where a place's pages go back to when nothing says where:
+    Things to do, or the itinerary for a place on a day."""
+    m = (request.resolver_match.url_name or '').startswith('m_') or \
+        request.path.startswith('/travel/m/')
+    if p is not None and p.day:
+        return ('/travel/m/trip/%d/?tab=itinerary' % t.pk if m else
+                '/travel/%d/itinerary/' % t.pk)
+    return ('/travel/m/trip/%d/?tab=wish' % t.pk if m else
+            '/travel/%d/wish-list/' % t.pk)
 
 
 def _tpl(request):
@@ -242,7 +324,12 @@ def place_again(request, place_id):
     p.lookup, p.started, p.lookup_note = 'waiting', None, ''
     p.save()
     P.start(p)
-    return _next(request, '/travel/place/%d/' % p.pk)
+    # RA47 - and still knows where to go back to.
+    from urllib.parse import quote
+    back = (request.POST.get('back') or '').strip()
+    tail = ('?next=' + quote(back, safe='/?=&')
+            if back.startswith('/travel/') and '//' not in back else '')
+    return _next(request, '/travel/place/%d/%s' % (p.pk, tail))
 
 
 @travel_view
@@ -324,7 +411,12 @@ def day_order(request, trip_id):
     keys=b12-start,p7,...  the whole day, as dragged on the computer;
     move=<key>&dir=up|down  one row, on the phone;
     reset=1                 back to the automatic order.
-    Only the day's own rows count - anything else sent is dropped."""
+    Only the day's own rows count - anything else sent is dropped.
+
+    RA47 - moved=<key> (the row dragged; on the phone the one moved up or
+    down): a thing to do moved there gets a time that fits between its new
+    neighbours (dayorder.retime); the answer lists it as retimed, with the
+    time it had. times=p7=15:00,p9=  (Undo) puts those times back first."""
     from django.http import JsonResponse
     from .dayorder import key, saved_for
     from .models import DayOrder
@@ -333,6 +425,14 @@ def day_order(request, trip_id):
     day = _date(request.POST.get('day'))
     if not day:
         return JsonResponse({'ok': False, 'error': 'day'}, status=400)
+    # RA47 - Undo puts back the times a move gave.
+    for part in (request.POST.get('times') or '').split(','):
+        k, _s, v = part.partition('=')
+        if k.startswith('p') and k[1:].isdigit():
+            p = t.places.filter(pk=int(k[1:]), day=day).first()
+            if p is not None:
+                p.time = _time(v) if v else None
+                p.save(update_fields=['time', 'updated_at'])
     if request.POST.get('reset'):
         DayOrder.objects.filter(trip=t, day=day).delete()
         keys = None
@@ -356,13 +456,17 @@ def day_order(request, trip_id):
         DayOrder.objects.update_or_create(
             trip=t, day=day, defaults={'keys': ','.join(keys),
                                        'updated_by': request.user})
+    retimed = _retime(request, t, day)
     if request.headers.get('x-requested-with') == 'fetch':
         # TR-10 - whether the day now differs from the automatic order, so
         # the page shows or hides "Your order" without reloading.
         rows = day_rows(list(t.bookings.prefetch_related('travellers')),
                         list(t.places.all()), day, saved_for(t))
         return JsonResponse({'ok': True, 'keys': keys or [],
-                             'custom': bool(rows.custom)})
+                             'custom': bool(rows.custom),
+                             'retimed': retimed})
+    for r in retimed:
+        messages.success(request, r['said'])
     if request.resolver_match.url_name.startswith('m_'):
         return _next(request, '/travel/m/trip/%d/?tab=itinerary' % t.pk)
     return _next(request, '/travel/%d/itinerary/' % t.pk)
