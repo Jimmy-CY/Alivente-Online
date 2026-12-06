@@ -500,6 +500,57 @@ def begin(trip, user, answers, more=None):
         progress={c: 'waiting' for c in cities})
 
 
+# ---------------------------------------------------------------- RA48
+# Demetri, 6 Dec 2026: "if I didn't select a category in the beginning, and
+# I now realise that I want things to do for a new category, I must be able
+# to tick a new category. This must only add those things to do for the new
+# category, without altering any things to do I have already selected."
+def asked(trip):
+    """The categories already asked for (what you chose, and any added
+    since), in the list's order."""
+    on = set(last_answers(trip).get('interests') or DEFAULT)
+    return [k for k, _n, _w in INTERESTS if k in on]
+
+
+def not_asked(trip):
+    """[(key, name)] - the categories you could still add."""
+    on = set(asked(trip))
+    return [(k, n) for k, n, _w in INTERESTS if k not in on]
+
+
+def cities_asked(trip):
+    """The cities of the suggestions, as they were chosen."""
+    cities = list(last_answers(trip).get('cities') or [])
+    for c in trip.ideas.values_list('city', flat=True).distinct():
+        if c.lower() not in [x.lower() for x in cities]:
+            cities.append(c)
+    return cities
+
+
+def begin_also(trip, user, keys):
+    """RA48 - ideas for the new categories only, for every city: nothing
+    there is touched (ticked, added, hidden or untouched), nothing comes
+    twice, and the new ones are marked New like Show me more. The new
+    categories join what you asked for, so Change what you like and Show
+    me more include them from now on. None when there is nothing to ask."""
+    from .models import IdeaRun
+    keys = [k for k in keys if k in dict(not_asked(trip))]
+    cities = cities_asked(trip)
+    if not keys or not cities:
+        return None
+    trip.idea_runs.filter(status='working').update(status='failed')
+    main = trip.idea_runs.filter(more=False).first()
+    base = dict(main.answers) if main else {'style': 'mix'}
+    if main is not None:
+        main.answers = dict(main.answers, interests=asked(trip) + keys)
+        main.save(update_fields=['answers', 'updated_at'])
+    base.pop('reuse', None)
+    return IdeaRun.objects.create(
+        trip=trip, created_by=user, more=True,
+        answers=dict(base, interests=keys, also=keys),
+        progress={c: 'waiting' for c in cities})
+
+
 def add(trip, ids, user):
     """Tick, Add: each becomes a place in Things to do, looked up on the
     web like one typed in - one after another."""

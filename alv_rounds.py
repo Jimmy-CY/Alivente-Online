@@ -1750,6 +1750,8 @@ ROUNDS = [
     '.bak_ra46',
     # RA47, 6 Dec 2026 - Travel: a dragged thing to do gets a time that fits; adding one greys the page with a timer and goes back where you came from.
     '.bak_ra47',
+    # RA48, 6 Dec 2026 - Travel: Add a category on the Suggestions page - ideas for the new one only, nothing else changed; Undo plan on past trips.
+    '.bak_ra48',
 ]
 
 

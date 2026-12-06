@@ -1107,17 +1107,11 @@ def undo(tp):
 
 
 def undoable(trip, today=None):
-    """The plan Undo plan would undo: the last one applied, while the trip
-    has not ended (Demetri: "Undo plan must stay available for longer")."""
-    from .views import span
-    tp = trip.plans.filter(status='applied').first()
-    if tp is None:
-        return None
-    _s, end = span(trip, list(trip.bookings.all()))
-    today = today or timezone.localdate()
-    if end and end < today:
-        return None
-    return tp
+    """The plan Undo plan would undo: the last one applied (Demetri: "Undo
+    plan must stay available for longer"). RA48, 6 Dec 2026 - on a trip
+    that has ended too (Demetri: "Let's add this to past trips as well");
+    `today` is kept for the callers that pass it."""
+    return trip.plans.filter(status='applied').first()
 
 
 # ------------------------------------------------------------ fitting in

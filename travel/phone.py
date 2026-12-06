@@ -72,8 +72,8 @@ ASSET_TYPES = {
 # RA11, 22 Nov 2026 - an icon for each kind of thing to do.
 # RA12, 22 Nov 2026 - Good to know; + Spending from a receipt photo.
 # RA13, 22 Nov 2026 - the trip tabs: icons and short names.
-SW_VERSION = 'tv26-1'
-SW_ASSETS = '10dd4084105c'
+SW_VERSION = 'tv27-1'   # RA48 - Move on Your plan fits the phone
+SW_ASSETS = 'bb4962a33dcb'   # RA48
 
 
 def page(request, template, ctx):

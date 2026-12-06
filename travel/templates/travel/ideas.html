@@ -12,7 +12,7 @@
     <a href="{{ back }}" class="btn action-back" aria-label="Back to the trip"><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
 </div>
 <div class="tv-wrap">
-<div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px">{% include 'travel/_ideas_top.html' %}</div>
+<div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px">{% include 'travel/_ideas_top.html' %}{% include 'travel/_ideas_also.html' %}</div>
 <form method="post" action="{{ add_url }}" data-idea-list>{% csrf_token %}<input type="hidden" name="city_f" value="{{ city }}"><input type="hidden" name="hidden_f" value="{% if show_hidden %}1{% endif %}">
   {% include 'travel/_ideas_list.html' with desk=True %}
   <div class="tv-id-bar" style="position: sticky; bottom: 0; z-index: 5"><span><b data-idea-count></b> <span style="color: #5B6B72">Each one you add is looked up for its address and opening hours.</span></span><button type="submit" class="btn action-primary" data-idea-add>Add to Things to do</button></div>

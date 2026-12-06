@@ -71,7 +71,9 @@ def _base(request, t):
             'setup_url': _url(request, 'ideas_setup', t.pk),
             'add_url': _url(request, 'ideas_add', t.pk),
             'hide_url': _url(request, 'ideas_hide', t.pk),
-            'more_url': _url(request, 'ideas_more', t.pk)}
+            'more_url': _url(request, 'ideas_more', t.pk),
+            # RA48 - Add a category
+            'also_url': _url(request, 'ideas_also', t.pk)}
 
 
 def _city_rows(t, answers):
@@ -231,6 +233,11 @@ def ideas(request, trip_id):
         'unchecked': bool(last) and (last.answers or {}).get(
             'checked') is False,
         'km': (ID.last_answers(t) or {}).get('km'),
+        # RA48 - the categories you could still add, and what a new one
+        # brought ("for Restaurants" rather than for a city).
+        'also_choices': ID.not_asked(t),
+        'new_for': ', '.join(ID.LABEL.get(k, k) for k in (
+            latest.answers or {}).get('also') or []) if fresh else '',
         'new_city': (latest.answers or {}).get('more') or
         next(iter(latest.progress or {}), '') if fresh else ''})
     return _show(request, 'ideas.html', ctx)
@@ -309,6 +316,24 @@ def hide(request, trip_id):
         i.state = ''
     i.save(update_fields=['state'])
     return _back(request, t)
+
+
+@require_POST
+@travel_view
+def also(request, trip_id):
+    """RA48 - Add a category: ideas for the categories ticked, in every
+    city, and nothing else changed. Back with what you had ticked."""
+    t = _trip(request, trip_id)
+    keys = [k for k in request.POST.getlist('also') if k in ID.LABEL]
+    if not keys:
+        messages.error(request, 'Tick a category to add first.')
+        return _back(request, t)
+    job = ID.begin_also(t, request.user, keys)
+    if job is None:
+        messages.error(request, 'Those are already in your suggestions.')
+        return _back(request, t)
+    ID.start(job)
+    return _back(request, t, anchor='new')
 
 
 @require_POST

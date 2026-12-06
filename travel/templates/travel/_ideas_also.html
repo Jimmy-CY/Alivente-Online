@@ -1,0 +1,24 @@
+{% comment %} RA48, 6 Dec 2026 - Add a category, on the Suggestions page (Demetri: "if I didn't select a category in the beginning, and I now realise that I want things to do for a new category, I must be able to tick a new category. This must only add those things to do for the new category, without altering any things to do I have already selected"). Only the categories not asked for yet; ideas come for those alone, in every city, marked New; what is ticked stays ticked (the script carries the ticks along). Closed to start. {% endcomment %}
+{% if also_choices %}<details class="tv-id-also" data-idea-also style="background: #FFFFFF; border: 1px solid #DCE3E5; border-radius: 12px; padding: 10px 14px">
+  <summary style="cursor: pointer; font-weight: 700; color: #0B5A63; min-height: 32px; display: flex; align-items: center">+ Add a category</summary>
+  <form method="post" action="{{ also_url }}" data-idea-also-form style="display: flex; flex-direction: column; gap: 10px; margin: 8px 0 4px">{% csrf_token %}<input type="hidden" name="city_f" value="{{ city }}"><input type="hidden" name="hidden_f" value="{% if show_hidden %}1{% endif %}">
+    <span style="font-size: .9rem; color: #4A5A61">Ideas come for the categories you tick, in every city &ndash; nothing you already have changes, and what you have ticked stays ticked.</span>
+    <div class="tv-id-chips" role="group" aria-label="Categories to add">{% for k, n in also_choices %}<label class="tv-id-chip" data-idea-also-pick><input type="checkbox" name="also" value="{{ k }}"><svg class="tick" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>{{ n }}</label>{% endfor %}</div>
+    <div><button type="submit" class="btn action-primary tv-btn" data-idea-also-go>Get ideas for these</button></div>
+  </form>
+</details>
+<script>
+(function () {
+  var f = document.querySelector('[data-idea-also-form]');
+  if (!f) { return; }
+  f.addEventListener('submit', function (e) {
+    if (!f.querySelector('input[name=also]:checked')) { e.preventDefault(); return; }
+    // what is ticked in the list goes along, so it is still ticked after
+    document.querySelectorAll('[data-idea-list] input[name=idea]:checked').forEach(function (b) {
+      var h = document.createElement('input');
+      h.type = 'hidden'; h.name = 'idea'; h.value = b.value;
+      f.appendChild(h);
+    });
+  });
+})();
+</script>{% endif %}
