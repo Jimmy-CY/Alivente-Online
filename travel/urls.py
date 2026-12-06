@@ -50,6 +50,11 @@ urlpatterns = [
          name='plan_move'),
     path('<int:trip_id>/plan/<int:plan_id>/accept/', views_plan.accept,
          name='plan_accept'),
+    # RA46 - your visit length for one place on the plan.
+    path('<int:trip_id>/plan/<int:plan_id>/minutes/', views_plan.minutes,
+         name='plan_minutes'),
+    path('m/trip/<int:trip_id>/plan/<int:plan_id>/minutes/',
+         views_plan.minutes, name='m_plan_minutes'),
     path('<int:trip_id>/plan/<int:plan_id>/undo/', views_plan.undo,
          name='plan_undo'),
     path('<int:trip_id>/plan/<int:plan_id>/discard/', views_plan.discard,
@@ -88,6 +93,9 @@ urlpatterns = [
          name='m_ideas_more'),
     path('place/<int:place_id>/done/', views_places.place_done,
          name='place_done'),
+    # RA46 - your visit length for a thing to do.
+    path('place/<int:place_id>/length/', views_places.place_length,
+         name='place_length'),
     path('place/<int:place_id>/again/', views_places.place_again,
          name='place_again'),
     # TR-5 - which of two or three places was meant.
@@ -106,6 +114,8 @@ urlpatterns = [
          name='m_place_move'),
     path('m/place/<int:place_id>/done/', views_places.place_done,
          name='m_place_done'),
+    path('m/place/<int:place_id>/length/', views_places.place_length,
+         name='m_place_length'),
     path('m/place/<int:place_id>/again/', views_places.place_again,
          name='m_place_again'),
     path('m/place/<int:place_id>/pick/', views_places.place_pick,

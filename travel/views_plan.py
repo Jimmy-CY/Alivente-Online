@@ -13,6 +13,7 @@ The rules are in travel/planner.py.
 """
 import datetime as dt
 
+from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -84,7 +85,24 @@ def setup_ctx(t, days, answers=None):
         'has_car': bool(cars),
         'plannable': todo + [p for p in on_day if not p.locked],
         'paces': PACES, 'modes': MODES,
+        # RA46 - your day: the same times every day, or per day.
+        'times': answers.get('times') or 'same',
+        'start': answers.get('start') or '09:30',
+        'end': answers.get('end') or '21:00',
+        'day_times': answers.get('day_times') or {},
+        'day_rows': [{'day': d, 'iso': d.isoformat(),
+                      'start': ((answers.get('day_times') or {}).get(
+                          d.isoformat()) or [None, None])[0] or
+                      answers.get('start') or '09:30',
+                      'end': ((answers.get('day_times') or {}).get(
+                          d.isoformat()) or [None, None])[1] or
+                      answers.get('end') or '21:00'} for d in days],
     }
+
+
+def _hhmm(v):
+    """RA46 - a typed time as HH:MM, or ''."""
+    return PL.hhmm(PL._hm(v)) if PL._hm(v) is not None else ''
 
 
 PACES = [('relaxed', 'Relaxed', 'about 2 a day'),
@@ -124,7 +142,27 @@ def setup(request, trip_id):
             'mode': P.get('mode') if P.get('mode') in PL.MODES
             else 'transit',
             'must': [int(x) for x in P.getlist('must') if x.isdigit()],
+            # RA46 - your day: Start and Finish-by, the same every day or
+            # per day (dt_start_YYYY-MM-DD / dt_end_YYYY-MM-DD).
+            'times': 'day' if P.get('times') == 'day' else 'same',
+            'start': _hhmm(P.get('start')) or '09:30',
+            'end': _hhmm(P.get('end')) or '21:00',
+            'day_times': {},
         }
+        if PL._hm(answers['end']) <= PL._hm(answers['start']):
+            messages.error(request, 'Finish by has to be after Start from.')
+            return redirect(_url(request, 'plan_setup', t.pk))
+        if answers['times'] == 'day':
+            for d in days:
+                iso = d.isoformat()
+                s = _hhmm(P.get('dt_start_' + iso)) or answers['start']
+                e = _hhmm(P.get('dt_end_' + iso)) or answers['end']
+                if PL._hm(e) <= PL._hm(s):
+                    messages.error(request, '%s: Finish by has to be after '
+                                   'Start.' % d.strftime('%a %d %b')
+                                   .replace(' 0', ' '))
+                    return redirect(_url(request, 'plan_setup', t.pk))
+                answers['day_times'][iso] = [s, e]
         # A place a booking holds never moves, whatever was sent.
         locked = set(str(pk) for pk in t.places.filter(
             booking__isnull=False).values_list('pk', flat=True))
@@ -199,6 +237,9 @@ def view(request, trip_id, plan_id):
         line.sort(key=lambda r: r.get('time') or '99')
         days.append({'day': day, 'iso': d['day'], 'items': rows,
                      'line': line,
+                     # RA46 - the holiday, and your day's times
+                     'holiday': d.get('holiday') or '',
+                     'span': ' - '.join(d.get('hours') or []),
                      'fixed': d.get('fixed') or [], 'why': d.get('why', ''),
                      'hours': round((d.get('minutes') or 0) / 60.0, 1)})
     n = sum(len(d['items']) for d in days)
@@ -224,10 +265,34 @@ def move(request, trip_id, plan_id):
         pk = int(request.POST.get('place') or 0)
     except ValueError:
         pk = 0
-    PL.move(tp, pk, (request.POST.get('day') or '')[:10])
+    # RA46 - and, if given, the time on that day.
+    ok, said = PL.move(tp, pk, (request.POST.get('day') or '')[:10],
+                       (request.POST.get('time') or '').strip()[:5] or None)
     if request.headers.get('x-requested-with') == 'fetch':
         from django.http import JsonResponse
-        return JsonResponse({'ok': True})
+        return JsonResponse({'ok': ok, 'message': said})
+    (messages.success if ok else messages.error)(request, said)
+    return redirect(_url(request, 'plan_view', t.pk, tp.pk))
+
+
+@require_POST
+@travel_view
+def minutes(request, trip_id, plan_id):
+    """RA46 - your visit length for one place, from the plan: kept on the
+    place, and its day re-timed."""
+    t = _trip(request, trip_id)
+    tp = _plan(request, t, plan_id)
+    if tp.status != 'ready':
+        raise Http404
+    try:
+        pk = int(request.POST.get('place') or 0)
+    except ValueError:
+        pk = 0
+    if PL.set_minutes(tp, pk, request.POST.get('minutes')):
+        messages.success(request, 'Visit length saved - the day is '
+                                  're-timed.')
+    else:
+        messages.error(request, 'A visit length is 15 to 600 minutes.')
     return redirect(_url(request, 'plan_view', t.pk, tp.pk))
 
 

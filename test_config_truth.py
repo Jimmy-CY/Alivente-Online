@@ -287,9 +287,12 @@ ok(not lost,
 # needs that were not here, cbor2 and pyOpenSSL.
 # WL-4b, 30 Oct 2026 - seventeen: phone reminders bring pywebpush and
 # what it needs (aiohttp and its family, http-ece, py-vapid).
+# RA46, 6 Dec 2026 - eighteen: Travel's Plan my days brings holidays
+# (public holidays; it needs only python-dateutil, already here).
 ok(sorted(set(PK) - set(OLDPK)) == ['aiohappyeyeballs', 'aiohttp',
                                     'aiosignal', 'attrs', 'cbor2',
-                                    'frozenlist', 'http-ece', 'multidict',
+                                    'frozenlist', 'holidays',
+                                    'http-ece', 'multidict',
                                     'pillow-heif', 'propcache', 'py-vapid',
                                     'pymupdf', 'pymupdf-fonts', 'pyopenssl',
                                     'pywebpush', 'webauthn', 'yarl'],

@@ -14,6 +14,11 @@ is closed, nothing in a slot kept free or taken by a booking, never more
 than the pace allows. Then it prefers - the quiet time, what is near what,
 the hotel to start from. The AI writes one line about each day at the end.
 
+RA46, 6 Dec 2026 - your own visit lengths (Place.visit_minutes), your own
+day (a Start and a Finish-by, the same every day or per day), a time when
+you move a place on the plan, and public holidays (travel/hols.py with
+each place's own holiday hours from the facts).
+
 Nothing here changes a place until the plan is accepted (apply), and Undo
 (undo) puts back only what is still exactly where the plan left it.
 """
@@ -134,6 +139,10 @@ def geocode(text):
 
 # ------------------------------------------------------------ preparing
 def kind_minutes(p):
+    # RA46 - a visit length you set wins over the AI's estimate.
+    mine = getattr(p, 'visit_minutes', None)
+    if mine:
+        return max(15, min(int(mine), 600))
     f = p.facts or {}
     try:
         m = int(f.get('minutes') or 0)
@@ -171,10 +180,65 @@ def prepare(p, start=None, client=None):
     return p
 
 
+def holiday_of(p, day):
+    """RA46 - the public holiday where the place is, that day, or ''."""
+    from .hols import holiday
+    return holiday(country_of_place(p), day)
+
+
 def open_on(p, day):
-    """Opening ranges on that day: [] closed, None not known."""
-    f = (p.facts or {}).get('open') or {}
+    """Opening ranges on that day: [] closed, None not known. RA46 - on a
+    public holiday the place's own holiday rule: closed, or its shorter
+    hours; open as usual or not known keeps the weekday's hours."""
+    facts = p.facts or {}
+    if holiday_of(p, day):
+        rule = facts.get('holidays')
+        if rule == 'closed':
+            return []
+        if rule == 'short':
+            short = parse_ranges(facts.get('holiday_hours') or '')
+            if short:
+                return short
+    f = facts.get('open') or {}
     return parse_ranges(f.get(DAYS7[day.weekday()], ''))
+
+
+def holiday_check(p, day):
+    """RA46 - a holiday that day and the place's holiday hours not known."""
+    return bool(holiday_of(p, day)) and (p.facts or {}).get(
+        'holidays') not in ('closed', 'open', 'short')
+
+
+# ------------------------------------------------------------ your day
+DEFAULT_HOURS = (9 * 60, 22 * 60)
+
+
+def _hm(v):
+    """ "09:30" -> 570; None when it is not a time."""
+    try:
+        h, m = str(v or '').strip()[:5].split(':')
+        h, m = int(h), int(m)
+    except (TypeError, ValueError):
+        return None
+    return h * 60 + m if 0 <= h < 24 and 0 <= m < 60 else None
+
+
+def hours_for(answers, day):
+    """RA46 - (start, finish by) in minutes for that day: the per-day pair
+    when you chose Set per day, else the pair for every day, else 09:00 -
+    22:00 as before. A finish not after the start is ignored."""
+    a = answers or {}
+    s, e = _hm(a.get('start')), _hm(a.get('end'))
+    if a.get('times') == 'day':
+        pair = (a.get('day_times') or {}).get(day.isoformat()) or []
+        if len(pair) == 2:
+            s = _hm(pair[0]) if _hm(pair[0]) is not None else s
+            e = _hm(pair[1]) if _hm(pair[1]) is not None else e
+    s = DEFAULT_HOURS[0] if s is None else s
+    e = DEFAULT_HOURS[1] if e is None else e
+    if e <= s:
+        return DEFAULT_HOURS
+    return (s, e)
 
 
 # ------------------------------------------------------------ the days
@@ -225,15 +289,25 @@ def hotel_of(stays, day):
     return None
 
 
-def free_of(day, busy, off):
+def free_of(day, busy, off, hours=None):
     """{slot: [(start, end), ...]} - each slot minus bookings and minus a
-    slot kept free."""
+    slot kept free. RA46 - inside your day: the morning starts at your
+    Start, the evening ends at your Finish-by, and every visit must end
+    inside its slot, so the last one is over by then."""
+    day_s, day_e = hours or DEFAULT_HOURS
     out = {}
     for key, a, b, _n in SLOTS:
         if '%s-%s' % (day.isoformat(), key) in off:
             out[key] = []
             continue
-        parts = [(mins(a), mins(b))]
+        lo = day_s if key == 'm' else max(mins(a), day_s)
+        hi = day_e if key == 'e' else min(mins(b), day_e)
+        if key == 'm' and day_s >= mins(b):
+            lo = hi = 0
+        if hi - lo < 30:
+            out[key] = []
+            continue
+        parts = [(lo, hi)]
         for s, e, _b in busy:
             nxt = []
             for x, y in parts:
@@ -275,6 +349,7 @@ def taken_label(day, busy, key, first=False):
 def grid(trip, bookings, days, off=()):
     """The days x slots grid for step 2: each cell free / off / taken."""
     rows = []
+    points = whereabouts(bookings)
     for d in days:
         busy = busy_of(bookings, d)
         free = free_of(d, busy, ())
@@ -290,7 +365,9 @@ def grid(trip, bookings, days, off=()):
             else:
                 cells.append({'key': key, 'code': code, 'name': name,
                               'state': 'off' if code in off else 'free'})
-        rows.append({'day': d, 'cells': cells})
+        rows.append({'day': d, 'cells': cells,
+                     # RA46 - the public holiday where you are that day
+                     'holiday': day_holiday(trip, points, d)})
     return rows
 
 
@@ -447,6 +524,8 @@ def plan(trip, places, bookings, days, answers, client=None,
          progress=None):
     """The proposal: {'days': [...], 'unfit': [...], 'notes': [...]}."""
     off = set(answers.get('off') or [])
+    # RA46 - your day: Start and Finish-by.
+    hours = {d: hours_for(answers, d) for d in days}
     pace = PACE.get(answers.get('pace'), 4)
     mode = answers.get('mode') if answers.get('mode') in MODES else 'transit'
     musts = set(int(x) for x in answers.get('must') or [])
@@ -466,6 +545,11 @@ def plan(trip, places, bookings, days, answers, client=None,
     start = days[0] if days else None
     for i, p in enumerate(todo):
         tell(1, p.name, i, len(todo))
+        # RA46 - facts from before holidays were asked about are asked
+        # again, once, when a day of the trip is a holiday where it is.
+        if p.facts and 'holidays' not in p.facts and \
+                any(holiday_of(p, d) for d in days):
+            p.facts = {}
         prepare(p, start=start, client=client)
     tell(2, '', len(todo), len(todo))
 
@@ -477,7 +561,8 @@ def plan(trip, places, bookings, days, answers, client=None,
             pos = geocode(h.address or '%s %s' % (h.title, h.provider))
             hotels[h.pk] = pos
         hotels[d] = hotels.get(h.pk) if h else None
-    free = {d: free_of(d, busy_of(bookings, d), off) for d in days}
+    free = {d: free_of(d, busy_of(bookings, d), off, hours[d])
+            for d in days}
     points = whereabouts(bookings)
     used = {d: {} for d in days}
     count = {d: 0 for d in days}
@@ -584,7 +669,31 @@ def plan(trip, places, bookings, days, answers, client=None,
                     for it in unfit]
     out['notes'] = notes_of(out, items)
     out['mode'] = mode
+    # RA46 - the day's public holiday, where you are; and your day.
+    for day in out['days']:
+        d = dt.date.fromisoformat(day['day'])
+        day['holiday'] = day_holiday(trip, points, d, items, placed)
+        day['hours'] = [hhmm(hours[d][0]), hhmm(hours[d][1])]
     return out
+
+
+def day_holiday(trip, points, d, items=(), placed=None):
+    """RA46 - the public holiday where you are that day: the country your
+    bookings put you in at midday, else the places planned that day, else
+    the trip's destination."""
+    from .hols import holiday
+    from .where import named_country
+    here = where_at(points, d, 12 * 60) if points else ''
+    names = [here] if here else []
+    names += [it.country for it in items
+              if placed and it.pk in placed and placed[it.pk][0] == d]
+    names.append(named_country(getattr(trip, 'where', '') or
+                               getattr(trip, 'countries', '') or ''))
+    for c in names:
+        h = holiday(c, d) if c else ''
+        if h:
+            return h
+    return ''
 
 
 def why_unfit(it, days, free, hotels, pace, points=()):
@@ -641,6 +750,8 @@ def sequence(trip, items, placed, days, hotels, mode, fixed, bookings,
                     'must': it.must,
                     'new': fit,
                     'unknown': not f.get('open'),
+                    # RA46 - check it is open: a holiday, its hours not known.
+                    'holiday_check': holiday_check(it.p, d),
                 })
                 end_prev = t + it.minutes
                 if it.pos:
@@ -807,29 +918,119 @@ def start(tp):
 
 
 # ------------------------------------------------------------ the review
-def move(tp, place_pk, day_iso):
+GAP = 15      # RA46 - minutes between two visits when re-timing a day
+
+
+def _ceil15(m):
+    return int(math.ceil(m / 15.0) * 15)
+
+
+def reflow(day, pinned=None):
+    """RA46 - a day's planned rows in time order with no two overlapping:
+    the pinned row keeps its time, every other row keeps its own unless
+    it would overlap, when it goes to the first free time after (each
+    visit plus GAP). What stays on the day (bookings, kept places) is
+    worked round too."""
+    taken = []
+    for f in day.get('fixed') or []:
+        m = _hm(f.get('time'))
+        if m is not None:
+            taken.append((m, m + 30))
+    rows = sorted(day['items'], key=lambda r: (r is not pinned,
+                                               _hm(r['time']) or 0))
+    for r in rows:
+        t = _hm(r['time']) or 0
+        if r is not pinned:
+            moved = True
+            while moved:
+                moved = False
+                for a, b in taken:
+                    if t < b + GAP and t + r['minutes'] + GAP > a:
+                        t = _ceil15(b + GAP)
+                        moved = True
+            r['time'] = hhmm(min(t, 23 * 60 + 45))
+        taken.append((t, t + r['minutes']))
+    day['items'].sort(key=lambda r: r['time'])
+    for i, r in enumerate(day['items']):
+        if i == 0:
+            r['hop'] = ''
+    day['minutes'] = sum(r['minutes'] for r in day['items'])
+    return day
+
+
+def move(tp, place_pk, day_iso, time=None):
     """Before accepting: put one planned place on another day; that day is
-    put in order again around it."""
+    put in order again around it. RA46 - with a time, it goes then (your
+    day and its opening hours allowing) and the rest of the day moves
+    round it. Returns (ok, message)."""
     res = tp.result or {}
     days = res.get('days') or []
-    row = None
-    for d in days:
-        for r in d['items']:
-            if r['place'] == place_pk:
-                row = r
-                d['items'].remove(r)
     target = [d for d in days if d['day'] == day_iso]
-    if row is None or not target:
-        return False
+    found = [(d, r) for d in days for r in d['items']
+             if r['place'] == place_pk]
+    if not found or not target:
+        return False, 'That place or day is not on this plan.'
+    src, row = found[0]
+    t = _hm(time) if time else None
+    if time and t is None:
+        return False, 'That time is not a time.'
+    if t is not None:
+        day = dt.date.fromisoformat(day_iso)
+        s, e = hours_for(tp.answers, day)
+        if t < s or t + row['minutes'] > e:
+            return False, ('%s takes %s min, so it has to start between '
+                           '%s and %s on %s.' % (
+                               row['name'], row['minutes'], hhmm(s),
+                               hhmm(max(s, e - row['minutes'])),
+                               day.strftime('%a %d %b').replace(' 0', ' ')))
+        from .models import Place
+        p = Place.objects.filter(pk=place_pk).first()
+        opens = open_on(p, day) if p else None
+        if opens == []:
+            return False, '%s is closed that day.' % row['name']
+        if opens and not any(o <= t and t + row['minutes'] <= c
+                             for o, c in opens):
+            return False, '%s is open %s that day.' % (
+                row['name'], ', '.join('%s-%s' % (hhmm(o), hhmm(c))
+                                       for o, c in opens))
+    src['items'].remove(row)
     row['moved_by_you'] = True
     row['hop'] = ''
+    if t is not None:
+        row['time'] = hhmm(t)
     target[0]['items'].append(row)
-    target[0]['items'].sort(key=lambda r: r['time'])
-    for d in days:
-        for i, r in enumerate(d['items']):
-            if i == 0:
-                r['hop'] = ''
-        d['minutes'] = sum(r['minutes'] for r in d['items'])
+    reflow(target[0], pinned=row if t is not None else None)
+    if src is not target[0]:
+        reflow(src)
+    tp.result = res
+    tp.save(update_fields=['result', 'updated_at'])
+    return True, ('%s now %s at %s.' % (
+        row['name'], dt.date.fromisoformat(day_iso).strftime(
+            '%a %d %b').replace(' 0', ' '), row['time']))
+
+
+def set_minutes(tp, place_pk, minutes):
+    """RA46 - your visit length for one place: kept on the place (the
+    planner and the itinerary use it from now on) and that day of the plan
+    re-timed round it."""
+    from .models import Place
+    try:
+        m = int(minutes)
+    except (TypeError, ValueError):
+        return False
+    if not 15 <= m <= 600:
+        return False
+    p = Place.objects.filter(pk=place_pk, trip=tp.trip).first()
+    if p is None:
+        return False
+    p.visit_minutes = m
+    p.save(update_fields=['visit_minutes', 'updated_at'])
+    res = tp.result or {}
+    for d in res.get('days') or []:
+        for r in d['items']:
+            if r['place'] == place_pk:
+                r['minutes'] = m
+                reflow(d, pinned=r)
     tp.result = res
     tp.save(update_fields=['result', 'updated_at'])
     return True

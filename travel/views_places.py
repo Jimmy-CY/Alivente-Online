@@ -80,6 +80,14 @@ def _fields(place, post, new=False):
         place.price = s('price', 120)
         w = s('website', 500)
         place.website = w if w.startswith(('https://', 'http://')) else ''
+        # RA46 - your visit length in minutes; empty goes back to the
+        # web's estimate.
+        if 'visit_minutes' in post:
+            try:
+                m = int((post.get('visit_minutes') or '').strip() or 0)
+            except ValueError:
+                m = 0
+            place.visit_minutes = m if 15 <= m <= 600 else None
     place.notes = (post.get('notes') or '').strip()[:2000]
     if 'day' in post:
         place.day = _date(post.get('day'))
@@ -182,6 +190,29 @@ def place_move(request, place_id):
                                            p.day.strftime('%a %d %b')
                                            .replace(' 0', ' ')))
     return _next(request, '/travel/%d/itinerary/' % p.trip_id)
+
+
+@travel_view
+@require_POST
+def place_length(request, place_id):
+    """RA46 - your visit length in minutes; empty or Back to the web's
+    estimate clears it. Plan my days uses it from then on."""
+    p = _place(request, place_id)
+    raw = '' if request.POST.get('reset') else \
+        (request.POST.get('visit_minutes') or '').strip()
+    try:
+        m = int(raw or 0)
+    except ValueError:
+        m = -1
+    if raw and not 15 <= m <= 600:
+        messages.error(request, 'A visit length is 15 to 600 minutes.')
+    else:
+        p.visit_minutes = m or None
+        p.save(update_fields=['visit_minutes', 'updated_at'])
+        messages.success(request, '%s: %s.' % (
+            p.name, 'visit length %d min' % m if m else
+            'back to the web\'s estimate'))
+    return _next(request, '/travel/place/%d/' % p.pk)
 
 
 @travel_view

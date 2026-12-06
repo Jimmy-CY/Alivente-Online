@@ -499,6 +499,26 @@ class Place(models.Model):
     lng = models.FloatField(null=True, blank=True)
     facts = models.JSONField(default=dict, blank=True)
     facts_at = models.DateTimeField(null=True, blank=True)
+    # RA46, 6 Dec 2026 - your own visit length in minutes (Demetri: "if I
+    # want a quick visit, I might reduce the time from 120 minutes to 60
+    # minutes. It needs to plan accordingly"). Empty = the AI's estimate.
+    visit_minutes = models.PositiveSmallIntegerField(null=True, blank=True)
+
+    @property
+    def estimate_minutes(self):
+        """RA46 - the AI's visit length, or None."""
+        try:
+            m = int((self.facts or {}).get('minutes') or 0)
+        except (TypeError, ValueError):
+            m = 0
+        return m or None
+
+    @property
+    def length_minutes(self):
+        """RA46 - the length the planner uses: yours, else the AI's, else
+        the kind's usual one."""
+        from .planner import kind_minutes
+        return kind_minutes(self)
 
     class Meta:
         db_table = 'travel_places'

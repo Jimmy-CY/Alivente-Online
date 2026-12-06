@@ -45,6 +45,9 @@
         <div class="tv-wide"><label for="ea">Address</label><input id="ea" name="address" class="form-control" maxlength="255" value="{{ p.address }}"></div>
         <div><label for="eh">Opening hours</label><input id="eh" name="hours" class="form-control" maxlength="255" value="{{ p.hours }}"></div>
         <div><label for="ep">Price</label><input id="ep" name="price" class="form-control" maxlength="120" value="{{ p.price }}"></div>
+        {# RA46 - your visit length; Plan my days uses it #}
+        <div><label for="evm">Visit length (minutes)</label><input id="evm" type="number" name="visit_minutes" class="form-control" min="15" max="600" step="15" value="{{ p.visit_minutes|default:'' }}" placeholder="{{ p.length_minutes }}" data-place-length><span class="tv-sub small">{% if p.estimate_minutes %}Web estimate {{ p.estimate_minutes }} min. {% endif %}Empty uses the estimate.</span></div>
+        {% if p.facts.holidays %}<div><label>Public holidays</label><div class="tv-sub" style="padding-top: 6px">{% if p.facts.holidays == 'closed' %}Closed{% elif p.facts.holidays == 'short' %}Shorter hours{% if p.facts.holiday_hours %}, {{ p.facts.holiday_hours }}{% endif %}{% elif p.facts.holidays == 'open' %}Open as usual{% else %}Not known{% endif %}</div></div>{% endif %}
         <div class="tv-wide"><label for="ew">Website</label><input id="ew" type="url" name="website" class="form-control" maxlength="500" value="{{ p.website }}"></div>
         <div class="tv-wide"><label for="eo">Notes</label><textarea id="eo" name="notes" class="form-control" rows="3">{{ p.notes }}</textarea></div>
         <div class="tv-wide tv-sub small">{% if p.lookup == 'found' %}Filled in from the web &mdash; check the hours before you go. {% endif %}Added by {{ p.added_by.get_full_name|default:p.added_by.username|default:"someone" }}.</div>

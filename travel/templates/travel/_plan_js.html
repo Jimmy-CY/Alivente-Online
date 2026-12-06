@@ -7,6 +7,11 @@
       document.querySelectorAll('[data-plan-last] input[type=radio][value="' + v + '"]').forEach(function (x) { x.checked = true; });
     });
   });
+  /* RA46 - Set per day shows a Start and Finish by for each day. */
+  var per = document.querySelector('[data-plan-perday]');
+  document.querySelectorAll('[data-plan-times]').forEach(function (r) {
+    r.addEventListener('change', function () { if (per) { per.hidden = r.value !== 'day' || !r.checked; } });
+  });
   var form = document.querySelector('[data-plan-steps]');
   if (!form) { return; }
   var parts = Array.prototype.slice.call(form.querySelectorAll('[data-plan-step]'));

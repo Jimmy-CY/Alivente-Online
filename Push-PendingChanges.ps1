@@ -3447,7 +3447,9 @@ $suites = @(
     # RA44, 4 Dec 2026 - CRS: every country on v3.0, each authority's rules, no Not known.
     'test_ra44_crs_switch_v3.py',
     # RA45, 5 Dec 2026 - CRS: the country view pop-up shows the Authority Rules.
-    'test_ra45_crs_country_view.py'
+    'test_ra45_crs_country_view.py',
+    # RA46, 6 Dec 2026 - Travel: Plan my days - your day, visit lengths, move to a time, public holidays.
+    'test_ra46_plan_days.py'
 )
 # NUMBER EVERY SUITE AS IT RUNS - Demetri, 1 Oct 2026: "for every check of
 # the 203, it shows 1/203 and then name for the first one... This way I can

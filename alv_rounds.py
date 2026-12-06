@@ -1746,6 +1746,8 @@ ROUNDS = [
     '.bak_ra44',
     # RA45, 5 Dec 2026 - CRS: the country view pop-up shows the Authority Rules.
     '.bak_ra45',
+    # RA46, 6 Dec 2026 - Travel: Plan my days - your day, visit lengths, move to a time, public holidays.
+    '.bak_ra46',
 ]
 
 

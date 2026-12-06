@@ -28,13 +28,34 @@
 </fieldset>{% endif %}
 <fieldset class="tv-pl-part" data-plan-step="2" style="border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px">
   <legend class="tv-pl-legend" style="font-size: 1.05rem; font-weight: 700; margin-bottom: 4px">{% if desk %}<span class="tv-pl-num">{% if movable or locked %}2{% else %}1{% endif %}</span> {% endif %}When are you free?</legend>
+  {% comment %} RA46, 6 Dec 2026 - your day: Start from and Finish by, the same every day or set per day (Demetri: "no activities must start before the start time ... End time must be when the last activity ends"). {% endcomment %}
+  <div class="tv-pl-yourday" data-plan-yourday style="display: flex; flex-direction: column; gap: 10px; border: 1px solid #E1E6E8; border-radius: 10px; padding: 12px">
+    <b style="font-size: .95rem">Your day</b>
+    <div class="tv-pl-seg" role="radiogroup" aria-label="Your day">
+      <label class="tv-pl-opt"><input type="radio" name="times" value="same"{% if times != 'day' %} checked{% endif %} data-plan-times><b>Same times every day</b></label>
+      <label class="tv-pl-opt"><input type="radio" name="times" value="day"{% if times == 'day' %} checked{% endif %} data-plan-times><b>Set per day</b></label>
+    </div>
+    <div style="display: flex; gap: 10px; flex-wrap: wrap" data-plan-same>
+      <label style="display: flex; flex-direction: column; gap: 4px; font-size: .85rem; font-weight: 600">Start from<input type="time" name="start" value="{{ start }}" required style="min-height: 44px; border-radius: 10px; border: 1px solid #C9D3D6; padding: 0 10px; font: inherit"></label>
+      <label style="display: flex; flex-direction: column; gap: 4px; font-size: .85rem; font-weight: 600">Finish by<input type="time" name="end" value="{{ end }}" required style="min-height: 44px; border-radius: 10px; border: 1px solid #C9D3D6; padding: 0 10px; font: inherit"></label>
+    </div>
+    <div data-plan-perday{% if times != 'day' %} hidden{% endif %} style="display: flex; flex-direction: column; gap: 6px">
+      <span class="tv-pl-sub" style="font-size: .85rem; color: #4A5A61">Each day starts with the times above. Change any day; the rest keep them.</span>
+      {% for r in day_rows %}<div style="display: grid; grid-template-columns: 90px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center" data-plan-dayrow>
+        <b style="font-size: .88rem">{{ r.day|date:"D j" }}</b>
+        <label style="display: flex; flex-direction: column; gap: 2px; font-size: .75rem; color: #4A5A61">Start<input type="time" name="dt_start_{{ r.iso }}" value="{{ r.start }}" aria-label="{{ r.day|date:'l j F' }}: start" style="min-height: 40px; border-radius: 10px; border: 1px solid #C9D3D6; padding: 0 8px; font: inherit"></label>
+        <label style="display: flex; flex-direction: column; gap: 2px; font-size: .75rem; color: #4A5A61">Finish by<input type="time" name="dt_end_{{ r.iso }}" value="{{ r.end }}" aria-label="{{ r.day|date:'l j F' }}: finish by" style="min-height: 40px; border-radius: 10px; border: 1px solid #C9D3D6; padding: 0 8px; font: inherit"></label>
+      </div>{% endfor %}
+    </div>
+    <span class="tv-pl-sub" style="font-size: .82rem; color: #4A5A61">Nothing starts before Start from, and the first visit of each day starts as close to it as opening hours allow. The last visit has finished by Finish by.</span>
+  </div>
   <span class="tv-pl-sub" style="font-size: .9rem; color: #4A5A61">Tap a slot to keep it free of activities. Grey ones are taken by your bookings.</span>
   <div class="tv-pl-grid" data-plan-grid>
     <span></span><span class="tv-pl-head">MORNING</span><span class="tv-pl-head">AFTERNOON</span><span class="tv-pl-head">EVENING</span>
-    {% for row in grid %}<span class="tv-pl-day">{{ row.day|date:"D j" }}</span>{% for c in row.cells %}{% if c.state == 'taken' %}<span class="tv-pl-taken" data-plan-taken title="{{ row.day|date:'D j' }} {{ c.name }}: {{ c.label }}">{{ c.label }}</span>{% else %}<label class="tv-pl-cell" data-plan-slot><input type="checkbox" name="off" value="{{ c.code }}"{% if c.state == 'off' %} checked{% endif %} aria-label="{{ row.day|date:'l j F' }}, {{ c.name }}: keep free"><span class="tv-pl-free">Free</span><span class="tv-pl-off">Off</span></label>{% endif %}{% endfor %}{% endfor %}
+    {% for row in grid %}<span class="tv-pl-day">{{ row.day|date:"D j" }}{% if row.holiday %}<br><span class="tv-pl-hol" data-plan-holiday title="{{ row.holiday }}" style="font-size: .7rem; font-weight: 600; color: #8A4500">Public holiday</span>{% endif %}</span>{% for c in row.cells %}{% if c.state == 'taken' %}<span class="tv-pl-taken" data-plan-taken title="{{ row.day|date:'D j' }} {{ c.name }}: {{ c.label }}">{{ c.label }}</span>{% else %}<label class="tv-pl-cell" data-plan-slot><input type="checkbox" name="off" value="{{ c.code }}"{% if c.state == 'off' %} checked{% endif %} aria-label="{{ row.day|date:'l j F' }}, {{ c.name }}: keep free"><span class="tv-pl-free">Free</span><span class="tv-pl-off">Off</span></label>{% endif %}{% endfor %}{% endfor %}
   </div>
   <div class="tv-pl-key"><span><i style="background: #E3F1F3; border: 1px solid #9CC9CF"></i>Free for plans</span><span><i style="background: #FFF1E3; border: 2px solid #B85C00"></i>Off &ndash; you tapped it</span><span><i style="background: #E9EDEF; border: 1px solid #C9D3D6"></i>Taken by a booking</span></div>
-  <span class="tv-pl-sub" style="font-size: .82rem; color: #5B6B72">Morning until 13:00 &middot; afternoon 13:00&ndash;18:00 &middot; evening after 18:00.</span>
+  <span class="tv-pl-sub" style="font-size: .82rem; color: #5B6B72">Morning from your Start until 13:00 &middot; afternoon 13:00&ndash;18:00 &middot; evening from 18:00 until your Finish by.{% for row in grid %}{% if row.holiday %} {{ row.day|date:"D j" }} is a public holiday ({{ row.holiday }}): places that close on holidays are not planned that day.{% endif %}{% endfor %}</span>
 </fieldset>
 <fieldset class="tv-pl-part" data-plan-step="3" style="border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px">
   <legend class="tv-pl-legend" style="font-size: 1.05rem; font-weight: 700; margin-bottom: 4px">{% if desk %}<span class="tv-pl-num">{% if movable or locked %}3{% else %}2{% endif %}</span> {% endif %}How you like to travel</legend>

@@ -598,6 +598,8 @@ hour, after 17:00"). This is general knowledge, not live data.
 - book: true only when tickets usually need booking ahead (timed entry, \
 sells out); book_note says how, in a few words.
 - For a restaurant or cafe, meal: lunch, dinner or either.
+- holidays: what it does on a public holiday - closed, open (as usual), \
+short (shorter hours, given in holiday_hours as "HH:MM-HH:MM"), or unknown.
 - Never invent: leave out what you do not know."""
 FACTS_TOOL = {
     'name': 'record_facts',
@@ -623,6 +625,12 @@ FACTS_TOOL = {
             'meal': {'type': 'string', 'enum': ['lunch', 'dinner',
                                                'either']},
             'outdoors': {'type': 'boolean'},
+            # RA46 - what it does on a public holiday.
+            'holidays': {'type': 'string', 'enum': ['closed', 'open',
+                                                   'short', 'unknown']},
+            'holiday_hours': {'type': 'string', 'description':
+                              'Its hours on a public holiday when short, '
+                              '"HH:MM-HH:MM".'},
         },
         'required': ['minutes', 'best'],
     },

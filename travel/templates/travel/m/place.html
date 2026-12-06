@@ -38,10 +38,18 @@
     {% if p.address %}<dt>Address</dt><dd>{{ p.address }}</dd>{% endif %}
     {% if p.hours %}<dt>Open</dt><dd>{{ p.hours }}</dd>{% endif %}
     {% if p.price %}<dt>Price</dt><dd>{{ p.price }}</dd>{% endif %}
+    {% if p.facts.holidays == 'closed' %}<dt>Public holidays</dt><dd>Closed</dd>{% elif p.facts.holidays == 'short' %}<dt>Public holidays</dt><dd>Shorter hours{% if p.facts.holiday_hours %}, {{ p.facts.holiday_hours }}{% endif %}</dd>{% elif p.facts.holidays == 'open' %}<dt>Public holidays</dt><dd>Open as usual</dd>{% endif %}
     {% if p.notes %}<dt>Note</dt><dd style="white-space: pre-line">{{ p.notes }}</dd>{% endif %}
   </dl>
   {% if p.lookup == 'found' %}<p class="tv-muted tv-small" style="margin: 0">Filled in from the web &mdash; check the hours before you go.</p>{% endif %}
 </section>
+{% comment %} RA46, 6 Dec 2026 - your visit length; Plan my days uses it. {% endcomment %}
+<form method="post" action="{% url 'travel:m_place_length' p.pk %}" class="tv-card tv-form" data-place-length>{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}">
+  <div class="tv-row"><p class="tv-h2">Visit length</p><span class="tv-muted tv-small">{% if p.estimate_minutes %}web estimate {{ p.estimate_minutes }} min{% else %}no web estimate yet{% endif %}</span></div>
+  <div class="tv-inline" style="align-items: center"><label class="tv-sr" for="vl{{ p.pk }}">Visit length in minutes</label><input id="vl{{ p.pk }}" type="number" name="visit_minutes" class="tv-input" min="15" max="600" step="15" inputmode="numeric" value="{{ p.visit_minutes|default:'' }}" placeholder="{{ p.length_minutes }}" style="width: 110px"><span class="tv-muted">minutes</span><button type="submit" class="tv-btn">Save</button></div>
+  {% if p.visit_minutes %}<button type="submit" name="reset" value="1" class="tv-linkbtn" style="align-self: flex-start">Back to the web&rsquo;s estimate</button>{% endif %}
+  <p class="tv-muted tv-small" style="margin: 0">Plan my days times this visit at {{ p.length_minutes }} minutes.</p>
+</form>
 <form method="post" action="{% url 'travel:m_place_move' p.pk %}" class="tv-card tv-form" data-place-move>{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}">
   <p class="tv-h2">When</p>
   <select name="day" class="tv-select" aria-label="Day"><option value="">Things to do (no day yet)</option>{% for d in days %}<option value="{{ d|date:'Y-m-d' }}"{% if p.day == d %} selected{% endif %}>{{ d|date:"D j M" }}</option>{% endfor %}</select>
