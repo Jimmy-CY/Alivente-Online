@@ -661,7 +661,7 @@ def plan(trip, places, bookings, days, answers, client=None,
 
     tell(4)
     out = sequence(trip, items, placed, days, hotels, mode, fixed,
-                   bookings, fit=bool(answers.get('fit')))
+                   bookings, fit=bool(answers.get('fit')), hours=hours)
     out['fit'] = bool(answers.get('fit'))
     out['unfit'] = [{'place': it.pk, 'name': it.p.name,
                      'why': why_unfit(it, days, free, hotels, pace,
@@ -713,9 +713,43 @@ def why_unfit(it, days, free, hotels, pace, points=()):
     return 'no free slot long enough at your pace (%d a day)' % pace
 
 
+def _until(it, d, t, day_e):
+    """RA48 - by when a visit starting at t must be over: your Finish-by,
+    or sooner when the place closes then."""
+    opens = open_on(it.p, d)
+    for o, c in opens or []:
+        if o <= t < c:
+            return min(c, day_e)
+    return day_e
+
+
+def _lay(group, prev, end_prev, near, d, day_e, mode):
+    """RA48 - one part of a day in visiting order: nearest next (near) or
+    the times they were fitted at. ([(time, item, way, late)], prev,
+    end_prev); late = it would end after your Finish-by or its closing."""
+    left = sorted(group, key=lambda x: x[0])
+    out = []
+    while left:
+        if near and prev and all(x[2].pos for x in left):
+            left.sort(key=lambda x: (km(prev, x[2].pos), x[0]))
+        t0, _k, it = left.pop(0)
+        way, words = hop(prev, it.pos, mode) if (prev and it.pos) \
+            else (0, '')
+        t = t0
+        if end_prev is not None:
+            t = max(t, end_prev + way)
+            t = int(math.ceil(t / 15.0) * 15)
+        out.append((t, it, words, t + it.minutes > _until(it, d, t0, day_e)))
+        end_prev = t + it.minutes
+        if it.pos:
+            prev = it.pos
+    return out, prev, end_prev
+
+
 def sequence(trip, items, placed, days, hotels, mode, fixed, bookings,
-             fit=False):
-    """Each day in visiting order, with times and the way between."""
+             fit=False, hours=None):
+    """Each day in visiting order, with times and the way between. RA48 -
+    hours {day: (start, finish-by)}: nothing is pushed past them."""
     by_pk = {it.pk: it for it in items}
     out = []
     for d in days:
@@ -727,16 +761,19 @@ def sequence(trip, items, placed, days, hotels, mode, fixed, bookings,
         for key, _a, _b, _n in SLOTS:
             group = [x for x in mine if x[1] == key]
             # nearest next, from where the day has got to
-            left = sorted(group, key=lambda x: x[0])
-            while left:
-                if prev and all(x[2].pos for x in left):
-                    left.sort(key=lambda x: (km(prev, x[2].pos), x[0]))
-                t, _k, it = left.pop(0)
-                way, words = hop(prev, it.pos, mode) if (prev and it.pos) \
-                    else (0, '')
-                if end_prev is not None:
-                    t = max(t, end_prev + way)
-                    t = int(math.ceil(t / 15.0) * 15)
+            # RA48, 6 Dec 2026 - nearest next only while every visit still
+            # ends by your Finish-by and before the place closes (Demetri:
+            # "How can it set Diporto and Tavern Klimataria so late. I had
+            # set daily time limits"); else in the times they were fitted
+            # at - those were found inside both, with room to get there.
+            day_e = (hours or {}).get(d, DEFAULT_HOURS)[1]
+            laid = None
+            for near in (True, False):
+                laid = _lay(group, prev, end_prev, near, d, day_e, mode)
+                if all(not late for _t, _it, _w, late in laid[0]):
+                    break
+            got, prev, end_prev = laid
+            for t, it, words, late in got:
                 f = it.p.facts or {}
                 rows.append({
                     'place': it.pk, 'name': it.p.name, 'time': hhmm(t),
@@ -752,10 +789,9 @@ def sequence(trip, items, placed, days, hotels, mode, fixed, bookings,
                     'unknown': not f.get('open'),
                     # RA46 - check it is open: a holiday, its hours not known.
                     'holiday_check': holiday_check(it.p, d),
+                    # RA48 - still ends after your Finish-by (or closing).
+                    'late': late,
                 })
-                end_prev = t + it.minutes
-                if it.pos:
-                    prev = it.pos
         fixed_rows = fixed_of(d, fixed, bookings, days[0] if days else None)
         out.append({'day': d.isoformat(), 'items': rows, 'fixed': fixed_rows,
                     'why': '', 'minutes': sum(r['minutes'] for r in rows)})
@@ -951,9 +987,14 @@ def reflow(day, pinned=None):
             r['time'] = hhmm(min(t, 23 * 60 + 45))
         taken.append((t, t + r['minutes']))
     day['items'].sort(key=lambda r: r['time'])
+    # RA48 - a visit pushed past your Finish-by says so, so you can move
+    # something else off the day.
+    fin = _hm((day.get('hours') or [None, None])[1])
     for i, r in enumerate(day['items']):
         if i == 0:
             r['hop'] = ''
+        r['late'] = fin is not None and \
+            (_hm(r['time']) or 0) + r['minutes'] > fin
     day['minutes'] = sum(r['minutes'] for r in day['items'])
     return day
 

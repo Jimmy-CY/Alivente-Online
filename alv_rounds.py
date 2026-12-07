@@ -1752,6 +1752,8 @@ ROUNDS = [
     '.bak_ra47',
     # RA48, 6 Dec 2026 - Travel: Add a category on the Suggestions page - ideas for the new one only, nothing else changed; Undo plan on past trips.
     '.bak_ra48',
+    # RA49, 6 Dec 2026 - Travel: Your plan keeps to Finish by - the walk between visits never pushes one past it.
+    '.bak_ra49',
 ]
 
 
