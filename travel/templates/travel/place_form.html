@@ -13,6 +13,7 @@
     <a href="{{ back }}" class="btn action-back" aria-label="Back to where you came from" data-place-back><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
 </div>
 <div class="tv-wrap" style="max-width: 820px; display: flex; flex-direction: column; gap: 14px">
+{% if p %}{% include 'travel/_untime.html' %}{% endif %}
 {% if not p %}
 <form method="post" class="form-card" data-place-new>
     {% csrf_token %}<input type="hidden" name="next" value="{{ back }}">

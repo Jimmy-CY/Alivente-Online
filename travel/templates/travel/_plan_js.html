@@ -10,7 +10,11 @@
   /* RA46 - Set per day shows a Start and Finish by for each day. */
   var per = document.querySelector('[data-plan-perday]');
   document.querySelectorAll('[data-plan-times]').forEach(function (r) {
-    r.addEventListener('change', function () { if (per) { per.hidden = r.value !== 'day' || !r.checked; } });
+    r.addEventListener('change', function () {
+      if (!per) { return; }
+      per.hidden = r.value !== 'day' || !r.checked;
+      per.style.display = per.hidden ? 'none' : 'flex';   /* RA50 - the phone has no Bootstrap [hidden] rule */
+    });
   });
   var form = document.querySelector('[data-plan-steps]');
   if (!form) { return; }

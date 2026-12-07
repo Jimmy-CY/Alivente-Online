@@ -84,6 +84,10 @@ urlpatterns = [
     path('<int:trip_id>/ideas/more/', views_ideas.more, name='ideas_more'),
     # RA48 - Add a category on the Suggestions page.
     path('<int:trip_id>/ideas/also/', views_ideas.also, name='ideas_also'),
+    # RA50 - Undo for the things to do a longer visit moved.
+    path('<int:trip_id>/untime/', views_places.place_untime, name='place_untime'),
+    path('m/trip/<int:trip_id>/untime/', views_places.place_untime,
+         name='m_place_untime'),
     path('m/trip/<int:trip_id>/ideas/also/', views_ideas.also,
          name='m_ideas_also'),
     path('m/trip/<int:trip_id>/ideas/new/', views_ideas.setup,

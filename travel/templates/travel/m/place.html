@@ -4,6 +4,7 @@
 {% block top %}<div style="min-width: 0"><a class="tv-back" href="{{ back }}" data-place-back><span aria-hidden="true">‹</span> {{ trip.name }}</a><h1>{% if p %}{{ p.name }}{% else %}Things to do{% endif %}</h1></div>{% endblock %}
 {% block sub %}<div class="sub">{% if p %}{% if p.day %}{{ p.day|date:"D j M" }}{% if p.time %} · {{ p.time|time:"H:i" }}{% endif %}{% else %}In Things to do{% endif %}{% else %}No booking needed · museums, gardens, restaurants{% endif %}</div>{% endblock %}
 {% block content %}
+{% if p %}{% include 'travel/_untime.html' with phone=True %}{% endif %}
 {% if p and p.lookup == 'waiting' %}<meta http-equiv="refresh" content="5">{% include 'travel/_looking.html' %}{% endif %}
 {% if not p %}
 <form method="post" class="tv-form" data-place-new>{% csrf_token %}<input type="hidden" name="next" value="{{ back }}">

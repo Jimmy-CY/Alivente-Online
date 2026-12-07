@@ -168,17 +168,21 @@ def place(request, place_id):
                                   _stale()):
         P.start(p)
     if request.method == 'POST':
+        from .planner import kind_minutes
+        before = (p.day, p.time, kind_minutes(p))
         _fields(p, request.POST)
         p.save()
         messages.success(request, 'Saved.')
         # RA47 - back to the page you came from.
         back = (request.POST.get('back') or '').strip()
         if back.startswith('/travel/') and '//' not in back:
-            return redirect(back)
+            # RA50 - and room made after it when it got longer or moved.
+            return _room(request, p, before, redirect(back))
         if request.path.startswith('/travel/m/'):
-            return _next(request, '/travel/m/trip/%d/?tab=itinerary'
-                         % p.trip_id)
-        return _next(request, '/travel/%d/itinerary/' % p.trip_id)
+            return _room(request, p, before, _next(
+                request, '/travel/m/trip/%d/?tab=itinerary' % p.trip_id))
+        return _room(request, p, before,
+                     _next(request, '/travel/%d/itinerary/' % p.trip_id))
     looking = 0
     if p.lookup == 'waiting':
         from django.utils import timezone
@@ -223,6 +227,54 @@ def _retime(request, t, day):
              'tight': tight, 'said': said}]
 
 
+def _room(request, p, before, resp):
+    """RA50 - when a thing to do's day, time or visit length changed: make
+    room after it (dayorder.make_room), say what moved, keep it for Undo
+    (the session), and add retimed=1 to where we go next, so that page
+    shows the line with its Undo button."""
+    from .dayorder import make_room
+    from .planner import kind_minutes
+    if (p.day, p.time, kind_minutes(p)) == before or \
+            getattr(resp, 'status_code', 0) != 302:
+        return resp
+    moved = make_room(p)
+    if not moved:
+        return resp
+    said = ', '.join('%s now %s' % (m['name'], m['time']) for m in moved)
+    if any(m['tight'] for m in moved):
+        said += ' - it runs into a booking, check the time'
+    request.session['tv_untime'] = {
+        'trip': p.trip_id, 'said': said,
+        'times': {str(m['pk']): m['was'] for m in moved}}
+    loc = resp['Location']
+    base, _h, frag = loc.partition('#')
+    resp['Location'] = base + ('&' if '?' in base else '?') + 'retimed=1' + (
+        '#' + frag if frag else '')
+    return resp
+
+
+@travel_view
+@require_POST
+def place_untime(request, trip_id):
+    """RA50 - Undo: the things to do a longer visit moved go back to their
+    times."""
+    t = _trip(request, trip_id)
+    u = request.session.pop('tv_untime', None) or {}
+    if u.get('trip') == t.pk:
+        for pk, was in (u.get('times') or {}).items():
+            q = t.places.filter(pk=int(pk)).first()
+            if q is not None:
+                q.time = _time(was) if was else None
+                q.save(update_fields=['time', 'updated_at'])
+        messages.success(request, 'Back as it was.')
+    nxt = (request.POST.get('next') or '').replace('retimed=1', '')
+    if nxt.startswith('/travel/') and '//' not in nxt:
+        return redirect(nxt.rstrip('?&'))
+    if request.path.startswith('/travel/m/'):
+        return redirect('/travel/m/trip/%d/?tab=itinerary' % t.pk)
+    return redirect('/travel/%d/itinerary/' % t.pk)
+
+
 def _home(request, t, p=None):
     """RA47 - where a place's pages go back to when nothing says where:
     Things to do, or the itinerary for a place on a day."""
@@ -264,6 +316,8 @@ def place_move(request, place_id):
         p.save(update_fields=['day', 'time', 'updated_at'])
         messages.success(request, '%s: in Things to do.' % p.name)
         return _next(request, '/travel/%d/wish-list/' % p.trip_id)
+    from .planner import kind_minutes
+    before = (p.day, p.time, kind_minutes(p))
     p.day = _date(request.POST.get('day'))
     p.time = _time(request.POST.get('time')) if p.day else None
     p.save(update_fields=['day', 'time', 'updated_at'])
@@ -271,7 +325,8 @@ def place_move(request, place_id):
                                            if not p.day else
                                            p.day.strftime('%a %d %b')
                                            .replace(' 0', ' ')))
-    return _next(request, '/travel/%d/itinerary/' % p.trip_id)
+    return _room(request, p, before,
+                 _next(request, '/travel/%d/itinerary/' % p.trip_id))
 
 
 @travel_view
@@ -280,6 +335,8 @@ def place_length(request, place_id):
     """RA46 - your visit length in minutes; empty or Back to the web's
     estimate clears it. Plan my days uses it from then on."""
     p = _place(request, place_id)
+    from .planner import kind_minutes
+    before = (p.day, p.time, kind_minutes(p))      # RA50
     raw = '' if request.POST.get('reset') else \
         (request.POST.get('visit_minutes') or '').strip()
     try:
@@ -294,7 +351,8 @@ def place_length(request, place_id):
         messages.success(request, '%s: %s.' % (
             p.name, 'visit length %d min' % m if m else
             'back to the web\'s estimate'))
-    return _next(request, '/travel/place/%d/' % p.pk)
+    return _room(request, p, before,
+                 _next(request, '/travel/place/%d/' % p.pk))
 
 
 @travel_view

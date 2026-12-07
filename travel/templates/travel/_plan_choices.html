@@ -39,7 +39,7 @@
       <label style="display: flex; flex-direction: column; gap: 4px; font-size: .85rem; font-weight: 600">Start from<input type="time" name="start" value="{{ start }}" required style="min-height: 44px; border-radius: 10px; border: 1px solid #C9D3D6; padding: 0 10px; font: inherit"></label>
       <label style="display: flex; flex-direction: column; gap: 4px; font-size: .85rem; font-weight: 600">Finish by<input type="time" name="end" value="{{ end }}" required style="min-height: 44px; border-radius: 10px; border: 1px solid #C9D3D6; padding: 0 10px; font: inherit"></label>
     </div>
-    <div data-plan-perday{% if times != 'day' %} hidden{% endif %} style="display: flex; flex-direction: column; gap: 6px">
+    {# RA50, 7 Dec 2026 - the days show only with Set per day, on the phone too (Demetri: "on Mobile, When you are free shows both ... irrespective which button has been selected"): the inline display:flex outranked hidden where Bootstrap is not loaded, so display is set here and by the script. #}<div data-plan-perday{% if times != 'day' %} hidden{% endif %} style="display: {% if times == 'day' %}flex{% else %}none{% endif %}; flex-direction: column; gap: 6px">
       <span class="tv-pl-sub" style="font-size: .85rem; color: #4A5A61">Each day starts with the times above. Change any day; the rest keep them.</span>
       {% for r in day_rows %}<div style="display: grid; grid-template-columns: 90px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center" data-plan-dayrow>
         <b style="font-size: .88rem">{{ r.day|date:"D j" }}</b>

@@ -1754,6 +1754,8 @@ ROUNDS = [
     '.bak_ra48',
     # RA49, 6 Dec 2026 - Travel: Your plan keeps to Finish by - the walk between visits never pushes one past it.
     '.bak_ra49',
+    # RA50, 7 Dec 2026 - Travel: a longer visit makes room after it on the itinerary (with Undo); Your day per-day times hidden on the phone unless chosen.
+    '.bak_ra50',
 ]
 
 

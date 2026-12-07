@@ -176,6 +176,47 @@ def retime(rows, k, day):
     return _t(m), bool(below is not None and m + length > below[0])
 
 
+# ---------------------------------------------------------------- RA50
+# Demetri, 7 Dec 2026: "Why when I increase the Monastiraki visit length,
+# it doesn't adjust the O Thanasis start time later?" - agreed: a longer
+# visit (or a new time) makes room after it on that day.
+def make_room(p):
+    """RA50 - after `p` (a thing to do on a day, with a time) got longer or
+    moved: the things to do later that day that it now runs into move
+    later - 15 minutes after the one before ends, to the quarter hour - one
+    after another until one no longer runs into the one before. Bookings
+    never move; one that a moved visit now runs into makes it tight.
+    [{'pk', 'name', 'time', 'was', 'tight'}] of what moved."""
+    if not (p.day and p.time):
+        return []
+    from .phone import on_day
+    from .planner import kind_minutes
+    day = p.day
+    books = [span(b, day) for b in on_day(list(p.trip.bookings.all()),
+                                          day)]
+    books = [s for s in books if s]
+    start = _m(p.time)
+    end = start + kind_minutes(p)
+    later = sorted([q for q in p.trip.places.filter(day=day)
+                    if q.pk != p.pk and q.time and not q.booking_id and
+                    _m(q.time) >= start], key=lambda q: (_m(q.time), q.pk))
+    out = []
+    for q in later:
+        qs, ql = _m(q.time), kind_minutes(q)
+        if qs >= end:
+            break
+        new = min(int(-(-(end + GAP) // 15) * 15), 23 * 60 + 45)
+        tight = any((a < new + ql and b > new) if b > a else
+                    (new <= a < new + ql) for a, b in books)
+        was = q.time.strftime('%H:%M')
+        q.time = _t(new)
+        q.save(update_fields=['time', 'updated_at'])
+        out.append({'pk': q.pk, 'name': q.name, 'time': _t(new).strftime(
+            '%H:%M'), 'was': was, 'tight': tight})
+        end = new + ql
+    return out
+
+
 def saved_for(trip):
     """{day: [key, ...]} for a trip."""
     from .models import DayOrder
