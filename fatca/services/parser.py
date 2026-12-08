@@ -122,15 +122,18 @@ def normalize_us_tin(raw):
     whether the country accepts them."""
     if _is_blank(raw):
         return None, None, None
-    if isinstance(raw, (int, float)) and not isinstance(raw, bool):
-        s = str(int(raw)).zfill(9)
-    else:
-        s = str(raw).strip()
+    # RA56 - a number cell is read as it is: no zeros are added in front.
+    # 12345678 is 8 digits and fails. If a real TIN starts with 0, Excel
+    # drops that 0 from a number cell - the message says so.
+    numeric = isinstance(raw, (int, float)) and not isinstance(raw, bool)
+    s = str(int(raw)) if numeric else str(raw).strip()
     digits = re.sub(r"[\s\-]", "", s)
     if _DIGITS.match(digits):
         return digits, None, ("dashes and spaces removed" if digits != s else None)
     if re.fullmatch(r"[0-9\s\-]+", s):
-        return None, f"a US TIN has 9 digits - this has {len(digits)}", None
+        hint = (" (if it starts with 0, Excel dropped the 0 - format the cell as Text and "
+                "type it again)" if numeric and len(digits) < 9 else "")
+        return None, f"a US TIN has 9 digits - this has {len(digits)}{hint}", None
     return None, "a US TIN is 9 digits (SSN, ITIN or EIN), or a placeholder code", None
 
 

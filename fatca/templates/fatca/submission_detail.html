@@ -302,7 +302,7 @@
         <p class="vs-line">{{ vsum.accounts_line }}</p>
         <table class="table alv-table validation-table">
           <thead>
-            <tr><th>Sheet</th><th>Row</th><th>Account Number</th><th>Holder</th><th>Balance</th><th>CPs</th></tr>
+            <tr><th>Sheet</th><th>Row</th><th>Account Number</th><th>Holder</th><th>Balance</th><th>Owners</th></tr>
           </thead>
           <tbody>
             {% for a in parse_result.accounts %}
@@ -312,7 +312,7 @@
               <td data-label="Account Number"><code>{{ a.account_number|truncatechars:30 }}</code></td>
               <td data-label="Holder">{% if a.holder_name %}{{ a.holder_name }} ({{ a.holder_type }}){% if a.controlling_persons %} &middot; {{ a.controlling_persons|length }} owner{{ a.controlling_persons|length|pluralize }}{% endif %}{% else %}{{ a.holder_first_name }} {{ a.holder_last_name }}{% endif %}</td>
               <td data-label="Balance">{{ a.balance }} {{ a.balance_currency }}</td>
-              <td data-label="CPs">{{ a.controlling_persons|length }}</td>
+              <td data-label="Owners">{{ a.controlling_persons|length }}</td>
             </tr>
             {% endfor %}
           </tbody>

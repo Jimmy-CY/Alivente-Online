@@ -268,6 +268,11 @@ def build(sample=False):
             c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
             ws.column_dimensions[col_letter(i + 2)].width = width
         ws.freeze_panes = "C4"
+        # RA56 - TIN cells are Text, so a TIN that starts with 0 keeps its 0.
+        for i, (key, _h, _b, _w) in enumerate(cols):
+            if key in ("tin", "in", "so_tin"):
+                for r in range(FIRST_DATA_ROW, LAST_ROW + 1):
+                    ws.cell(r, i + 2).number_format = "@"
         # drop-downs
         by_list = {}
         for i, (key, _h, _b, _w) in enumerate(cols):
