@@ -32,8 +32,8 @@ def index(request):
     return render(request, "dac8/index.html", {
         "country_count": Dac8CountryConfiguration.objects.filter(is_active=True).count(),
         "fi_count": ReportingFI.objects.filter(is_active=True).count(),
-        # RA59 - the providers DAC8 can use: an active FI with its split address.
-        "dac8_ready_count": ReportingFI.objects.filter(is_active=True).exclude(dac8_city="").count(),
+        # RA59/RA60 - the providers DAC8 can use: an active FI whose address is in parts.
+        "dac8_ready_count": ReportingFI.objects.filter(is_active=True).exclude(addr_city="").count(),
         # RA59 - the Submissions tile, counted as CRS's.
         "submission_count": Dac8Submission.objects.count(),
         **{f"{s}_count": Dac8Submission.objects.filter(status=st).count()

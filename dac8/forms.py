@@ -90,10 +90,10 @@ class Dac8SubmissionStartForm(forms.Form):
                     f"{fi.name} has no TIN registered. DAC8 needs the provider's TIN - add one to it first.")
             if in_value and in_value not in tins:
                 raise forms.ValidationError("Selected IN is not a registered TIN of the chosen provider.")
-            if not (fi.dac8_city or "").strip():
+            if not fi.address_is_split:
                 raise forms.ValidationError(
-                    f"{fi.name} has no DAC8 address yet - edit it, press 'Split address for DAC8 "
-                    f"Reporting', check it and save.")
+                    f"{fi.name}'s address isn't split into parts yet - edit it, press 'Split address', "
+                    f"check the parts and save.")
         return cleaned
 
 

@@ -175,8 +175,8 @@
         <div class="view-row"><label>Address Type:</label> <span id="vf_addr_type"></span></div>
         <div class="view-row"><label>Address:</label></div>
         <pre id="vf_address" class="view-block"></pre>
-        {# RA59 - the split address, used by DAC8 (CARF) only #}
-        <div class="view-row"><label>DAC8 Address:</label> <span id="vf_dac8_addr"></span></div>
+        {# RA60 - the parts the one-line address is built from (DAC8 writes them as they are) #}
+        <div class="view-row"><label>Address Parts:</label> <span id="vf_parts"></span></div>
 
         <div class="view-section-h">Contact</div>
         <div class="view-row"><label>Contact Details:</label></div>
@@ -217,7 +217,7 @@
       addr_type:    "{{ fi.get_address_type_display|default:fi.address_type|escapejs }}",
       address:      "{{ fi.address_free|default:''|escapejs }}",
       contact:      "{{ fi.contact|default:''|escapejs }}",
-      dac8_addr:    "{% if fi.dac8_city %}{{ fi.dac8_street|escapejs }}{% if fi.dac8_building %} {{ fi.dac8_building|escapejs }}{% endif %}{% if fi.dac8_street or fi.dac8_building %}, {% endif %}{{ fi.dac8_postcode|escapejs }} {{ fi.dac8_city|escapejs }}{% endif %}",
+      parts:        "{% if fi.address_is_split %}Street: {{ fi.addr_street|default:'-'|escapejs }} \u00b7 No.: {{ fi.addr_building|default:'-'|escapejs }} \u00b7 Details: {{ fi.addr_more|default:'-'|escapejs }} \u00b7 Post Code: {{ fi.addr_postcode|default:'-'|escapejs }} \u00b7 City: {{ fi.addr_city|escapejs }}{% endif %}",
       updated:      "{{ fi.updated_at|date:'d M Y H:i' }}",
       created:      "{{ fi.created_at|date:'d M Y H:i' }}",
       giin:         "{% if fi.giin %}Yes ({{ fi.giin|escapejs }}){% else %}No - needed only for FATCA{% endif %}",
@@ -246,7 +246,7 @@
     document.getElementById('vf_addr_type').textContent    = f.addr_type    || '(none)';
     document.getElementById('vf_address').textContent      = f.address      || '(none)';
     document.getElementById('vf_contact').textContent      = f.contact      || '(none)';
-    document.getElementById('vf_dac8_addr').textContent    = f.dac8_addr    || 'Not split yet - needed only for DAC8';
+    document.getElementById('vf_parts').textContent        = f.parts        || 'Not split yet - edit the FI and press Split address';
     document.getElementById('vf_updated').textContent      = f.updated;
     document.getElementById('vf_created').textContent      = f.created;
     document.getElementById('vf_giin').textContent         = f.giin;

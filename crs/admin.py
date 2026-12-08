@@ -86,7 +86,8 @@ class ReportingFIAdmin(admin.ModelAdmin):
             "fields": ("res_country_code",),
         }),
         ("Address", {
-            "fields": ("address_country_code", "address_free", "address_type"),
+            "fields": ("address_country_code", "address_type", "addr_street", "addr_building",
+                       "addr_more", "addr_postcode", "addr_city", "address_free"),
             "description": (
                 "AddressFree mode — CountryCode is required, the rest of the "
                 "address goes in the free-text field."

@@ -80,94 +80,107 @@
         {{ form.address_type }}
         {% if form.address_type.errors %}<div class="field-error">{{ form.address_type.errors|join:" " }}</div>{% endif %}
       </div>
+      {% comment %}RA60, 8 Dec 2026 - the address in parts, for every FI. CRS and FATCA write the one-line address built from them; DAC8 writes the parts. An FI saved before RA60 shows its old address and Split address, which fills the parts for checking; saving converts it.{% endcomment %}
+      {% if fi and fi.address_free and not fi.address_is_split %}
       <div class="form-group form-group-full">
-        <label for="{{ form.address_free.id_for_label }}"><strong>Address</strong> <span class="alv-req">*</span></label>
-        {{ form.address_free }}
-        {% if form.address_free.errors %}<div class="field-error">{{ form.address_free.errors|join:" " }}</div>{% endif %}
-        <small class="form-text">{{ form.address_free.help_text }}</small>
+        <div class="addr-old">
+          <div><strong>Current address</strong> (saved before the address was split into parts):<br>
+            <span id="addrOld">{{ fi.address_free }}</span></div>
+          <button type="button" class="btn action-secondary" id="addrSplitBtn"><i class="fas fa-cut"></i> Split address</button>
+        </div>
+        <small class="form-text" id="addrSplitMsg">Press Split address for a best guess of the parts below, check them, correct anything wrong, then Save.</small>
       </div>
-    </div>
-  </div>
-
-  <!-- RA59 - the address split up, for DAC8 (CARF) only -->
-  <div class="form-card">
-    <h3 class="form-section-title">Address for DAC8 (CARF) Reporting</h3>
-    <div class="form-section-note">
-      DAC8 needs the address in parts, with the city at least. Only DAC8 uses these &ndash; CRS and FATCA keep using the address above.
-      Press <strong>Split address for DAC8 Reporting</strong> for a best guess from the address above, then check it, correct it and save.
-    </div>
-    <div class="form-actions" style="margin-bottom: 10px;">
-      <button type="button" class="btn action-secondary" id="dac8SplitBtn"><i class="fas fa-cut"></i> Split address for DAC8 Reporting</button>
-      <span id="dac8SplitMsg" class="form-text" style="margin-left: 8px;"></span>
-    </div>
-    <div class="form-grid">
+      {% endif %}
       <div class="form-group">
-        <label for="{{ form.dac8_street.id_for_label }}"><strong>Street</strong></label>
-        {{ form.dac8_street }}
+        <label for="{{ form.addr_street.id_for_label }}"><strong>Street</strong></label>
+        {{ form.addr_street }}
       </div>
       <div class="form-group">
-        <label for="{{ form.dac8_building.id_for_label }}"><strong>Building No.</strong></label>
-        {{ form.dac8_building }}
+        <label for="{{ form.addr_building.id_for_label }}"><strong>Building No.</strong></label>
+        {{ form.addr_building }}
+      </div>
+      <div class="form-group form-group-full">
+        <label for="{{ form.addr_more.id_for_label }}"><strong>Additional Details</strong></label>
+        {{ form.addr_more }}
+        <small class="form-text">Building name, office, floor, P.O. Box &ndash; anything else.</small>
       </div>
       <div class="form-group">
-        <label for="{{ form.dac8_postcode.id_for_label }}"><strong>Post Code</strong></label>
-        {{ form.dac8_postcode }}
+        <label for="{{ form.addr_postcode.id_for_label }}"><strong>Post Code</strong></label>
+        {{ form.addr_postcode }}
       </div>
       <div class="form-group">
-        <label for="{{ form.dac8_city.id_for_label }}"><strong>City</strong></label>
-        {{ form.dac8_city }}
-        {% if form.dac8_city.errors %}<div class="field-error">{{ form.dac8_city.errors|join:" " }}</div>{% endif %}
+        <label for="{{ form.addr_city.id_for_label }}"><strong>City</strong> <span class="alv-req">*</span></label>
+        {{ form.addr_city }}
+        {% if form.addr_city.errors %}<div class="field-error">{{ form.addr_city.errors|join:" " }}</div>{% endif %}
+      </div>
+      <div class="form-group form-group-full">
+        <label><strong>One-line address</strong> <small>(built from the parts &ndash; used for CRS and FATCA)</small></label>
+        <div class="addr-preview" id="addrPreview">{{ fi.address_free|default:"" }}</div>
       </div>
     </div>
   </div>
   <script>
-  // RA59 - a best guess at splitting the one-line address. It only fills the
-  // DAC8 boxes on screen; nothing is saved until Save, so it can be corrected.
-  // Reads e.g. "12 Makariou Avenue, Office 3, 1065 Nicosia" or
-  // "Makariou Avenue 12, 1065 Nicosia, Cyprus".
+  // RA60 - the one-line address, live, as the form will build it on save; and
+  // the best guess that splits an older FI's one-line address into the parts.
   (function () {
-    var btn = document.getElementById('dac8SplitBtn');
+    var id = function (n) { return document.getElementById(n); };
+    var F = {street: id('{{ form.addr_street.id_for_label }}'), building: id('{{ form.addr_building.id_for_label }}'),
+             more: id('{{ form.addr_more.id_for_label }}'), postcode: id('{{ form.addr_postcode.id_for_label }}'),
+             city: id('{{ form.addr_city.id_for_label }}')};
+    var preview = id('addrPreview');
+    function compose() {
+      var v = function (k) { return (F[k].value || '').trim(); };
+      var first = [v('street'), v('building')].filter(Boolean).join(' ');
+      var last = [v('postcode'), v('city')].filter(Boolean).join(' ');
+      preview.textContent = [first, v('more'), last].filter(Boolean).join(', ');
+    }
+    Object.keys(F).forEach(function (k) { F[k].addEventListener('input', compose); });
+    if (!preview.textContent.trim() || F.city.value) { compose(); }
+
+    var btn = id('addrSplitBtn');
     if (!btn) { return; }
     btn.addEventListener('click', function () {
-      var src = (document.getElementById('{{ form.address_free.id_for_label }}').value || '').trim();
-      var msg = document.getElementById('dac8SplitMsg');
-      if (!src) { msg.textContent = 'Enter the address above first.'; return; }
+      var src = (id('addrOld').textContent || '').trim();
       var parts = src.split(/[,\n]+/).map(function (p) { return p.trim(); }).filter(Boolean);
-      var countries = /^(cyprus|greece|united kingdom|uk|malta|ireland|luxembourg|netherlands|germany|france|spain|italy|portugal|kibris|kypros)$/i;
-      if (parts.length > 1 && countries.test(parts[parts.length - 1])) { parts.pop(); }
-      var street = '', building = '', postcode = '', city = '';
-      // the post code and city: "1065 Nicosia", "Nicosia 1065", or the last part
-      for (var i = parts.length - 1; i >= 0 && !city; i--) {
-        if (/\bbox\b/i.test(parts[i])) { continue; }   // "P.O. Box 1234" is not a post code
-        var m = parts[i].match(/^(?:[A-Z]{1,2}[- ]?)?(\d{3,6})\s+(.+)$/i) || null;
-        var n = parts[i].match(/^(.+?)\s+(\d{3,6})$/);
-        if (m) { postcode = m[1]; city = m[2]; parts.splice(i, 1); }
-        else if (n && !/\d/.test(n[1])) { city = n[1]; postcode = n[2]; parts.splice(i, 1); }
-      }
-      if (!city && parts.length > 1) { city = parts.pop(); }
-      // the street and number: the part that names a street ("Avenue", "Street",
-      // "Odos"...), else the first part with a number that isn't an office,
-      // flat, floor or suite; the rest (e.g. "Office 3") follows the street.
-      var unit = /^(office|flat|apt|apartment|suite|floor|unit|room)\b/i;
+      var country = /^(cyprus|greece|hellas|united kingdom|uk|malta|ireland|luxembourg|netherlands|germany|france|spain|italy|portugal|kibris|kypros)$/i;
+      if (parts.length > 1 && country.test(parts[parts.length - 1])) { parts.pop(); }
+      var unit = /\b(office|flat|apt|apartment|suite|floor|unit|room|building|tower|house|court|centre|center|block|p\.?\s?o\.?\s?box|box)\b/i;
       var streetWord = /\b(street|st|avenue|ave|road|rd|boulevard|blvd|lane|square|odos|leoforos|str|drive|way)\b\.?/i;
+      var r = {street: '', building: '', more: '', postcode: '', city: ''};
+      // the post code and the city
+      for (var i = parts.length - 1; i >= 0 && !r.city; i--) {
+        var p = parts[i];
+        if (unit.test(p)) { continue; }
+        if (/^\d{3,6}$/.test(p)) {                               // "6037", then "Larnaca"
+          r.postcode = p;
+          if (i + 1 < parts.length && !/\d/.test(parts[i + 1])) { r.city = parts[i + 1]; parts.splice(i, 2); }
+          else if (i > 0 && !/\d/.test(parts[i - 1])) { r.city = parts[i - 1]; parts.splice(i - 1, 2); }
+          else { parts.splice(i, 1); }
+          continue;
+        }
+        var m = p.match(/^(\d{3,6})\s+(\D.*)$/), n = p.match(/^(\D.*?)\s+(\d{3,6})$/);
+        if (m) { r.postcode = m[1]; r.city = m[2]; parts.splice(i, 1); }
+        else if (n) { r.city = n[1]; r.postcode = n[2]; parts.splice(i, 1); }
+      }
+      if (!r.city && parts.length >= 1 && !unit.test(parts[parts.length - 1]) && !/\d/.test(parts[parts.length - 1])) {
+        r.city = parts.pop();
+      }
+      // the street and its number
       var si = parts.findIndex(function (x) { return streetWord.test(x) && !unit.test(x); });
       if (si < 0) { si = parts.findIndex(function (x) { return /\d/.test(x) && !unit.test(x); }); }
-      if (si < 0) { si = 0; }
-      if (parts.length) {
-        var first = parts.splice(si, 1)[0];
-        var a = first.match(/^(\d+[A-Za-z]?)\s+(.+)$/), b = first.match(/^(.+?)\s+(\d+[A-Za-z]?)$/);
-        if (a) { building = a[1]; street = a[2]; }
-        else if (b) { street = b[1]; building = b[2]; }
-        else { street = first; }
-        if (parts.length) { street = street + ', ' + parts.join(', '); }
+      if (si < 0) { si = parts.findIndex(function (x) { return !unit.test(x); }); }
+      if (si >= 0) {
+        var st = parts.splice(si, 1)[0];
+        var a = st.match(/^(\d+[A-Za-z]?)\s+(.+)$/), b = st.match(/^(.+?)\s+(\d+[A-Za-z]?)$/);
+        if (a) { r.building = a[1]; r.street = a[2]; }
+        else if (b) { r.street = b[1]; r.building = b[2]; }
+        else { r.street = st; }
       }
-      var set = function (id, v) { var el = document.getElementById(id); if (el) { el.value = v; } };
-      set('{{ form.dac8_street.id_for_label }}', street);
-      set('{{ form.dac8_building.id_for_label }}', building);
-      set('{{ form.dac8_postcode.id_for_label }}', postcode);
-      set('{{ form.dac8_city.id_for_label }}', city);
-      msg.textContent = city ? 'Check the parts, correct anything wrong, then Save.'
-                             : 'Could not find the city - please fill it in, then Save.';
+      r.more = parts.join(', ');
+      Object.keys(F).forEach(function (k) { F[k].value = r[k]; });
+      compose();
+      id('addrSplitMsg').textContent = r.city ? 'Check the parts, correct anything wrong, then Save.'
+                                               : 'Could not find the city - please fill it in, then Save.';
     });
   })();
   </script>
@@ -253,6 +266,12 @@
 </form>
 
 <style>
+
+  /* RA60 - the old one-line address, and the one built from the parts */
+  .addr-old { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+              border: 1px dashed var(--alv-line); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+  .addr-preview { border: 1px solid var(--alv-line); border-radius: 6px; padding: 8px 10px; min-height: 36px;
+                  font-size: 14px; color: var(--alv-ink-soft); }
 
   .form-section-note {
     font-size: 12px; color: var(--alv-ink-soft);

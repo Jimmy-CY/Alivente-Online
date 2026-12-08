@@ -297,18 +297,31 @@ class ReportingFI(models.Model):
     )
 
     # ----- Contact ---------------------------------------------------------
-    # ----- RA59, 8 Dec 2026: the address split up, for DAC8 (CARF) only ----
-    # CARF needs a structured address (City at least); CRS and FATCA keep
-    # using address_free exactly as before. Filled with the form's
-    # "Split address for DAC8 Reporting" button, then checked by hand.
-    dac8_street = models.CharField(max_length=200, blank=True, default="",
-                                   help_text="Street (DAC8 only).")
-    dac8_building = models.CharField(max_length=50, blank=True, default="",
-                                     help_text="Building number or name (DAC8 only).")
-    dac8_postcode = models.CharField(max_length=20, blank=True, default="",
-                                     help_text="Post code (DAC8 only).")
-    dac8_city = models.CharField(max_length=100, blank=True, default="",
-                                 help_text="Town or city - required for DAC8.")
+    # ----- RA60, 8 Dec 2026: the address is captured in parts -----------------
+    # (RA59 added these for DAC8 only, as dac8_*.) Demetri: capture the parts
+    # for every FI; DAC8 (CARF) writes them as they are, and CRS and FATCA get
+    # address_free, which the form now builds from them on save
+    # (compose_address). An FI saved before RA60 keeps its old address_free
+    # until it is edited: the form's "Split address" fills the parts from it,
+    # and saving converts it.
+    addr_street = models.CharField(max_length=200, blank=True, default="", help_text="Street.")
+    addr_building = models.CharField(max_length=50, blank=True, default="",
+                                     help_text="Building number.")
+    addr_more = models.CharField(max_length=300, blank=True, default="",
+                                 help_text="Anything else: building name, office, floor, P.O. Box.")
+    addr_postcode = models.CharField(max_length=20, blank=True, default="", help_text="Post code.")
+    addr_city = models.CharField(max_length=100, blank=True, default="", help_text="Town or city.")
+
+    def compose_address(self):
+        """The one-line address CRS and FATCA write, built from the parts:
+        'Kalimnou 1, Q Merito Building, Office 601, 6037 Larnaca'."""
+        first = " ".join(x for x in (self.addr_street.strip(), self.addr_building.strip()) if x)
+        last = " ".join(x for x in (self.addr_postcode.strip(), self.addr_city.strip()) if x)
+        return ", ".join(x for x in (first, self.addr_more.strip(), last) if x)
+
+    @property
+    def address_is_split(self):
+        return bool((self.addr_city or "").strip())
 
     contact = models.TextField(
         blank=True,

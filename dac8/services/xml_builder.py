@@ -123,19 +123,19 @@ def _entity(parent, tag, *, res, tin, issuer, unknown, name, address):
 class _ProviderAddress:
     def __init__(self, fi):
         self.country = fi.address_country_code or fi.res_country_code
-        self.street = fi.dac8_street
-        self.building = fi.dac8_building
-        self.postcode = fi.dac8_postcode
-        self.city = fi.dac8_city
-        self.more = ""
+        self.street = fi.addr_street
+        self.building = fi.addr_building
+        self.postcode = fi.addr_postcode
+        self.city = fi.addr_city
+        self.more = fi.addr_more
 
 
 def check_provider(fi):
-    """The provider's DAC8 address needs a City (CARF AddressFix)."""
-    if not (fi.dac8_city or "").strip():
+    """The provider's address must be in parts, with a City (CARF AddressFix)."""
+    if not fi.address_is_split:
         raise ProviderAddressMissing(
-            f"{fi.name} has no DAC8 address yet - edit the Reporting Crypto-Asset Service Provider, press "
-            "'Split address for DAC8 Reporting', check it and save.")
+            f"{fi.name}'s address isn't split into parts yet - edit the provider, press 'Split address', "
+            "check the parts and save.")
 
 
 def _rcasp(body, submission, rc):

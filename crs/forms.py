@@ -120,9 +120,10 @@ class ReportingFIForm(forms.ModelForm):
         fields = [
             "name", "name_type",
             "res_country_code",
-            "address_country_code", "address_type", "address_free",
-            # RA59 - DAC8 only; CRS and FATCA use address_free as before.
-            "dac8_street", "dac8_building", "dac8_postcode", "dac8_city",
+            "address_country_code", "address_type",
+            # RA60 - the address in parts; address_free is built from them on
+            # save (CRS and FATCA write it; DAC8 writes the parts).
+            "addr_street", "addr_building", "addr_more", "addr_postcode", "addr_city",
             "contact",
             "is_active",
         ]
@@ -132,12 +133,11 @@ class ReportingFIForm(forms.ModelForm):
             "res_country_code":     forms.TextInput(attrs={**_INPUT_2CH, "placeholder": "e.g. CY"}),
             "address_country_code": forms.TextInput(attrs={**_INPUT_2CH, "placeholder": "e.g. CY"}),
             "address_type":         forms.Select(attrs=_INPUT),
-            "address_free":         forms.Textarea(attrs={**_INPUT, "rows": 3,
-                                                          "placeholder": "Full address, free-text"}),
-            "dac8_street":          forms.TextInput(attrs={**_INPUT, "placeholder": "e.g. Makariou Avenue"}),
-            "dac8_building":        forms.TextInput(attrs={**_INPUT, "placeholder": "e.g. 12"}),
-            "dac8_postcode":        forms.TextInput(attrs={**_INPUT, "placeholder": "e.g. 1065"}),
-            "dac8_city":            forms.TextInput(attrs={**_INPUT, "placeholder": "e.g. Nicosia"}),
+            "addr_street":          forms.TextInput(attrs={**_INPUT, "placeholder": "e.g. Kalimnou"}),
+            "addr_building":        forms.TextInput(attrs={**_INPUT, "placeholder": "e.g. 1"}),
+            "addr_more":            forms.TextInput(attrs={**_INPUT, "placeholder": "e.g. Q Merito Building, Office 601"}),
+            "addr_postcode":        forms.TextInput(attrs={**_INPUT, "placeholder": "e.g. 6037"}),
+            "addr_city":            forms.TextInput(attrs={**_INPUT, "placeholder": "e.g. Larnaca"}),
             "contact":              forms.Textarea(attrs={**_INPUT, "rows": 2,
                                                           "placeholder": "Name, email, phone of CRS contact (optional)"}),
             "is_active":            forms.CheckboxInput(attrs={"class": "form-check-input"}),
@@ -148,6 +148,22 @@ class ReportingFIForm(forms.ModelForm):
 
     def clean_address_country_code(self):
         return self.cleaned_data.get("address_country_code", "").upper().strip()
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # RA60 - the city is what every module needs; saving the form is
+        # what converts an older FI to the parts.
+        self.fields["addr_city"].required = True
+        self.fields["addr_city"].error_messages["required"] = (
+            "Enter the city - press Split address to fill the parts from the old address.")
+
+    def save(self, commit=True):
+        """RA60 - build the one-line address CRS and FATCA write from the parts."""
+        fi = super().save(commit=False)
+        fi.address_free = fi.compose_address()
+        if commit:
+            fi.save()
+        return fi
 
 
 class ReportingFIINForm(forms.ModelForm):
