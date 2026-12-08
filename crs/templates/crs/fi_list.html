@@ -189,7 +189,10 @@
         </table>
         <div id="vf_ins_empty" class="view-empty" style="display:none;">No identification numbers recorded.</div>
 
+        {# RA54 - GIIN Yes/No (as the list's column) and Created, beside Last Updated. #}
+        <div class="view-row" style="margin-top: 10px;"><label>GIIN:</label> <span id="vf_giin"></span></div>
         <div class="view-section-h">Meta</div>
+        <div class="view-row"><label>Created:</label> <span id="vf_created"></span></div>
         <div class="view-row"><label>Last Updated:</label> <span id="vf_updated"></span></div>
 
       </div>
@@ -213,6 +216,8 @@
       address:      "{{ fi.address_free|default:''|escapejs }}",
       contact:      "{{ fi.contact|default:''|escapejs }}",
       updated:      "{{ fi.updated_at|date:'d M Y H:i' }}",
+      created:      "{{ fi.created_at|date:'d M Y H:i' }}",
+      giin:         "{% if fi.giin %}Yes ({{ fi.giin|escapejs }}){% else %}No - needed only for FATCA{% endif %}",
       ins: [
         {% for n in fi.ins.all %}
         {
@@ -239,6 +244,8 @@
     document.getElementById('vf_address').textContent      = f.address      || '(none)';
     document.getElementById('vf_contact').textContent      = f.contact      || '(none)';
     document.getElementById('vf_updated').textContent      = f.updated;
+    document.getElementById('vf_created').textContent      = f.created;
+    document.getElementById('vf_giin').textContent         = f.giin;
     document.getElementById('vf_in_count').textContent     = f.ins.length;
 
     const tbody = document.getElementById('vf_ins_tbody');
