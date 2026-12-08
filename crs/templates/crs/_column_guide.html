@@ -2,16 +2,18 @@
 what to enter, whether it's required, what is accepted and tidied, and what
 fails. Built from crs.services.column_guide (letters and headings come from
 the parser's own layout). Opened from the Workbooks window, the Excel card
-and the Excel Validation section. Included once per page that needs it.{% endcomment %}
+and the Excel Validation section. Included once per page that needs it.
+RA52, 8 Dec 2026 - FATCA includes it too, passing cg_title, cg_blank_url and
+cg_sample_url (fatca.views.index); CRS passes none and gets its own.{% endcomment %}
 <div class="modal fade" id="crsColumnGuideModal" tabindex="-1" role="dialog" aria-labelledby="crsColumnGuideTitle">
   <div class="modal-dialog modal-xl cg-dialog" role="document">
     <div class="modal-content">
       <div class="modal-header alv-modal-head">
-        <h5 class="modal-title" id="crsColumnGuideTitle"><i class="fas fa-table"></i> Column Guide &middot; template v3</h5>
+        <h5 class="modal-title" id="crsColumnGuideTitle"><i class="fas fa-table"></i> Column Guide &middot; {{ cg_title|default:"template v3" }}</h5>
         <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close"><span>&times;</span></button>
       </div>
       <div class="modal-body cg-body">
-        <p class="cg-intro">Every column of the workbook: what to enter, whether it&rsquo;s required, what the system accepts and tidies for you, and what will fail. Use it to check a workbook before you upload it. <a href="{% url 'crs:download_template' %}"><i class="fas fa-download"></i> Blank Workbook</a> &middot; <a href="{% url 'crs:download_sample' %}"><i class="fas fa-download"></i> Sample Workbook</a></p>
+        <p class="cg-intro">Every column of the workbook: what to enter, whether it&rsquo;s required, what the system accepts and tidies for you, and what will fail. Use it to check a workbook before you upload it. <a href="{% if cg_blank_url %}{{ cg_blank_url }}{% else %}{% url 'crs:download_template' %}{% endif %}"><i class="fas fa-download"></i> Blank Workbook</a> &middot; <a href="{% if cg_sample_url %}{{ cg_sample_url }}{% else %}{% url 'crs:download_sample' %}{% endif %}"><i class="fas fa-download"></i> Sample Workbook</a></p>
         <div class="cg-bar">
           <div class="cg-tabs" role="tablist">
             {% for s in column_guide %}

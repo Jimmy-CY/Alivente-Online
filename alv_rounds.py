@@ -1758,6 +1758,8 @@ ROUNDS = [
     '.bak_ra50',
     # RA51, 8 Dec 2026 - FATCA Reporting, the foundation: the fatca app, its Country Configurations (Cyprus seed), the Compliance tile, Help.
     '.bak_ra51',
+    # RA52, 8 Dec 2026 - FATCA Reporting: the GIIN (Yes / No on the shared FI list) and the FATCA workbooks and Column Guide.
+    '.bak_ra52',
 ]
 
 

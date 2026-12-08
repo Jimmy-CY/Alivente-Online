@@ -11,7 +11,7 @@ Functions:
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db import transaction
-from django.db.models import Count, ProtectedError
+from django.db.models import Count, Max, ProtectedError, Q
 from django.http import HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -22,10 +22,15 @@ from crs.models import ReportingFI
 @login_required
 @permission_required('auth.can_access_crs', raise_exception=True)
 def fi_list(request):
-    """List all ReportingFI rows with IN counts."""
+    """List all ReportingFI rows with IN counts.
+
+    RA52, 8 Dec 2026 - and each FI's GIIN (its IN of type GIIN), for the
+    GIIN column: FATCA needs one, CRS doesn't.
+    """
     fis = (
         ReportingFI.objects
-        .annotate(in_count=Count("ins"))
+        .annotate(in_count=Count("ins"),
+                  giin=Max("ins__in_value", filter=Q(ins__in_type="GIIN")))
         .order_by("name")
     )
     return render(request, "crs/fi_list.html", {"fis": fis})

@@ -40,13 +40,13 @@
       <li><strong>Who is reported</strong> &mdash; US citizens and residents, and passive entities with US substantial owners (CRS reports everyone else).</li>
       <li><strong>The FI is identified by its GIIN</strong> &mdash; the 19-character number the IRS issues (XXXXXX.XXXXX.XX.XXX).</li>
       <li><strong>A US TIN is required</strong> for every US account holder: 9 digits, or a placeholder code the tax authority accepts when it could not be obtained.</li>
-      <li><strong>Substantial owners</strong> take the place of CRS&rsquo;s controlling persons; the codes are FATCA&rsquo;s (FATCA1&ndash;4, FATCA101&ndash;106, FATCA501&ndash;504).</li>
+      <li><strong>Substantial owners</strong> take the place of CRS&rsquo;s controlling persons; the codes are FATCA&rsquo;s (FATCA1&ndash;4, FATCA101&ndash;105, FATCA501&ndash;504). FATCA106 is for the US Government&rsquo;s own use and is never accepted.</li>
     </ul>
 
     <div style="background:#fff3cd; border:1px solid #ffc107; border-radius:8px; padding:14px; font-size:13px;">
       <i class="fas fa-exclamation-triangle" style="color:#856404;"></i>
       <strong style="color:#856404;"> Being built in stages:</strong>
-      <span style="color:#856404;"> RA51 brings the module and its Country Configurations (Cyprus). The GIIN on the Reporting FIs and the FATCA workbooks come in RA52; reading the workbook, the checks and the XML in RA53; submissions in RA54. Until then those tiles show when they arrive.</span>
+      <span style="color:#856404;"> RA51 brought the module and its Country Configurations (Cyprus); RA52 the GIIN on the Reporting FIs and the FATCA workbooks. Reading the workbook, the checks and the XML come in RA53; submissions in RA54 &mdash; until then the Submissions tile is greyed out.</span>
     </div>
   </article>
 
@@ -54,7 +54,34 @@
            data-tab-name="Reporting FIs"
            data-tab-icon="fa-university">
     <h6 style="font-weight:700; color:#2c3e50; margin-bottom:16px; border-bottom:2px solid #2b6cb0; padding-bottom:6px;"><i class="fas fa-university" style="color:#2b6cb0;"></i> One list of FIs for CRS and FATCA</h6>
-    <p style="font-size:14px; color:#6c757d; line-height:1.7;">The Reporting Financial Institutions are shared: the <strong>Reporting Financial Institutions</strong> tile opens the same list as in CRS Reporting. An FI is set up once and used by CRS, by FATCA, or by both. An FI used only for CRS never needs a GIIN; one used for FATCA must have one (from RA52, when the GIIN is added to the list).</p>
+    <p style="font-size:14px; color:#6c757d; line-height:1.7;">The Reporting Financial Institutions are shared: the <strong>Reporting Financial Institutions</strong> tile opens the same list as in CRS Reporting. An FI is set up once and used by CRS, by FATCA, or by both. An FI used only for CRS never needs a GIIN; one used for FATCA must have one.</p>
+    <ul style="font-size:13px; color:#2c3e50; line-height:1.8; padding-left:18px;">
+      <li>The tile counts the active FIs and how many of them have a <strong>GIIN</strong>.</li>
+      <li>The list has a <strong>GIIN</strong> column next to INs: <strong>Yes</strong> if the FI has a GIIN, <strong>No</strong> if not &mdash; a No can&rsquo;t be used for FATCA yet.</li>
+      <li>To add one, edit the FI and add an Identification Number of type <code>GIIN</code>: <code>XXXXXX.XXXXX.XX.XXX</code>, e.g. <code>98Q96B.00000.LE.250</code>. It is checked, stored in capitals, and one per FI.</li>
+    </ul>
+  </article>
+
+  <article data-tab-slug="fatca-workbooks"
+           data-tab-name="Workbooks"
+           data-tab-icon="fa-file-excel">
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">The <strong>Workbooks</strong> tile works as in CRS: the blank workbook, the sample and the Column Guide. Both workbooks are <strong>FATCA template v1</strong>, made for the IRS FATCA XML Schema v2.0.1, and look like the CRS ones &mdash; the same coloured headings, drop-downs, column A for your notes, data from row 4. Columns that exist in both keep the CRS heading and order.</p>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:18px;">
+      <div style="background:#eef4fb; border:1px solid #bcd4ee; border-radius:8px; padding:14px;"><div style="font-weight:600; color:#2b6cb0; margin-bottom:4px;"><i class="fas fa-file-excel"></i> Blank Workbook</div><div style="font-size:13px; color:#6c757d;">Empty Individual and Organisation sheets with every drop-down. Send it to each FI to fill in with its US accounts.</div></div>
+      <div style="background:#eef4fb; border:1px solid #bcd4ee; border-radius:8px; padding:14px;"><div style="font-weight:600; color:#2b6cb0; margin-bottom:4px;"><i class="fas fa-file-excel"></i> Sample Workbook</div><div style="font-size:13px; color:#6c757d;">The same template with made-up data, one row per scenario &mdash; column A names it. Its TINs start 000. Never upload it as a real submission.</div></div>
+    </div>
+    <h6 style="font-weight:600; color:#2c3e50; margin-bottom:10px;"><i class="fas fa-exchange-alt" style="color:#2b6cb0;"></i> How it differs from the CRS workbook</h6>
+    <ul style="font-size:13px; color:#2c3e50; line-height:1.8; padding-left:18px; margin-bottom:14px;">
+      <li><strong>US TIN</strong> &mdash; 9 digits (dashes are tidied away), or a placeholder code the tax authority accepts when it could not be obtained.</li>
+      <li><strong>Nationality</strong> &mdash; US for a US citizen, so a US citizen living abroad keeps their real tax residence.</li>
+      <li><strong>Account Holder Type</strong> &mdash; FATCA101 to FATCA105 (Owner-Documented FFI, Passive NFFE, Non-Participating FFI, Specified U.S. Person, Direct Reporting NFFE).</li>
+      <li><strong>Substantial Owner</strong> columns in place of Controlling Person &mdash; needed for FATCA101 and FATCA102. A second owner goes on the next row with the same Account Number.</li>
+      <li>No Dormant, Undocumented, Financial Account Type, Due Diligence, Self-Certification or Equity Interest columns &mdash; FATCA doesn&rsquo;t report them.</li>
+      <li><strong>Payments</strong> map to FATCA501 Dividends, FATCA502 Interest, FATCA503 Gross Proceeds, FATCA504 Other.</li>
+    </ul>
+    <div class="alert alert-info" style="border-left:4px solid #2b6cb0; font-size:13px;">
+      <i class="fas fa-info-circle"></i> Reading the workbook and its checks come in RA53. The Column Guide already lists what each column will accept and what will fail.
+    </div>
   </article>
 
   <article data-tab-slug="fatca-permissions"

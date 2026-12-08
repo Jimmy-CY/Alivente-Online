@@ -2,22 +2,30 @@
 config.py), pointed at FATCA. Same permissions as CRS: can_access_crs to
 look, can_edit_crs to change - FATCA is the same compliance work.
 
-    index          - /fatca/ - the four tiles (Submissions and Workbooks
-                     come in RA52-RA54).
+    index          - /fatca/ - the four tiles (Submissions comes in
+                     RA53-RA54). RA52: the Workbooks tile opens.
     country_list   - /fatca/countries/
     country_add    - /fatca/countries/add/
     country_edit   - /fatca/countries/<pk>/edit/
     country_delete - /fatca/countries/<pk>/delete/ (POST)
+    download_template / download_sample - RA52, /fatca/workbooks/blank/
+                     and /sample/: the FATCA workbooks, built on request.
 """
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db.models import ProtectedError
-from django.http import HttpResponseNotAllowed
+from django.http import HttpResponse, HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 
 from crs.models import ReportingFI
 from fatca.forms import FatcaCountryForm
 from fatca.models import FatcaCountryConfiguration
+from fatca.services import workbook
+
+BLANK_WORKBOOK_NAME = "FATCA_Workbook_v%s.xlsx" % workbook.TEMPLATE_VERSION
+SAMPLE_WORKBOOK_NAME = "FATCA_Workbook_v%s_Sample.xlsx" % workbook.TEMPLATE_VERSION
+_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 @login_required
@@ -28,7 +36,32 @@ def index(request):
         "country_count": FatcaCountryConfiguration.objects.filter(is_active=True).count(),
         # The Reporting FIs are CRS's - one shared list.
         "fi_count": ReportingFI.objects.filter(is_active=True).count(),
+        # RA52 - the ones FATCA can use: an active FI with a GIIN.
+        "giin_count": ReportingFI.objects.filter(is_active=True, ins__in_type="GIIN").distinct().count(),
+        # RA52 - the Column Guide pop-up (crs/_column_guide.html), FATCA's columns.
+        "column_guide": workbook.column_guide(),
+        "cg_title": "FATCA template v%s" % workbook.TEMPLATE_VERSION,
+        "cg_blank_url": reverse("fatca:download_template"),
+        "cg_sample_url": reverse("fatca:download_sample"),
     })
+
+
+def _workbook_response(sample, filename):
+    resp = HttpResponse(workbook.build(sample=sample), content_type=_XLSX)
+    resp["Content-Disposition"] = 'attachment; filename="%s"' % filename
+    return resp
+
+
+@login_required
+@permission_required('auth.can_access_crs', raise_exception=True)
+def download_template(request):
+    return _workbook_response(False, BLANK_WORKBOOK_NAME)
+
+
+@login_required
+@permission_required('auth.can_access_crs', raise_exception=True)
+def download_sample(request):
+    return _workbook_response(True, SAMPLE_WORKBOOK_NAME)
 
 
 @login_required

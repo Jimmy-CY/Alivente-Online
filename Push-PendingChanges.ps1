@@ -3459,7 +3459,9 @@ $suites = @(
     # RA50, 7 Dec 2026 - Travel: make room after a longer visit; per-day times on the phone.
     'test_ra50_make_room.py',
     # RA51, 8 Dec 2026 - FATCA Reporting: the foundation.
-    'test_ra51_fatca_foundation.py'
+    'test_ra51_fatca_foundation.py',
+    # RA52, 8 Dec 2026 - FATCA Reporting: the GIIN and the workbooks.
+    'test_ra52_fatca_workbooks.py'
 )
 # NUMBER EVERY SUITE AS IT RUNS - Demetri, 1 Oct 2026: "for every check of
 # the 203, it shows 1/203 and then name for the first one... This way I can

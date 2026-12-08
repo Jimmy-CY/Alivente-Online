@@ -7,8 +7,10 @@ SubmissionStartForm         — Create a new draft Submission.
 SubmissionHeaderForm        — Edit Message Header fields on a draft.
 SubmissionExcelUploadForm   — Upload (or replace) the customer-data Excel.
 """
+import re
+
 from django import forms
-from django.forms import inlineformset_factory
+from django.forms import BaseInlineFormSet, inlineformset_factory
 
 from crs.models import (
     CountryConfiguration,
@@ -155,11 +157,41 @@ class ReportingFIINForm(forms.ModelForm):
     def clean_issued_by(self):
         return self.cleaned_data.get("issued_by", "").upper().strip()
 
+    def clean(self):
+        # RA52, 8 Dec 2026 - a GIIN (the IRS number FATCA needs) has one
+        # shape: XXXXXX.XXXXX.XX.XXX - letters and digits, then a 2-letter
+        # category, then 3 digits. Stored in capitals.
+        data = super().clean()
+        if data.get("in_type") == "GIIN" and data.get("in_value"):
+            v = data["in_value"].strip().upper()
+            if not GIIN_RE.match(v):
+                self.add_error("in_value", "A GIIN looks like 98Q96B.00000.LE.250 "
+                                           "(6 letters or digits, 5, 2 letters, 3 digits, with dots).")
+            else:
+                data["in_value"] = v
+        return data
+
+
+GIIN_RE = re.compile(r"^[A-Z0-9]{6}\.[A-Z0-9]{5}\.[A-Z]{2}\.[0-9]{3}$")
+
+
+class BaseReportingFIINFormSet(BaseInlineFormSet):
+    """RA52 - at most one GIIN per FI: FATCA files under exactly one."""
+
+    def clean(self):
+        super().clean()
+        giins = [f for f in self.forms
+                 if getattr(f, "cleaned_data", None) and not f.cleaned_data.get("DELETE")
+                 and f.cleaned_data.get("in_type") == "GIIN" and f.cleaned_data.get("in_value")]
+        if len(giins) > 1:
+            raise forms.ValidationError("An FI has one GIIN - remove the extra one.")
+
 
 ReportingFIINFormSet = inlineformset_factory(
     ReportingFI,
     ReportingFIIN,
     form=ReportingFIINForm,
+    formset=BaseReportingFIINFormSet,
     extra=1,
     can_delete=True,
 )
