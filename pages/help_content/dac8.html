@@ -6,6 +6,7 @@
 
     1. DAC8 (CARF) Landing / Summary     slug: dac8
     2. DAC8 Country Configurations       slug: dac8_country_configurations
+    3. DAC8 Submissions (RA59)           slug: dac8_submissions
 
   Parsed by pages/services/help_renderer.py. Restart Django to pick up edits.
   ===========================================================================
@@ -35,7 +36,7 @@
     <div style="background:#fff3cd; border:1px solid #ffc107; border-radius:8px; padding:14px; font-size:13px;">
       <i class="fas fa-exclamation-triangle" style="color:#856404;"></i>
       <strong style="color:#856404;"> Being built in stages:</strong>
-      <span style="color:#856404;"> RA57 brought the module, its Country Configurations (Cyprus) and the providers list; RA58 the workbooks. Submissions (checks and the XML) come in RA59 &mdash; until then that tile is greyed out. The Cyprus Tax Department has not yet published its submission system and technical rules; the module follows the OECD schema it publishes and will follow its rules once they are out.</span>
+      <span style="color:#856404;"> RA57 brought the module, its Country Configurations (Cyprus) and the providers list; RA58 the workbooks; RA59 Submissions &mdash; upload, checks, the CARF XML files, close and record the filing. Corrections of a filed report are not built yet. The Cyprus Tax Department has not yet published its submission system and technical rules; the module follows the OECD schema it publishes and will follow its rules once they are out.</span>
     </div>
   </article>
 
@@ -44,6 +45,8 @@
            data-tab-icon="fa-university">
     <h6 style="font-weight:700; color:#2c3e50; margin-bottom:16px; border-bottom:2px solid #2b6cb0; padding-bottom:6px;"><i class="fas fa-university" style="color:#2b6cb0;"></i> One list for CRS, FATCA and DAC8</h6>
     <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">The <strong>Reporting Crypto-Asset Service Providers</strong> tile opens the shared Reporting FI list, titled for DAC8 &mdash; its Back, Add, Edit and Delete all come back to DAC8. A company can be a CRS or FATCA reporter, a crypto provider, or both; set it up once.</p>
+    <h6 style="font-weight:600; color:#2c3e50; margin-bottom:10px;"><i class="fas fa-cut" style="color:#2b6cb0;"></i> The DAC8 address</h6>
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">CARF needs the provider&rsquo;s address in parts, with the <strong>city</strong> at least. On the provider&rsquo;s Edit form, <strong>Split address for DAC8 Reporting</strong> makes a best guess (street, building number, post code, city) from the one-line address; check it, correct it and save. Only DAC8 uses these parts &mdash; CRS and FATCA keep using the one-line address. A provider without them can&rsquo;t start a DAC8 submission. The tile counts the providers that have one; the eye pop-up shows it.</p>
   </article>
 
   <article data-tab-slug="dac8-workbooks"
@@ -102,5 +105,64 @@
       <li><strong>Files Go To</strong> &mdash; where the provider sends the file.</li>
       <li>Everything else &mdash; reference IDs, file name, currency, decimals, deadline, notes &mdash; as CRS (see CRS Country Configurations &rarr; The Fields).</li>
     </ul>
+  </article>
+</section>
+
+
+<!-- ======= DAC8 SUBMISSIONS (RA59, 8 Dec 2026) ======= -->
+<section data-module-slug="dac8_submissions"
+         data-module-group="Personal"
+         data-module-parent="dac8"
+         data-module-permission="can_access_crs"
+         data-module-name="DAC8 (CARF) Submissions"
+         data-module-icon="fa-file-export"
+         data-module-category="DAC8 (CARF) Reporting"
+         data-module-subtitle="The CARF files for one provider, country and year - from the provider's workbook to the XML">
+
+  <article data-tab-slug="d8s-overview"
+           data-tab-name="Overview"
+           data-tab-icon="fa-info-circle">
+    <h6 style="font-weight:700; color:#2c3e50; margin-bottom:16px; border-bottom:2px solid #2b6cb0; padding-bottom:6px;"><i class="fas fa-file-export" style="color:#2b6cb0;"></i> A DAC8 (CARF) submission</h6>
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">The same screens as CRS Submissions. A submission is one crypto-asset service provider, one country and one year. The provider sends its filled DAC8 workbook; you upload it, fix what the checks find, build the XML files and send them back for the provider to file.</p>
+    <ul style="font-size:13px; color:#2c3e50; line-height:1.8; padding-left:18px;">
+      <li><strong>Sending Company IN &mdash; TIN</strong>, as CRS: the provider&rsquo;s TIN. The provider also needs its <strong>DAC8 address</strong> (Split address for DAC8 Reporting on its Edit form).</li>
+      <li><strong>Nexus</strong> &mdash; how the provider is linked to the country: tax residence (usual), incorporation, management, place of business, branch, authorisation or remote services.</li>
+      <li><strong>One file per receiving country</strong> when the country is Split by Residence (Cyprus): each user goes to the file of their tax residence; an entity&rsquo;s controlling person who lives elsewhere also goes to their own country&rsquo;s file, with the entity. Download them one by one or all as a ZIP.</li>
+      <li><strong>Nil report</strong> (CARF703) &mdash; no users for the year: no workbook, one file.</li>
+      <li>The Message Header (countries, OECD1, CARF701/703) is set for you and read-only.</li>
+    </ul>
+  </article>
+
+  <article data-tab-slug="d8s-checks"
+           data-tab-name="The Checks"
+           data-tab-icon="fa-clipboard-check">
+    <ul style="font-size:13px; color:#2c3e50; line-height:1.8; padding-left:18px;">
+      <li><strong>Users</strong> &mdash; each User Reference once across the Individual and Entity sheets; every user needs at least one row on the Transactions sheet, and every transaction must name a known user.</li>
+      <li><strong>TIN</strong> &mdash; a TIN, or TIN Unknown = TRUE (written as NOTIN, unknown) &mdash; not both.</li>
+      <li><strong>Date of birth</strong> &mdash; required for every individual and every controlling person.</li>
+      <li><strong>Address</strong> &mdash; country and <strong>city</strong> required for everyone.</li>
+      <li><strong>Controlling persons</strong> &mdash; name, role (from the list; up to two, not the same twice), tax residence, TIN, birth date, address.</li>
+      <li><strong>Transactions</strong> &mdash; kind from the list; a <strong>Transfer in / out</strong> needs its Sub-type, from its own list; no Sub-type on a transfer to an unhosted wallet or a retail payment; number of transactions a whole number (not needed for an unhosted wallet); amount, currency and units (rounded to 6 decimals); Valuation Method only on transfers.</li>
+      <li><strong>Warnings</strong> (they don&rsquo;t block): anyone under 18; anyone resident outside the EU &mdash; DAC8 covers EU residents.</li>
+      <li>Names and addresses are tidied as in CRS (accents, Greek and Cyrillic written in Latin letters, characters portals refuse removed).</li>
+    </ul>
+  </article>
+
+  <article data-tab-slug="d8s-steps"
+           data-tab-name="Step by Step"
+           data-tab-icon="fa-list-ol">
+    <ol style="font-size:13px; color:#2c3e50; line-height:1.8; padding-left:18px;">
+      <li><strong>Start Submission</strong> &mdash; the provider, country, year, its TIN and Nexus.</li>
+      <li><strong>Upload</strong> the workbook; fix errors (single cells on screen), look at warnings.</li>
+      <li><strong>Generate XML</strong> &mdash; one CARF file per country, each checked against the OECD CARF XML Schema v1.4.</li>
+      <li><strong>Close</strong> once you have the files &mdash; the workbook and XML are deleted from Alivente.</li>
+      <li><strong>Mark Submitted</strong>, then <strong>Acknowledged</strong> or <strong>Rejected</strong> (with the reason).</li>
+    </ol>
+  </article>
+
+  <article data-tab-slug="d8s-permissions"
+           data-tab-name="Permissions"
+           data-tab-icon="fa-key">
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">As CRS: <strong>can_access_crs</strong> to see; <strong>can_edit_crs</strong> to start, upload, fix, generate, close, record and delete.</p>
   </article>
 </section>

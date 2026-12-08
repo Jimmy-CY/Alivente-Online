@@ -38,15 +38,15 @@
       <a href="{% url 'dac8:fi_list' %}" class="crs-btn">
         <i class="fas fa-university"></i>
         <h6>Reporting Crypto-Asset Service Providers</h6>
-        <span class="crs-count">{{ fi_count }} active &middot; shared with CRS and FATCA</span>
+        <span class="crs-count">{{ fi_count }} active &middot; {{ dac8_ready_count }} with a DAC8 address</span>
       </a>
 
-      <!-- Submissions - RA59 -->
-      <div class="crs-btn coming-soon" aria-disabled="true">
+      <!-- Submissions (RA59) -->
+      <a href="{% url 'dac8:submission_list' %}" class="crs-btn">
         <i class="fas fa-file-export"></i>
         <h6>Submissions</h6>
-        <span class="crs-count">Coming in RA59</span>
-      </div>
+        <span class="crs-count">{{ submission_count }} total{% if draft_count %} &middot; {{ draft_count }} draft{% endif %}{% if closed_count %} &middot; {{ closed_count }} closed{% endif %}{% if submitted_count %} &middot; {{ submitted_count }} submitted{% endif %}{% if acknowledged_count %} &middot; {{ acknowledged_count }} acknowledged{% endif %}{% if rejected_count %} &middot; {{ rejected_count }} rejected{% endif %}</span>
+      </a>
 
       <!-- Workbooks (RA58): blank, sample and the column guide -->
       <button type="button" class="crs-btn" data-toggle="modal" data-target="#dac8WorkbooksModal">

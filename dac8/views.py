@@ -18,7 +18,7 @@ from django.urls import reverse
 
 from crs.models import ReportingFI
 from dac8.forms import Dac8CountryForm
-from dac8.models import Dac8CountryConfiguration
+from dac8.models import Dac8CountryConfiguration, Dac8Submission
 from dac8.services import workbook
 
 BLANK_WORKBOOK_NAME = "DAC8_CARF_Workbook_v%s.xlsx" % workbook.TEMPLATE_VERSION
@@ -32,6 +32,13 @@ def index(request):
     return render(request, "dac8/index.html", {
         "country_count": Dac8CountryConfiguration.objects.filter(is_active=True).count(),
         "fi_count": ReportingFI.objects.filter(is_active=True).count(),
+        # RA59 - the providers DAC8 can use: an active FI with its split address.
+        "dac8_ready_count": ReportingFI.objects.filter(is_active=True).exclude(dac8_city="").count(),
+        # RA59 - the Submissions tile, counted as CRS's.
+        "submission_count": Dac8Submission.objects.count(),
+        **{f"{s}_count": Dac8Submission.objects.filter(status=st).count()
+           for s, st in (("draft", "draft"), ("closed", "closed"), ("submitted", "submitted_externally"),
+                         ("acknowledged", "acknowledged"), ("rejected", "rejected"))},
         # RA58 - the Column Guide pop-up (crs/_column_guide.html), DAC8's columns.
         "column_guide": workbook.column_guide(),
         "cg_title": "DAC8 (CARF) template v%s" % workbook.TEMPLATE_VERSION,

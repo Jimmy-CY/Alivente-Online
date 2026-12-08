@@ -72,3 +72,117 @@ class Dac8CountryConfiguration(models.Model):
             return _dt.date(int(year) + 1, self.deadline_month, self.deadline_day)
         except ValueError:
             return None
+
+
+# ===========================================================================
+# RA59, 8 Dec 2026 - DAC8 (CARF) Submissions: a copy of crs.Submission and
+# crs.SubmissionXMLFile. One provider x one country x one year; one file per
+# receiving country (Split by Residence) or one combined file. User and
+# transaction data are never stored as rows: they live in the uploaded
+# workbook while the draft is open and in the XML; closing deletes both.
+# ===========================================================================
+from django.conf import settings                                    # noqa: E402
+
+DAC8_STATUS_CHOICES = [
+    ("draft",                "Draft"),
+    ("closed",               "Closed"),
+    ("submitted_externally", "Submitted Externally"),
+    ("acknowledged",         "Acknowledged"),
+    ("rejected",             "Rejected"),
+]
+DAC8_DOC_TYPE_CHOICES = [("OECD1", "OECD1 - New Data"), ("OECD2", "OECD2 - Corrected Data"),
+                         ("OECD3", "OECD3 - Deletion of Data")]
+DAC8_MESSAGE_TYPE_CHOICES = [("CARF701", "CARF701 - New Information"),
+                             ("CARF702", "CARF702 - Corrections / Deletions"),
+                             ("CARF703", "CARF703 - Nil Report")]
+NEXUS_CHOICES = [("CARF901", "Tax residence"), ("CARF902", "Incorporation"), ("CARF903", "Management"),
+                 ("CARF904", "Place of business"), ("CARF905", "Branch"), ("CARF906", "Authorisation"),
+                 ("CARF907", "Remote services")]
+
+
+def dac8_excel_path(instance, filename):
+    return f"dac8/submissions/{instance.id or 'new'}/temp/{filename}"
+
+
+def dac8_xml_path(instance, filename):
+    return f"dac8/submissions/{instance.submission_id or 'new'}/xml/{filename}"
+
+
+class Dac8Submission(models.Model):
+    """One DAC8 (CARF) submission: provider x country x year."""
+
+    reporting_fi = models.ForeignKey(
+        "crs.ReportingFI", on_delete=models.PROTECT, related_name="dac8_submissions")
+    country_config = models.ForeignKey(
+        Dac8CountryConfiguration, on_delete=models.PROTECT, related_name="submissions")
+    year = models.PositiveSmallIntegerField(help_text="Reporting year; ReportingPeriod is 31 Dec.")
+    sending_company_in = models.CharField(
+        max_length=200, help_text="The provider's TIN, frozen when the draft is created (SendingEntityIN).")
+    nexus = models.CharField(max_length=10, choices=NEXUS_CHOICES, default="CARF901",
+                             help_text="How the provider is linked to the reporting country.")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="dac8_submissions")
+    schema_version = models.CharField(max_length=10, blank=True, default="")
+    is_nil_return = models.BooleanField(default=False)
+
+    transmitting_country = models.CharField(max_length=2)
+    receiving_country = models.CharField(max_length=2)
+    document_type = models.CharField(max_length=10, choices=DAC8_DOC_TYPE_CHOICES, default="OECD1")
+    message_type = models.CharField(max_length=10, choices=DAC8_MESSAGE_TYPE_CHOICES, default="CARF701")
+    message_ref_id = models.CharField(max_length=170, unique=True)
+    corr_message_ref_id = models.CharField(max_length=170, blank=True, default="")
+    warning = models.TextField(blank=True, default="")
+
+    uploaded_excel = models.FileField(upload_to=dac8_excel_path, null=True, blank=True)
+    status = models.CharField(max_length=30, choices=DAC8_STATUS_CHOICES, default="draft")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    xml_generated_at = models.DateTimeField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    submitted_externally_at = models.DateTimeField(null=True, blank=True)
+    acknowledged_at = models.DateTimeField(null=True, blank=True)
+    acknowledgement_notes = models.TextField(blank=True, default="")
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "DAC8 Submission"
+        verbose_name_plural = "DAC8 Submissions"
+
+    def __str__(self):
+        return f"DAC8 {self.year} - {self.reporting_fi.name} ({self.get_status_display()})"
+
+    @property
+    def reporting_period(self):
+        return _dt.date(self.year, 12, 31)
+
+    PILL_CLASSES = {
+        "draft":                "alv-pill-neutral",
+        "closed":               "alv-pill-info",
+        "submitted_externally": "alv-pill-attn",
+        "acknowledged":         "alv-pill-good",
+        "rejected":             "alv-pill-bad",
+    }
+
+    @property
+    def pill_class(self):
+        return "alv-pill %s" % self.PILL_CLASSES.get(self.status, "alv-pill-neutral")
+
+
+class Dac8SubmissionXMLFile(models.Model):
+    """One generated CARF XML file (one per receiving country when split)."""
+    submission = models.ForeignKey(Dac8Submission, on_delete=models.CASCADE, related_name="xml_files")
+    receiving_country = models.CharField(max_length=2)
+    file = models.FileField(upload_to=dac8_xml_path)
+    generated_at = models.DateTimeField(auto_now_add=True)
+    size = models.PositiveIntegerField()
+    account_count = models.PositiveIntegerField(help_text="CryptoUsers records in the file.")
+
+    class Meta:
+        ordering = ["receiving_country"]
+        unique_together = [("submission", "receiving_country")]
+        verbose_name = "DAC8 Submission XML file"
+
+    def __str__(self):
+        return self.file.name.rsplit("/", 1)[-1]

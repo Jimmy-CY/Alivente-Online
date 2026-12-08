@@ -297,6 +297,19 @@ class ReportingFI(models.Model):
     )
 
     # ----- Contact ---------------------------------------------------------
+    # ----- RA59, 8 Dec 2026: the address split up, for DAC8 (CARF) only ----
+    # CARF needs a structured address (City at least); CRS and FATCA keep
+    # using address_free exactly as before. Filled with the form's
+    # "Split address for DAC8 Reporting" button, then checked by hand.
+    dac8_street = models.CharField(max_length=200, blank=True, default="",
+                                   help_text="Street (DAC8 only).")
+    dac8_building = models.CharField(max_length=50, blank=True, default="",
+                                     help_text="Building number or name (DAC8 only).")
+    dac8_postcode = models.CharField(max_length=20, blank=True, default="",
+                                     help_text="Post code (DAC8 only).")
+    dac8_city = models.CharField(max_length=100, blank=True, default="",
+                                 help_text="Town or city - required for DAC8.")
+
     contact = models.TextField(
         blank=True,
         default="",

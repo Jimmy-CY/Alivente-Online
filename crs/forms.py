@@ -121,6 +121,8 @@ class ReportingFIForm(forms.ModelForm):
             "name", "name_type",
             "res_country_code",
             "address_country_code", "address_type", "address_free",
+            # RA59 - DAC8 only; CRS and FATCA use address_free as before.
+            "dac8_street", "dac8_building", "dac8_postcode", "dac8_city",
             "contact",
             "is_active",
         ]
@@ -132,6 +134,10 @@ class ReportingFIForm(forms.ModelForm):
             "address_type":         forms.Select(attrs=_INPUT),
             "address_free":         forms.Textarea(attrs={**_INPUT, "rows": 3,
                                                           "placeholder": "Full address, free-text"}),
+            "dac8_street":          forms.TextInput(attrs={**_INPUT, "placeholder": "e.g. Makariou Avenue"}),
+            "dac8_building":        forms.TextInput(attrs={**_INPUT, "placeholder": "e.g. 12"}),
+            "dac8_postcode":        forms.TextInput(attrs={**_INPUT, "placeholder": "e.g. 1065"}),
+            "dac8_city":            forms.TextInput(attrs={**_INPUT, "placeholder": "e.g. Nicosia"}),
             "contact":              forms.Textarea(attrs={**_INPUT, "rows": 2,
                                                           "placeholder": "Name, email, phone of CRS contact (optional)"}),
             "is_active":            forms.CheckboxInput(attrs={"class": "form-check-input"}),
