@@ -92,8 +92,8 @@ class Dac8SubmissionStartForm(forms.Form):
                 raise forms.ValidationError("Selected IN is not a registered TIN of the chosen provider.")
             if not fi.address_is_split:
                 raise forms.ValidationError(
-                    f"{fi.name}'s address isn't split into parts yet - edit it, press 'Split address', "
-                    f"check the parts and save.")
+                    f"{fi.name}'s address has no City yet - edit it, complete the address "
+                    f"and save.")
         return cleaned
 
 

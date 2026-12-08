@@ -134,8 +134,8 @@ def check_provider(fi):
     """The provider's address must be in parts, with a City (CARF AddressFix)."""
     if not fi.address_is_split:
         raise ProviderAddressMissing(
-            f"{fi.name}'s address isn't split into parts yet - edit the provider, press 'Split address', "
-            "check the parts and save.")
+            f"{fi.name}'s address has no City yet - edit the provider, complete the address "
+            "and save.")
 
 
 def _rcasp(body, submission, rc):

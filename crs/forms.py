@@ -155,7 +155,7 @@ class ReportingFIForm(forms.ModelForm):
         # what converts an older FI to the parts.
         self.fields["addr_city"].required = True
         self.fields["addr_city"].error_messages["required"] = (
-            "Enter the city - press Split address to fill the parts from the old address.")
+            "Enter the city.")
 
     def save(self, commit=True):
         """RA60 - build the one-line address CRS and FATCA write from the parts."""
