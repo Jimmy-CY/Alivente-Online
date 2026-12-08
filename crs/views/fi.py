@@ -23,11 +23,14 @@ def _module(request):
     """RA54, 8 Dec 2026 - the list is shared by CRS and FATCA. Opened from
     FATCA it says FATCA and its Back, Add, Edit and Delete come back to
     FATCA: the pages carry ?from=fatca and the redirects honour it."""
-    return "fatca" if request.GET.get("from") == "fatca" else "crs"
+    # RA57 - and DAC8 (CARF): the same list, as its Reporting Crypto-Asset
+    # Service Providers.
+    m = request.GET.get("from")
+    return m if m in ("fatca", "dac8") else "crs"
 
 
 def _back_to_list(request):
-    return redirect("fatca:fi_list" if _module(request) == "fatca" else "crs:fi_list")
+    return redirect(_module(request) + ":fi_list")
 
 
 @login_required

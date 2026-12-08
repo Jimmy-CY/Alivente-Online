@@ -884,6 +884,8 @@ class ModuleAccessMiddleware(MiddlewareMixin):
             # RA51, 8 Dec 2026 - FATCA Reporting, CRS's sister: the same
             # permission. No trailing slash, for Wellness's reason.
             ('fatca', 'auth.can_access_crs'),
+            # RA57 - DAC8 (CARF) Reporting: the same permission again.
+            ('dac8', 'auth.can_access_crs'),
 
             # ---------- WELLNESS (WL-1, 30 Oct 2026) ----------
             # No trailing slash: the path is matched with its slash

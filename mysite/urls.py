@@ -80,6 +80,7 @@ urlpatterns = [
     path('', include('pages.urls')),
     path("crs/", include("crs.urls")),
     path("fatca/", include("fatca.urls")),   # RA51 - FATCA Reporting
+    path("dac8/", include("dac8.urls")),     # RA57 - DAC8 (CARF) Reporting
     # RA19, 23 Nov 2026 - Property Acquisitions, under Property Operations.
     path("acquisitions/", include("acquisitions.urls")),
     # WL-1, 30 Oct 2026 - Wellness. wellness/app/ (the installable-app

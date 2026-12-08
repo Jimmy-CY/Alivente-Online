@@ -1,0 +1,83 @@
+<!--
+  ===========================================================================
+  ALIVENTE ONLINE - HELP CONTENT: DAC8 (CARF) REPORTING MODULE (RA57, 8 Dec 2026)
+  ===========================================================================
+  The third Compliance module, laid out as CRS and FATCA:
+
+    1. DAC8 (CARF) Landing / Summary     slug: dac8
+    2. DAC8 Country Configurations       slug: dac8_country_configurations
+
+  Parsed by pages/services/help_renderer.py. Restart Django to pick up edits.
+  ===========================================================================
+-->
+
+<!-- ======= DAC8 (CARF) LANDING / SUMMARY ======= -->
+<section data-module-slug="dac8"
+         data-module-group="Personal"
+         data-module-permission="can_access_crs"
+         data-module-name="DAC8 (CARF) Reporting"
+         data-module-icon="fa-coins"
+         data-module-category="Personal"
+         data-module-subtitle="Produce crypto-asset reports (OECD CARF XML Schema) for Reporting Crypto-Asset Service Providers under DAC8">
+
+  <article data-tab-slug="dac8-overview"
+           data-tab-name="Overview"
+           data-tab-icon="fa-info-circle">
+    <h6 style="font-weight:700; color:#2c3e50; margin-bottom:16px; border-bottom:2px solid #2b6cb0; padding-bottom:6px;"><i class="fas fa-coins" style="color:#2b6cb0;"></i> What is the DAC8 (CARF) Reporting module?</h6>
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">DAC8 is the EU&rsquo;s version of the OECD <strong>Crypto-Asset Reporting Framework (CARF)</strong>. From 1 January 2026, <strong>Reporting Crypto-Asset Service Providers</strong> (RCASPs &mdash; crypto exchanges, brokers and other MiCA-licensed providers) collect details of their users and report each user&rsquo;s crypto-asset transactions for the year to the tax authority, which passes them to the users&rsquo; countries. In Cyprus the first report covers 2026 and is due by <strong>30 June 2027</strong>. The module works like CRS and FATCA, with the same screens.</p>
+    <h6 style="font-weight:600; color:#2c3e50; margin-bottom:10px;">How it differs from CRS</h6>
+    <ul style="font-size:13px; color:#2c3e50; line-height:1.8; padding-left:18px;">
+      <li><strong>Who reports</strong> &mdash; a crypto-asset service provider, not a bank or fund. It says how it is linked to the country (its <em>nexus</em>: tax residence, incorporation, management, place of business, branch, authorisation).</li>
+      <li><strong>What is reported</strong> &mdash; not balances, but each user&rsquo;s transactions <strong>totalled for the year per crypto-asset</strong>: crypto to crypto, crypto to fiat, transfers in and out (with the reason &mdash; airdrop, staking, mining, loan&hellip;), transfers to outside wallets and large retail payments. Each total has the number of transactions, the fiat amount and the number of units.</li>
+      <li><strong>Addresses are structured</strong> &mdash; city at least, with street and postcode; a one-line address alone is not enough.</li>
+      <li><strong>Individuals need a date of birth and a TIN</strong> (a TIN can be marked unknown).</li>
+    </ul>
+    <div style="background:#fff3cd; border:1px solid #ffc107; border-radius:8px; padding:14px; font-size:13px;">
+      <i class="fas fa-exclamation-triangle" style="color:#856404;"></i>
+      <strong style="color:#856404;"> Being built in stages:</strong>
+      <span style="color:#856404;"> RA57 brings the module, its Country Configurations (Cyprus) and the providers list. The workbooks come in RA58 and Submissions (checks and the XML) in RA59 &mdash; until then those tiles are greyed out. The Cyprus Tax Department has not yet published its submission system and technical rules; the module follows the OECD schema it publishes and will follow its rules once they are out.</span>
+    </div>
+  </article>
+
+  <article data-tab-slug="dac8-providers"
+           data-tab-name="Service Providers"
+           data-tab-icon="fa-university">
+    <h6 style="font-weight:700; color:#2c3e50; margin-bottom:16px; border-bottom:2px solid #2b6cb0; padding-bottom:6px;"><i class="fas fa-university" style="color:#2b6cb0;"></i> One list for CRS, FATCA and DAC8</h6>
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">The <strong>Reporting Crypto-Asset Service Providers</strong> tile opens the shared Reporting FI list, titled for DAC8 &mdash; its Back, Add, Edit and Delete all come back to DAC8. A company can be a CRS or FATCA reporter, a crypto provider, or both; set it up once.</p>
+  </article>
+
+  <article data-tab-slug="dac8-permissions"
+           data-tab-name="Permissions"
+           data-tab-icon="fa-key">
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">DAC8 uses the CRS permissions: <strong>can_access_crs</strong> opens the pages; <strong>can_edit_crs</strong> is needed to add, edit or delete.</p>
+  </article>
+</section>
+
+
+<!-- ======= DAC8 COUNTRY CONFIGURATIONS ======= -->
+<section data-module-slug="dac8_country_configurations"
+         data-module-group="Personal"
+         data-module-parent="dac8"
+         data-module-permission="can_access_crs"
+         data-module-name="DAC8 Country Configurations"
+         data-module-icon="fa-globe-europe"
+         data-module-category="DAC8 (CARF) Reporting"
+         data-module-subtitle="One row per country a crypto-asset service provider reports to - the schema, the file layout and the identifiers">
+
+  <article data-tab-slug="dcc-overview"
+           data-tab-name="Overview"
+           data-tab-icon="fa-info-circle">
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">The same screen as CRS&rsquo;s Country Configurations. Each row says which CARF XML Schema version is written, whether there is one file per receiving country (<strong>Split by Residence</strong>, as Cyprus does for CRS) or one combined file, where the file goes, the reference-ID and file-name templates, the deadline and the authority&rsquo;s notes. The eye icon shows all of it; add, edit and delete need write access.</p>
+  </article>
+
+  <article data-tab-slug="dcc-fields"
+           data-tab-name="The Fields"
+           data-tab-icon="fa-list">
+    <ul style="font-size:13px; color:#2c3e50; line-height:1.8; padding-left:18px;">
+      <li><strong>CARF XML Schema Version</strong> &mdash; 1.4, the OECD schema the Cyprus Tax Department publishes.</li>
+      <li><strong>Receiving Country Strategy</strong> &mdash; Split by Residence (one file per country the users live in) or Combined Domestic File.</li>
+      <li><strong>Files Go To</strong> &mdash; where the provider sends the file.</li>
+      <li>Everything else &mdash; reference IDs, file name, currency, decimals, deadline, notes &mdash; as CRS (see CRS Country Configurations &rarr; The Fields).</li>
+    </ul>
+  </article>
+</section>
