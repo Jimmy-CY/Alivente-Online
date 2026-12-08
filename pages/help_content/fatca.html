@@ -1,0 +1,103 @@
+<!--
+  ===========================================================================
+  ALIVENTE ONLINE — HELP CONTENT: FATCA REPORTING MODULE (RA51, 8 Dec 2026)
+  ===========================================================================
+  The sister of CRS (pages/help_content/crs.html), same layout:
+
+    1. FATCA Landing / Summary          slug: fatca
+    2. FATCA Country Configurations     slug: fatca_country_configurations
+
+  Parsed by pages/services/help_renderer.py. Restart Django to pick up edits.
+  ===========================================================================
+-->
+
+<!-- ======= FATCA LANDING / SUMMARY ======= -->
+<section data-module-slug="fatca"
+         data-module-group="Personal"
+         data-module-permission="can_access_crs"
+         data-module-name="FATCA Reporting"
+         data-module-icon="fa-flag-usa"
+         data-module-category="Personal"
+         data-module-subtitle="Produce FATCA XML (IRS Schema v2.0.1) for the US accounts held by a Reporting Financial Institution">
+
+  <article data-tab-slug="fatca-overview"
+           data-tab-name="Overview"
+           data-tab-icon="fa-info-circle">
+    <div style="display:flex; align-items:flex-start; gap:16px; margin-bottom:24px;">
+      <div style="width:50px; height:50px; border-radius:12px; background:#2b6cb0; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+        <i class="fas fa-flag-usa" style="color:white; font-size:22px;"></i>
+      </div>
+      <div>
+        <h5 style="font-weight:700; color:#2c3e50; margin-bottom:6px;">What is the FATCA Reporting module?</h5>
+        <p style="color:#6c757d; font-size:14px; line-height:1.7;">FATCA (the US Foreign Account Tax Compliance Act) is CRS&rsquo;s American counterpart: a Financial Institution reports the accounts of <strong>US persons</strong>. This module works exactly like CRS Reporting &mdash; the same screens, the same steps &mdash; and produces the XML in the IRS&rsquo;s <strong>FATCA XML Schema v2.0.1</strong>.</p>
+      </div>
+    </div>
+
+    <p style="font-size:14px; color:#6c757d; line-height:1.7;">Cyprus has a <strong>Model 1</strong> agreement with the US: a Cyprus FI does not send anything to the IRS itself. It uploads the XML to the <strong>Cyprus Tax Department</strong>, which passes it to the IRS &mdash; the same route as CRS. Your client FIs send you their completed workbook; you produce the XML here and send it to them; they upload it.</p>
+
+    <h6 style="font-weight:700; color:#2c3e50; margin:20px 0 14px; border-bottom:2px solid #2b6cb0; padding-bottom:6px;"><i class="fas fa-star" style="color:#2b6cb0;"></i> How it differs from CRS</h6>
+    <ul style="line-height:1.8; font-size:13px; color:#6c757d;">
+      <li><strong>Who is reported</strong> &mdash; US citizens and residents, and passive entities with US substantial owners (CRS reports everyone else).</li>
+      <li><strong>The FI is identified by its GIIN</strong> &mdash; the 19-character number the IRS issues (XXXXXX.XXXXX.XX.XXX).</li>
+      <li><strong>A US TIN is required</strong> for every US account holder: 9 digits, or a placeholder code the tax authority accepts when it could not be obtained.</li>
+      <li><strong>Substantial owners</strong> take the place of CRS&rsquo;s controlling persons; the codes are FATCA&rsquo;s (FATCA1&ndash;4, FATCA101&ndash;106, FATCA501&ndash;504).</li>
+    </ul>
+
+    <div style="background:#fff3cd; border:1px solid #ffc107; border-radius:8px; padding:14px; font-size:13px;">
+      <i class="fas fa-exclamation-triangle" style="color:#856404;"></i>
+      <strong style="color:#856404;"> Being built in stages:</strong>
+      <span style="color:#856404;"> RA51 brings the module and its Country Configurations (Cyprus). The GIIN on the Reporting FIs and the FATCA workbooks come in RA52; reading the workbook, the checks and the XML in RA53; submissions in RA54. Until then those tiles show when they arrive.</span>
+    </div>
+  </article>
+
+  <article data-tab-slug="fatca-fis"
+           data-tab-name="Reporting FIs"
+           data-tab-icon="fa-university">
+    <h6 style="font-weight:700; color:#2c3e50; margin-bottom:16px; border-bottom:2px solid #2b6cb0; padding-bottom:6px;"><i class="fas fa-university" style="color:#2b6cb0;"></i> One list of FIs for CRS and FATCA</h6>
+    <p style="font-size:14px; color:#6c757d; line-height:1.7;">The Reporting Financial Institutions are shared: the <strong>Reporting Financial Institutions</strong> tile opens the same list as in CRS Reporting. An FI is set up once and used by CRS, by FATCA, or by both. An FI used only for CRS never needs a GIIN; one used for FATCA must have one (from RA52, when the GIIN is added to the list).</p>
+  </article>
+
+  <article data-tab-slug="fatca-permissions"
+           data-tab-name="Permissions"
+           data-tab-icon="fa-key">
+    <h6 style="font-weight:700; color:#2c3e50; margin-bottom:16px; border-bottom:2px solid #2b6cb0; padding-bottom:6px;"><i class="fas fa-key" style="color:#2b6cb0;"></i> Who can do what</h6>
+    <p style="font-size:14px; color:#6c757d; margin-bottom:18px;">FATCA uses the CRS permissions &mdash; it is the same compliance work. <strong>can_access_crs</strong> opens the FATCA pages; <strong>can_edit_crs</strong> is needed to add, edit or delete. Superusers can do everything, as elsewhere.</p>
+  </article>
+</section>
+
+
+<!-- ======= FATCA COUNTRY CONFIGURATIONS ======= -->
+<section data-module-slug="fatca_country_configurations"
+         data-module-group="Personal"
+         data-module-parent="fatca"
+         data-module-permission="can_access_crs"
+         data-module-name="FATCA Country Configurations"
+         data-module-icon="fa-globe-americas"
+         data-module-category="FATCA Reporting"
+         data-module-subtitle="One row per country an FI reports FATCA from - the authority, the schema and the identifiers">
+
+  <article data-tab-slug="fcc-overview"
+           data-tab-name="Overview"
+           data-tab-icon="fa-info-circle">
+    <h6 style="font-weight:700; color:#2c3e50; margin-bottom:16px; border-bottom:2px solid #2b6cb0; padding-bottom:6px;"><i class="fas fa-globe-americas" style="color:#2b6cb0;"></i> What is a FATCA Country Configuration?</h6>
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">One row per country a Reporting FI files FATCA from &mdash; the same screen as CRS&rsquo;s Country Configurations. Each row says which schema version is written, where the file goes, the templates for the reference IDs and the file name, the deadline and the authority&rsquo;s own rules. The eye icon opens all of it; add, edit and delete need write access.</p>
+    <div class="alert alert-info" style="border-left:4px solid #2b6cb0;">
+      <i class="fas fa-seedling"></i> <strong>Cyprus only, to start.</strong> Cyprus is set up by the seed command (<code>python manage.py fatca_seed_countries</code>, a dry run until you add <code>--apply</code>). Add another country here when an FI files from it.
+    </div>
+  </article>
+
+  <article data-tab-slug="fcc-fields"
+           data-tab-name="The Fields"
+           data-tab-icon="fa-list">
+    <h6 style="font-weight:700; color:#2c3e50; margin-bottom:16px; border-bottom:2px solid #2b6cb0; padding-bottom:6px;"><i class="fas fa-list" style="color:#2b6cb0;"></i> FATCA&rsquo;s own fields</h6>
+    <p style="font-size:13px; color:#6c757d; margin-bottom:12px;">Everything else is as in CRS (see CRS Country Configurations &rarr; The Fields). FATCA adds a <strong>FATCA Rules</strong> section in place of CRS&rsquo;s Receiving Country Strategy &mdash; a FATCA file always goes to the US.</p>
+    <ul style="line-height:1.8; font-size:13px; color:#6c757d;">
+      <li><strong>FATCA XML Schema Version</strong> &mdash; 2.0.1 (the IRS&rsquo;s current version, since 6 October 2025) or 2.0.</li>
+      <li><strong>IGA Model</strong> &mdash; Model 1: the FI files with its own tax authority, which passes the file to the IRS (Cyprus). Model 2, or no agreement: the FI files with the IRS itself.</li>
+      <li><strong>Files Go To</strong> &mdash; who the FI uploads the XML to, e.g. Cyprus Tax Department.</li>
+      <li><strong>Placeholder TINs</strong> &mdash; the 9-digit codes the authority accepts in the US TIN field when a TIN could not be obtained (the IRS codes of Notice 2023-11). Empty until confirmed; each must be 9 digits.</li>
+      <li><strong>TIN Regex</strong> &mdash; a US TIN is 9 digits.</li>
+      <li><strong>Reference ID templates</strong> &mdash; as CRS, with one more token: <code>[GIIN]</code>, the FI&rsquo;s GIIN. The MessageRefId must be unique across every file ever sent.</li>
+    </ul>
+  </article>
+</section>

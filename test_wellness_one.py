@@ -195,8 +195,9 @@ per = code_only(read(J(TPL, 'personal.html')))
 ok("{% if perms_map.wellness %}" in per
    and "{% url 'wellness:today' %}" in per,
    'Personal has the fourth tile, behind the permission')
-ok(per.count('class="admin-btn btn-personal"') == 5,
-   '  four tiles on the Personal tab, CRS on Compliance', per.count(
+# RA51, 8 Dec 2026 - and FATCA beside CRS on Compliance: six in all.
+ok(per.count('class="admin-btn btn-personal"') == 6,
+   '  four tiles on the Personal tab, CRS and FATCA on Compliance', per.count(
        'class="admin-btn btn-personal"'))
 ok("'wellness':     request.user.has_perm('auth.can_access_wellness')" in
    read(J(ROOT, 'pages', 'views', 'administration.py')),

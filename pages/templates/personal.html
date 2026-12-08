@@ -115,6 +115,13 @@
         <i class="fas fa-landmark"></i>
         <h6>CRS Reporting</h6>
       </a>
+
+      <!-- FATCA Reporting - RA51, 8 Dec 2026: the sister of CRS, same
+           permission (the same compliance work), US accounts. -->
+      <a href="{% url 'fatca:index' %}" class="admin-btn btn-personal">
+        <i class="fas fa-flag-usa"></i>
+        <h6>FATCA Reporting</h6>
+      </a>
       {% endif %}
 
     </div>

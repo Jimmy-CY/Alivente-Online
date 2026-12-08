@@ -1756,6 +1756,8 @@ ROUNDS = [
     '.bak_ra49',
     # RA50, 7 Dec 2026 - Travel: a longer visit makes room after it on the itinerary (with Undo); Your day per-day times hidden on the phone unless chosen.
     '.bak_ra50',
+    # RA51, 8 Dec 2026 - FATCA Reporting, the foundation: the fatca app, its Country Configurations (Cyprus seed), the Compliance tile, Help.
+    '.bak_ra51',
 ]
 
 

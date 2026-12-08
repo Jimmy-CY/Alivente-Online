@@ -881,6 +881,9 @@ class ModuleAccessMiddleware(MiddlewareMixin):
 
             # ---------- CRS REPORTING ----------
             ('crs/', 'auth.can_access_crs'),
+            # RA51, 8 Dec 2026 - FATCA Reporting, CRS's sister: the same
+            # permission. No trailing slash, for Wellness's reason.
+            ('fatca', 'auth.can_access_crs'),
 
             # ---------- WELLNESS (WL-1, 30 Oct 2026) ----------
             # No trailing slash: the path is matched with its slash

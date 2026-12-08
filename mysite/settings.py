@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "pages",
     "crs",
+    "fatca",          # RA51 - FATCA Reporting, the sister of crs
     # WL-1, 30 Oct 2026 - Wellness: its own app, outside the house standard.
     "wellness",
     # TR-1, 15 Nov 2026 - Travel: its own app, like Wellness.
