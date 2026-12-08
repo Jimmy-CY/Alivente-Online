@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 {% load help_modal_tags %}
-{# RA57, 8 Dec 2026 - DAC8 (CARF) Reporting home: a copy of crs/index.html (same tiles, same look). The providers are the shared CRS/FATCA list; Workbooks open in RA58, Submissions in RA59. #}
+{# RA57, 8 Dec 2026 - DAC8 (CARF) Reporting home: a copy of crs/index.html (same tiles, same look). The providers are the shared CRS/FATCA list; RA58: Workbooks opens (the CRS window and Column Guide, with the DAC8 workbooks); Submissions in RA59. #}
 
 {% block title %}DAC8 (CARF) Reporting{% endblock %}
 
@@ -48,16 +48,69 @@
         <span class="crs-count">Coming in RA59</span>
       </div>
 
-      <!-- Workbooks - RA58 -->
-      <div class="crs-btn coming-soon" aria-disabled="true">
+      <!-- Workbooks (RA58): blank, sample and the column guide -->
+      <button type="button" class="crs-btn" data-toggle="modal" data-target="#dac8WorkbooksModal">
         <i class="fas fa-file-excel"></i>
         <h6>Workbooks</h6>
-        <span class="crs-count">Coming in RA58</span>
-      </div>
+        <span class="crs-count">Blank, sample, column guide</span>
+      </button>
 
     </div>
   </div>
 </div>
+
+<!-- Workbooks Modal (RA58): a copy of the CRS one, for DAC8 (CARF) -->
+<div class="modal fade" id="dac8WorkbooksModal" tabindex="-1" role="dialog" aria-labelledby="dac8WorkbooksTitle">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header alv-modal-head">
+        <h5 class="modal-title" id="dac8WorkbooksTitle">
+          <i class="fas fa-file-excel"></i> Workbooks
+        </h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
+          <span>&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="crs-wb-row">
+          <i class="fas fa-file-excel crs-wb-icon"></i>
+          <div class="crs-wb-text">
+            <strong>Blank Workbook</strong>
+            <small>Template v1 (CARF XML Schema v1.4). Empty Individual, Entity and Transactions sheets with all the drop-downs. Send it to each crypto-asset service provider to fill in.</small>
+          </div>
+          <a href="{% url 'dac8:download_template' %}" class="btn action-primary" aria-label="Download the blank workbook">
+            <i class="fas fa-download"></i> Download
+          </a>
+        </div>
+        <div class="crs-wb-row">
+          <i class="fas fa-file-excel crs-wb-icon"></i>
+          <div class="crs-wb-text">
+            <strong>Sample Workbook</strong>
+            <small>The same template filled with dummy data: individuals (full details, no TIN, extra address details), entities (a company with two controlling persons, a trust) and their transactions (bought and sold for euros, staking income, a crypto swap, a transfer to another provider, an unhosted wallet, an airdrop, retail payments). Column A names each scenario.</small>
+          </div>
+          <a href="{% url 'dac8:download_sample' %}" class="btn action-primary" aria-label="Download the sample workbook">
+            <i class="fas fa-download"></i> Download
+          </a>
+        </div>
+        <div class="crs-wb-row">
+          <i class="fas fa-table crs-wb-icon"></i>
+          <div class="crs-wb-text">
+            <strong>Column Guide</strong>
+            <small>Every column explained: what to enter, whether it&rsquo;s required, what is accepted and tidied for you, and what fails. Check a workbook against it before you upload.</small>
+          </div>
+          <button type="button" class="btn action-primary" id="dac8OpenColumnGuide" aria-label="Open the column guide">
+            <i class="fas fa-table"></i> Open
+          </button>
+        </div>
+        <p class="crs-wb-note">The sample is for reference only &mdash; don&rsquo;t upload it as a real submission. Its people, TINs and references are made up.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn action-secondary" data-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 
 <style>
 
@@ -188,6 +241,21 @@
   }
 </style>
 
+
+{% include "crs/_column_guide.html" %}
+<script>
+  // RA41/RA52 - from the Workbooks window to the Column Guide: close one, then open
+  // the other, so Bootstrap never has two open at once.
+  (function () {
+    var b = document.getElementById('dac8OpenColumnGuide');
+    if (!b || !window.jQuery) { return; }
+    b.addEventListener('click', function () {
+      jQuery('#dac8WorkbooksModal').one('hidden.bs.modal', function () {
+        jQuery('#crsColumnGuideModal').modal('show');
+      }).modal('hide');
+    });
+  })();
+</script>
 
 {% render_help_modal "dac8" %}
 

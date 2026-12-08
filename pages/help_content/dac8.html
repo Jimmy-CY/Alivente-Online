@@ -35,7 +35,7 @@
     <div style="background:#fff3cd; border:1px solid #ffc107; border-radius:8px; padding:14px; font-size:13px;">
       <i class="fas fa-exclamation-triangle" style="color:#856404;"></i>
       <strong style="color:#856404;"> Being built in stages:</strong>
-      <span style="color:#856404;"> RA57 brings the module, its Country Configurations (Cyprus) and the providers list. The workbooks come in RA58 and Submissions (checks and the XML) in RA59 &mdash; until then those tiles are greyed out. The Cyprus Tax Department has not yet published its submission system and technical rules; the module follows the OECD schema it publishes and will follow its rules once they are out.</span>
+      <span style="color:#856404;"> RA57 brought the module, its Country Configurations (Cyprus) and the providers list; RA58 the workbooks. Submissions (checks and the XML) come in RA59 &mdash; until then that tile is greyed out. The Cyprus Tax Department has not yet published its submission system and technical rules; the module follows the OECD schema it publishes and will follow its rules once they are out.</span>
     </div>
   </article>
 
@@ -44,6 +44,29 @@
            data-tab-icon="fa-university">
     <h6 style="font-weight:700; color:#2c3e50; margin-bottom:16px; border-bottom:2px solid #2b6cb0; padding-bottom:6px;"><i class="fas fa-university" style="color:#2b6cb0;"></i> One list for CRS, FATCA and DAC8</h6>
     <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">The <strong>Reporting Crypto-Asset Service Providers</strong> tile opens the shared Reporting FI list, titled for DAC8 &mdash; its Back, Add, Edit and Delete all come back to DAC8. A company can be a CRS or FATCA reporter, a crypto provider, or both; set it up once.</p>
+  </article>
+
+  <article data-tab-slug="dac8-workbooks"
+           data-tab-name="Workbooks"
+           data-tab-icon="fa-file-excel">
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">The <strong>Workbooks</strong> tile works as in CRS and FATCA: the blank workbook, the sample and the Column Guide. Both are <strong>DAC8 (CARF) template v1</strong>, for the OECD CARF XML Schema v1.4, in the same look &mdash; coloured headings, drop-downs, column A for notes, data from row 4.</p>
+    <h6 style="font-weight:600; color:#2c3e50; margin-bottom:10px;"><i class="fas fa-th-list" style="color:#2b6cb0;"></i> Three sheets</h6>
+    <ul style="font-size:13px; color:#2c3e50; line-height:1.8; padding-left:18px; margin-bottom:14px;">
+      <li><strong>Individual</strong> &mdash; one row per user: User Reference (the provider&rsquo;s own customer number, which joins the user to their transactions and is not reported), name, tax residence, nationality, TIN or <strong>TIN Unknown</strong>, date of birth (required), birth city and country, and a structured address with the <strong>city required</strong>.</li>
+      <li><strong>Entity</strong> &mdash; as CRS&rsquo;s Organisation sheet: the entity, then its <strong>controlling persons</strong>; further persons go on the rows under it with the same User Reference. Up to two roles each, in plain words (e.g. Trust &ndash; settlor).</li>
+      <li><strong>Transactions</strong> &mdash; one row per user, crypto-asset and <strong>kind of transaction</strong>, with the year&rsquo;s totals: number of transactions, fiat amount, currency, number of units (up to 6 decimals) and, where there was no market price, how it was valued.</li>
+    </ul>
+    <h6 style="font-weight:600; color:#2c3e50; margin-bottom:10px;"><i class="fas fa-exchange-alt" style="color:#2b6cb0;"></i> Kinds of transaction</h6>
+    <ul style="font-size:13px; color:#2c3e50; line-height:1.8; padding-left:18px; margin-bottom:14px;">
+      <li><strong>Acquired / Disposed of against fiat</strong> &mdash; bought or sold for money; the amount is what was paid or received.</li>
+      <li><strong>Acquired / Disposed of against crypto</strong> &mdash; a swap: one row for each side.</li>
+      <li><strong>Transfer in / Transfer out</strong> &mdash; the <strong>Sub-type</strong> (why) is required: airdrop, staking income, mining income, crypto loan, from or to another provider, goods or services, collateral, other, or unknown.</li>
+      <li><strong>Transfer to unhosted wallet</strong> &mdash; to a wallet not known to belong to a provider or financial institution.</li>
+      <li><strong>Retail payment</strong> &mdash; payments for goods or services over USD 50,000.</li>
+    </ul>
+    <div class="alert alert-info" style="border-left:4px solid #2b6cb0; font-size:13px;">
+      <i class="fas fa-info-circle"></i> Uploading the workbook and its checks come with Submissions in RA59. The Column Guide already lists what each column accepts and what will fail.
+    </div>
   </article>
 
   <article data-tab-slug="dac8-permissions"
