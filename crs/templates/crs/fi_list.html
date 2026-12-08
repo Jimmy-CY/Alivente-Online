@@ -2,18 +2,19 @@
 {% load static %}
 {% load help_modal_tags %}
 
-{% block title %}CRS — Reporting Financial Institutions{% endblock %}
+{% block title %}{% if module == "fatca" %}FATCA{% else %}CRS{% endif %} — Reporting Financial Institutions{% endblock %}
 
 {% block content %}
 
-<h2 class="page-title-h2">CRS REPORTING FINANCIAL INSTITUTIONS</h2>
+{% comment %}RA54, 8 Dec 2026 - one list for CRS and FATCA; opened from FATCA (module "fatca", /fatca/fis/) it says FATCA and every link comes back to FATCA.{% endcomment %}
+<h2 class="page-title-h2">{% if module == "fatca" %}FATCA{% else %}CRS{% endif %} REPORTING FINANCIAL INSTITUTIONS</h2>
 <br/>
 
 
 <!-- Action Buttons -->
 <div class="page-action-buttons">
   {% if perms.auth.can_edit_crs %}
-  <a href="{% url 'crs:fi_add' %}" class="btn action-primary" role="button">
+  <a href="{% url 'crs:fi_add' %}{% if module == "fatca" %}?from=fatca{% endif %}" class="btn action-primary" role="button">
     <i class="fas fa-plus"></i> Add Reporting FI
   </a>
   {% endif %}
@@ -21,7 +22,7 @@
         data-toggle="modal" data-target="#crs_reporting_fisHelpModal" aria-label="Help">
     <i class="fas fa-question-circle"></i> Help
   </button>
-  <a href="{% url 'crs:index' %}" class="btn action-back" role="button" aria-label="Back to CRS landing">
+  <a href="{% if module == "fatca" %}{% url 'fatca:index' %}{% else %}{% url 'crs:index' %}{% endif %}" class="btn action-back" role="button" aria-label="Back">
     <i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span>
   </a>
 </div>
@@ -86,7 +87,7 @@
                 <i class="fas fa-eye"></i>
               </button>
               {% if perms.auth.can_edit_crs %}
-                <a href="{% url 'crs:fi_edit' fi.pk %}"
+                <a href="{% url 'crs:fi_edit' fi.pk %}{% if module == "fatca" %}?from=fatca{% endif %}"
                    class="icon-action-btn icon-edit" title="Edit Reporting FI">
                   <i class="fas fa-pencil-alt"></i>
                 </a>
@@ -112,7 +113,7 @@
               <span class="mobile-action-label">View</span>
             </button>
             {% if perms.auth.can_edit_crs %}
-              <a href="{% url 'crs:fi_edit' fi.pk %}" class="mobile-action-btn">
+              <a href="{% url 'crs:fi_edit' fi.pk %}{% if module == "fatca" %}?from=fatca{% endif %}" class="mobile-action-btn">
                 <i class="fas fa-pencil-alt mobile-action-icon icon-color-edit"></i>
                 <span class="mobile-action-label">Edit</span>
               </a>
@@ -305,7 +306,7 @@
 <script>
   function confirmFIDelete(pk, label) {
     document.getElementById('deleteFILabel').textContent = label;
-    document.getElementById('deleteFIForm').action = `/crs/fis/${pk}/delete/`;
+    document.getElementById('deleteFIForm').action = `/crs/fis/${pk}/delete/{% if module == "fatca" %}?from=fatca{% endif %}`;
     $('#deleteFIModal').modal('show');
   }
 </script>

@@ -13,6 +13,8 @@ urlpatterns = [
     path("countries/<int:pk>/edit/",   views.country_edit,   name="country_edit"),
     path("countries/<int:pk>/delete/", views.country_delete, name="country_delete"),
     # RA52 - the workbooks, built on request from fatca.services.workbook.
+    # RA54 - the shared Reporting FI list, as FATCA's (title and links say FATCA).
+    path("fis/",                       views.fi_list,           name="fi_list"),
     path("workbooks/blank/",           views.download_template, name="download_template"),
     path("workbooks/sample/",          views.download_sample,   name="download_sample"),
     # RA53 - Submissions: the CRS routes, for FATCA (no header Save - it is fixed).

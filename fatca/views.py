@@ -51,6 +51,14 @@ def index(request):
     })
 
 
+@login_required
+@permission_required('auth.can_access_crs', raise_exception=True)
+def fi_list(request):
+    """RA54 - the Reporting FI list (crs.views.fi), opened from FATCA."""
+    from crs.views.fi import fi_list as crs_fi_list
+    return crs_fi_list(request, module="fatca")
+
+
 def _workbook_response(sample, filename):
     resp = HttpResponse(workbook.build(sample=sample), content_type=_XLSX)
     resp["Content-Disposition"] = 'attachment; filename="%s"' % filename

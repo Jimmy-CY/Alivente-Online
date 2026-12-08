@@ -19,9 +19,20 @@ from crs.forms import ReportingFIForm, ReportingFIINFormSet
 from crs.models import ReportingFI
 
 
+def _module(request):
+    """RA54, 8 Dec 2026 - the list is shared by CRS and FATCA. Opened from
+    FATCA it says FATCA and its Back, Add, Edit and Delete come back to
+    FATCA: the pages carry ?from=fatca and the redirects honour it."""
+    return "fatca" if request.GET.get("from") == "fatca" else "crs"
+
+
+def _back_to_list(request):
+    return redirect("fatca:fi_list" if _module(request) == "fatca" else "crs:fi_list")
+
+
 @login_required
 @permission_required('auth.can_access_crs', raise_exception=True)
-def fi_list(request):
+def fi_list(request, module="crs"):
     """List all ReportingFI rows with IN counts.
 
     RA52, 8 Dec 2026 - and each FI's GIIN (its IN of type GIIN), for the
@@ -33,7 +44,7 @@ def fi_list(request):
                   giin=Max("ins__in_value", filter=Q(ins__in_type="GIIN")))
         .order_by("name")
     )
-    return render(request, "crs/fi_list.html", {"fis": fis})
+    return render(request, "crs/fi_list.html", {"fis": fis, "module": module})
 
 
 @login_required
@@ -49,7 +60,7 @@ def fi_add(request):
                 formset.instance = fi_obj
                 formset.save()
             messages.success(request, f"Reporting FI '{fi_obj.name}' added.")
-            return redirect("crs:fi_list")
+            return _back_to_list(request)
     else:
         form = ReportingFIForm()
         formset = ReportingFIINFormSet(prefix="ins")
@@ -58,6 +69,7 @@ def fi_add(request):
         "formset": formset,
         "mode": "add",
         "title": "Add Reporting FI",
+        "module": _module(request),
     })
 
 
@@ -74,7 +86,7 @@ def fi_edit(request, pk):
                 form.save()
                 formset.save()
             messages.success(request, f"Reporting FI '{fi_obj.name}' updated.")
-            return redirect("crs:fi_list")
+            return _back_to_list(request)
     else:
         form = ReportingFIForm(instance=fi_obj)
         formset = ReportingFIINFormSet(instance=fi_obj, prefix="ins")
@@ -84,6 +96,7 @@ def fi_edit(request, pk):
         "mode": "edit",
         "fi": fi_obj,
         "title": f"Edit {fi_obj.name}",
+        "module": _module(request),
     })
 
 
@@ -105,4 +118,4 @@ def fi_delete(request, pk):
             f"Cannot delete '{name}' — {n} submission(s) reference it. "
             f"Delete or reassign those submissions first."
         )
-    return redirect("crs:fi_list")
+    return _back_to_list(request)
