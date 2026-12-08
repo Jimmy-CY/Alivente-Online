@@ -124,3 +124,116 @@ class FatcaCountryConfiguration(models.Model):
         """The placeholder codes as a list of 9-digit strings."""
         return [c.strip() for c in (self.placeholder_tins or "").replace("\n", ",").split(",")
                 if c.strip()]
+
+
+# ===========================================================================
+# RA53, 8 Dec 2026 - FATCA Submissions: a copy of crs.Submission and
+# crs.SubmissionXMLFile, for FATCA. One FI x one country x one year, one
+# file (FATCA files always go to the US). Account data is never stored as
+# rows: it lives in the uploaded workbook while the draft is open and in
+# the XML; closing the submission deletes both, as CRS does.
+# ===========================================================================
+from django.conf import settings                                    # noqa: E402
+
+FATCA_DOC_TYPE_CHOICES = [
+    ("FATCA1", "FATCA1 - New Data"),
+    ("FATCA2", "FATCA2 - Corrected Data"),
+    ("FATCA3", "FATCA3 - Void Data"),
+    ("FATCA4", "FATCA4 - Amended Data"),
+]
+FATCA_STATUS_CHOICES = [
+    ("draft",                "Draft"),
+    ("closed",               "Closed"),
+    ("submitted_externally", "Submitted Externally"),
+    ("acknowledged",         "Acknowledged"),
+    ("rejected",             "Rejected"),
+]
+
+
+def fatca_excel_path(instance, filename):
+    """Temporary home of the uploaded workbook; deleted when closed."""
+    return f"fatca/submissions/{instance.id or 'new'}/temp/{filename}"
+
+
+def fatca_xml_path(instance, filename):
+    return f"fatca/submissions/{instance.submission_id or 'new'}/xml/{filename}"
+
+
+class FatcaSubmission(models.Model):
+    """One FATCA submission: FI x country x year. As crs.Submission."""
+
+    reporting_fi = models.ForeignKey(
+        "crs.ReportingFI", on_delete=models.PROTECT, related_name="fatca_submissions")
+    country_config = models.ForeignKey(
+        FatcaCountryConfiguration, on_delete=models.PROTECT, related_name="submissions")
+    year = models.PositiveSmallIntegerField(help_text="Reporting year; ReportingPeriod is 31 Dec.")
+    sending_company_in = models.CharField(
+        max_length=200,
+        help_text="The FI's GIIN, frozen when the draft is created (SendingCompanyIN).")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="fatca_submissions")
+    schema_version = models.CharField(max_length=10, blank=True, default="")
+    is_nil_return = models.BooleanField(
+        default=False, help_text="No US accounts this year: a NilReport, no workbook.")
+
+    transmitting_country = models.CharField(max_length=2, help_text="The FI's country.")
+    receiving_country = models.CharField(max_length=2, default="US",
+                                         help_text="Always US for FATCA.")
+    document_type = models.CharField(max_length=10, choices=FATCA_DOC_TYPE_CHOICES, default="FATCA1")
+    message_type = models.CharField(max_length=10, default="FATCA")
+    message_ref_id = models.CharField(max_length=170, unique=True)
+    corr_message_ref_id = models.CharField(max_length=170, blank=True, default="")
+    warning = models.TextField(blank=True, default="")
+
+    uploaded_excel = models.FileField(upload_to=fatca_excel_path, null=True, blank=True)
+    status = models.CharField(max_length=30, choices=FATCA_STATUS_CHOICES, default="draft")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    xml_generated_at = models.DateTimeField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    submitted_externally_at = models.DateTimeField(null=True, blank=True)
+    acknowledged_at = models.DateTimeField(null=True, blank=True)
+    acknowledgement_notes = models.TextField(blank=True, default="")
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "FATCA Submission"
+        verbose_name_plural = "FATCA Submissions"
+
+    def __str__(self):
+        return f"FATCA {self.year} - {self.reporting_fi.name} ({self.get_status_display()})"
+
+    @property
+    def reporting_period(self):
+        return _dt.date(self.year, 12, 31)
+
+    PILL_CLASSES = {
+        "draft":                "alv-pill-neutral",
+        "closed":               "alv-pill-info",
+        "submitted_externally": "alv-pill-attn",
+        "acknowledged":         "alv-pill-good",
+        "rejected":             "alv-pill-bad",
+    }
+
+    @property
+    def pill_class(self):
+        return "alv-pill %s" % self.PILL_CLASSES.get(self.status, "alv-pill-neutral")
+
+
+class FatcaSubmissionXMLFile(models.Model):
+    """The generated FATCA XML (one per submission)."""
+    submission = models.ForeignKey(FatcaSubmission, on_delete=models.CASCADE, related_name="xml_files")
+    receiving_country = models.CharField(max_length=2, default="US")
+    file = models.FileField(upload_to=fatca_xml_path)
+    generated_at = models.DateTimeField(auto_now_add=True)
+    size = models.PositiveIntegerField()
+    account_count = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ["receiving_country"]
+        verbose_name = "FATCA Submission XML file"
+
+    def __str__(self):
+        return self.file.name.rsplit("/", 1)[-1]

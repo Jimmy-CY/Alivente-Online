@@ -1,0 +1,209 @@
+{# RA53, 8 Dec 2026 - Start a FATCA submission: a copy of crs/submission_start.html (scripted). Sending Company IN is the FI's GIIN only; an FI without one cannot start (the form refuses it too). #}
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+
+<h2 class="page-title-h2">FATCA SUBMISSIONS</h2>
+<h4 class="page-subtitle-h4">START A SUBMISSION</h4>
+<br/>
+
+
+{% if form.non_field_errors %}
+<div class="alert alert-danger">{{ form.non_field_errors }}</div>
+{% endif %}
+
+<form method="post" novalidate id="submissionStartForm">
+  {% csrf_token %}
+
+  <!-- Action Buttons. The primary lives HERE, beside Back, which is
+       why the form has to open above it - it is a submit. The house
+       has no footer row on an entry screen, and this page used to
+       have one holding a second control to the same place. -->
+  <div class="page-action-buttons">
+    <button type="submit" class="btn action-primary" id="submitBtn">
+      <i class="fas fa-play"></i> Create Draft
+    </button>
+    <a href="{% url 'fatca:submission_list' %}" class="btn action-back" role="button" aria-label="Back to list">
+      <i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span>
+    </a>
+  </div>
+
+  <div class="form-card">
+    <h3 class="form-section-title">Selection</h3>
+    <div class="form-section-note">
+      A draft submission is created for one (FI, Country, Year) combination.
+      The MessageRefID is minted automatically from the country's template
+      and is immutable after creation.
+    </div>
+
+    <div class="form-grid">
+      <div class="form-group form-group-full">
+        <label for="id_fi"><strong>Reporting FI</strong> <span class="alv-req">*</span></label>
+        {{ form.reporting_fi }}
+        {% if form.reporting_fi.errors %}<div class="field-error">{{ form.reporting_fi.errors|join:" " }}</div>{% endif %}
+      </div>
+
+      <div class="form-group">
+        <label for="{{ form.country_config.id_for_label }}"><strong>Country</strong> <span class="alv-req">*</span></label>
+        {{ form.country_config }}
+        {% if form.country_config.errors %}<div class="field-error">{{ form.country_config.errors|join:" " }}</div>{% endif %}
+      </div>
+
+      <div class="form-group">
+        <label for="id_year_select"><strong>Reporting Year</strong> <span class="alv-req">*</span></label>
+        <select id="id_year_select" class="form-control">
+          {% for y in year_choices %}
+            <option value="{{ y }}" {% if y == default_year %}selected{% endif %}>{{ y }}</option>
+          {% endfor %}
+          <option value="__custom__">Custom…</option>
+        </select>
+        <input type="number" id="id_year_custom" class="form-control"
+               min="2014" max="2099" placeholder="Enter year (e.g. 2020)"
+               style="display: none; margin-top: 6px;">
+        <input type="hidden" name="year" id="id_year" value="{{ default_year }}">
+        {% if form.year.errors %}<div class="field-error">{{ form.year.errors|join:" " }}</div>{% endif %}
+        <small class="form-text">Last day of this year is used as ReportingPeriod (e.g. 2025 → 2025-12-31).</small>
+      </div>
+
+      <div class="form-group form-group-full">
+        <label for="id_sending_in"><strong>Sending Company IN — GIIN</strong> <span class="alv-req">*</span></label>
+        {{ form.sending_company_in }}
+        {% if form.sending_company_in.errors %}<div class="field-error">{{ form.sending_company_in.errors|join:" " }}</div>{% endif %}
+        <small class="form-text" id="in-help">
+          Choose a Reporting FI first to see its GIIN.
+        </small>
+        <div id="no-tins-warning" class="field-error" style="display: none;">
+          This FI has no GIIN. FATCA files are sent under the FI&rsquo;s GIIN &mdash;
+          <a href="#" id="edit-fi-link">edit the FI</a> and add an Identification Number of type GIIN first.
+        </div>
+      </div>
+      <div class="form-group form-group-full">
+        <label class="nil-checkbox-label"
+               style="display: flex; flex-direction: row; align-items: center; gap: 8px; margin-left: 10px;">
+          {{ form.is_nil_return }}
+          <span>Nil report — the FI has no US accounts for this period</span>
+        </label>
+        <small class="form-text" style="margin-left: 10px;">
+          Produces a FATCA nil report (NoAccountToReport) with no account data. No Excel upload required.
+        </small>
+      </div>
+    </div>
+  </div>
+
+</form>
+
+<script id="fi-tins-data" type="application/json">{{ fi_tins_json|safe }}</script>
+
+<script>
+  (function() {
+    const fiTins = JSON.parse(document.getElementById('fi-tins-data').textContent);
+    const fiSelect      = document.getElementById('id_fi');
+    const inSelect      = document.getElementById('id_sending_in');
+    const inHelp        = document.getElementById('in-help');
+    const noTinsWarn    = document.getElementById('no-tins-warning');
+    const editFiLink    = document.getElementById('edit-fi-link');
+    const submitBtn     = document.getElementById('submitBtn');
+
+    function refreshIN() {
+      const fiPk = fiSelect.value;
+      // Clear current options
+      inSelect.innerHTML = '';
+
+      if (!fiPk) {
+        inSelect.innerHTML = '<option value="">— Select FI first —</option>';
+        inSelect.disabled = true;
+        inHelp.style.display = '';
+        noTinsWarn.style.display = 'none';
+        submitBtn.disabled = false;
+        return;
+      }
+
+      const tins = fiTins[fiPk] || [];
+      if (tins.length === 0) {
+        inSelect.innerHTML = '<option value="">— No GIIN —</option>';
+        inSelect.disabled = true;
+        inHelp.style.display = 'none';
+        noTinsWarn.style.display = '';
+        editFiLink.href = `/crs/fis/${fiPk}/edit/`;
+        submitBtn.disabled = true;
+        return;
+      }
+
+      inSelect.disabled = false;
+      inHelp.style.display = '';
+      noTinsWarn.style.display = 'none';
+      submitBtn.disabled = false;
+
+      // Populate
+      inSelect.innerHTML = '';
+      tins.forEach(tin => {
+        const opt = document.createElement('option');
+        opt.value = tin.value;
+        opt.textContent = tin.issued_by
+          ? `${tin.value}  (issued by ${tin.issued_by})`
+          : tin.value;
+        inSelect.appendChild(opt);
+      });
+    }
+
+    fiSelect.addEventListener('change', refreshIN);
+    refreshIN();  // initial state
+
+    // Year dropdown + custom input plumbing
+    const yearSelect = document.getElementById('id_year_select');
+    const yearCustom = document.getElementById('id_year_custom');
+    const yearHidden = document.getElementById('id_year');
+
+    function refreshYear() {
+      if (yearSelect.value === '__custom__') {
+        yearCustom.style.display = '';
+        yearHidden.value = yearCustom.value || '';
+        yearCustom.focus();
+      } else {
+        yearCustom.style.display = 'none';
+        yearHidden.value = yearSelect.value;
+      }
+    }
+    yearSelect.addEventListener('change', refreshYear);
+    yearCustom.addEventListener('input', function() {
+      if (yearSelect.value === '__custom__') {
+        yearHidden.value = yearCustom.value;
+      }
+    });
+  })();
+</script>
+
+<style>
+
+  .form-section-note {
+    font-size: 12px; color: var(--alv-ink-soft);
+    margin-bottom: 14px; line-height: 1.6;
+  }
+
+  /* Two columns, one on a phone - a house convention twelve form pages
+     already share, with finance_expense_add's gap. */
+  
+  
+  /* base has no field-error component, so this stays - on the token
+     that means the thing it means. */
+  .field-error {
+    font-size: 12px; color: var(--alv-bad); font-weight: 600;
+  }
+
+  /* Bootstrap 4's .form-check-input uses position:absolute + a -1.25rem left
+     margin, which yanks the checkbox out of flow. Reset it so the checkbox
+     sits inline inside its flex label and respects the row's margin. */
+  .nil-checkbox-label input[type="checkbox"] {
+    position: static;
+    margin: 0;
+    flex: 0 0 auto;
+  }
+
+
+  
+</style>
+
+{% endblock %}

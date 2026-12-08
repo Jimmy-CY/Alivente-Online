@@ -2,8 +2,10 @@
 FATCA model: crs's checks (deadline, code, currency) are inherited."""
 from django import forms
 
-from crs.forms import CountryConfigurationForm, _INPUT, _INPUT_2CH, _INPUT_3CH
-from fatca.models import FatcaCountryConfiguration
+from crs.forms import (CountryConfigurationForm, SubmissionExcelUploadForm, _INPUT, _INPUT_2CH,
+                       _INPUT_3CH)
+from crs.models import ReportingFI
+from fatca.models import FatcaCountryConfiguration, FatcaSubmission
 
 
 class FatcaCountryForm(CountryConfigurationForm):
@@ -62,3 +64,73 @@ class FatcaCountryForm(CountryConfigurationForm):
             raise forms.ValidationError(
                 "Each placeholder code is 9 digits: %s isn't." % ", ".join(bad))
         return ", ".join(codes)
+
+
+# ---------------------------------------------------------------------------
+# RA53, 8 Dec 2026 - FATCA Submissions. As crs.forms' submission forms.
+# ---------------------------------------------------------------------------
+class FatcaSubmissionStartForm(forms.Form):
+    """Start a draft. Sending Company IN is the FI's GIIN and nothing else
+    (Demetri, 8 Dec 2026: "the only option For Sending Company IN must be
+    GIIN ... If no GIIN has been captured, then they can't proceed")."""
+
+    reporting_fi = forms.ModelChoiceField(
+        queryset=ReportingFI.objects.filter(is_active=True).order_by("name"),
+        widget=forms.Select(attrs={**_INPUT, "id": "id_fi"}),
+        empty_label="\u2014 Select FI \u2014", label="Reporting FI")
+    country_config = forms.ModelChoiceField(
+        queryset=FatcaCountryConfiguration.objects.filter(is_active=True).order_by("country_code"),
+        widget=forms.Select(attrs=_INPUT),
+        empty_label="\u2014 Select Country \u2014", label="Country")
+    year = forms.IntegerField(min_value=2014, max_value=2099, label="Reporting Year")
+    sending_company_in = forms.CharField(
+        max_length=200, required=False,
+        widget=forms.Select(attrs={**_INPUT, "id": "id_sending_in"}),
+        label="Sending Company IN \u2014 GIIN")
+    is_nil_return = forms.BooleanField(
+        required=False, label="Nil report \u2014 the FI has no US accounts for this year",
+        widget=forms.CheckboxInput(attrs={"class": "form-check-input", "id": "id_is_nil_return"}))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Mark the FIs that can't be used yet, so it shows before anyone picks one.
+        with_giin = set(ReportingFI.objects.filter(ins__in_type="GIIN").values_list("pk", flat=True))
+        self.fields["reporting_fi"].label_from_instance = (
+            lambda fi: fi.name if fi.pk in with_giin else f"{fi.name} \u2014 no GIIN")
+
+    def clean(self):
+        cleaned = super().clean()
+        fi = cleaned.get("reporting_fi")
+        if fi:
+            giins = list(fi.ins.filter(in_type="GIIN").values_list("in_value", flat=True))
+            if not giins:
+                raise forms.ValidationError(
+                    f"{fi.name} has no GIIN. FATCA files are sent under the FI's GIIN - "
+                    f"add it to the Reporting FI (an Identification Number of type GIIN) first.")
+            cleaned["sending_company_in"] = giins[0]
+        return cleaned
+
+
+class FatcaSubmissionHeaderForm(forms.ModelForm):
+    """The Message Header as CRS shows it: Transmitting and Receiving
+    Country are fixed (the FI's country, and US)."""
+
+    class Meta:
+        model = FatcaSubmission
+        fields = ["transmitting_country", "receiving_country", "document_type", "message_type"]
+        widgets = {
+            "transmitting_country": forms.TextInput(attrs=_INPUT_2CH),
+            "receiving_country":    forms.TextInput(attrs=_INPUT_2CH),
+            "document_type":        forms.Select(attrs=_INPUT),
+            "message_type":         forms.TextInput(attrs=_INPUT),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for f in self.fields.values():
+            f.disabled = True
+
+
+class FatcaSubmissionExcelUploadForm(SubmissionExcelUploadForm):
+    class Meta(SubmissionExcelUploadForm.Meta):
+        model = FatcaSubmission

@@ -1,0 +1,1126 @@
+{# RA53, 8 Dec 2026 - a FATCA submission: a copy of crs/submission_detail.html (scripted). The Message Header is fixed (FI country to US, FATCA1, FATCA), one file, no one left out of the XML. #}
+{% extends 'base.html' %}
+{% load static %}
+{% load help_modal_tags %}
+
+{% block title %}FATCA — Submission {{ submission.message_ref_id|truncatechars:30 }}{% endblock %}
+
+{% block content %}
+
+<h2 class="page-title-h2">FATCA SUBMISSIONS</h2>
+<h4 class="page-subtitle-h4">{{ title|upper }}</h4>
+<br/>
+
+
+<!-- Action Buttons -->
+<div class="page-action-buttons">
+  <button type="button" class="btn action-secondary"
+        data-toggle="modal" data-target="#fatca_submissionsHelpModal" aria-label="Help">
+    <i class="fas fa-question-circle"></i> Help
+  </button>
+  <a href="{% url 'fatca:submission_list' %}" class="btn action-back" role="button" aria-label="Back to list">
+    <i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span>
+  </a>
+</div>
+
+<!-- Header strip -->
+    <div class="detail-header">
+      <span class="{{ submission.pill_class }}">{{ submission.get_status_display }}</span>
+      <div class="ref-id-display">
+        <small>MessageRefID</small>
+        <code>{{ submission.message_ref_id }}</code>
+      </div>
+    </div>
+
+    <!-- Selection (read-only — set at draft creation) -->
+    <div class="form-card">
+      <h3 class="form-section-title">Selection</h3>
+      <dl class="detail-grid">
+        <dt>Reporting FI</dt>
+        <dd>{{ submission.reporting_fi.name }}</dd>
+        <dt>Country</dt>
+        <dd>{{ submission.country_config.country_code }} — {{ submission.country_config.country_name }}</dd>
+        <dt>Reporting Year</dt>
+        <dd>{{ submission.year }} <small>(ReportingPeriod: {{ submission.reporting_period|date:"Y-m-d" }})</small></dd>
+        <dt>Sending Company IN</dt>
+        <dd><code>{{ submission.sending_company_in }}</code></dd>
+        <dt>Schema</dt>
+        <dd>v{% if submission.schema_version %}{{ submission.schema_version }}{% else %}{{ submission.country_config.schema_version }}{% endif %}</dd>
+        {% if deadline %}
+        <dt>Deadline</dt>
+        <dd>{{ deadline|date:"j F Y" }}</dd>
+        {% endif %}
+        {% if submission.country_config.one_upload_per_year %}
+        <dt>Uploads</dt>
+        <dd>One upload per year &mdash; generate the XML only when the data is final.</dd>
+        {% endif %}
+        {% if submission.country_config.authority_notes %}
+        <dt>Authority Notes</dt>
+        <dd>{{ submission.country_config.authority_notes|linebreaksbr }}</dd>
+        {% endif %}
+        {% if submission.is_nil_return %}
+        <dt>Submission Type</dt>
+        <dd><span class="alv-pill alv-pill-info">Nil Report</span></dd>
+        {% endif %}
+      </dl>
+    </div>
+
+    <!-- Message Header — fixed for FATCA: the FI's country to US, FATCA1, FATCA -->
+    <div class="form-card">
+      <h3 class="form-section-title">Message Header</h3>
+
+      <dl class="detail-grid">
+        <dt>Transmitting Country</dt><dd>{{ submission.transmitting_country }}</dd>
+        <dt>Receiving Country</dt>
+        {% if submission.country_config.receiving_country_strategy == 'split_by_residence' %}
+        <dd><em>Determined per file (Split by Residence)</em></dd>
+        {% else %}
+        <dd>{{ submission.receiving_country }}</dd>
+        {% endif %}
+        <dt>Document Type</dt><dd>{{ submission.get_document_type_display }}</dd>
+        <dt>Message Type</dt><dd>{{ submission.message_type }}</dd>
+        {% if submission.corr_message_ref_id %}<dt>Corr Message Ref ID</dt><dd><code>{{ submission.corr_message_ref_id }}</code></dd>{% endif %}
+      </dl>
+    </div>
+
+    <!-- Customer Data Excel — hidden after closure (Excel purged) and for nil returns -->
+    {% if not submission.is_nil_return %}
+    {% if is_draft or submission.uploaded_excel %}
+    <div class="form-card">
+      <h3 class="form-section-title">Customer Data Excel</h3>
+
+      <div class="excel-status">
+        {% if submission.uploaded_excel %}
+          <div class="excel-current">
+            <i class="fas fa-file-excel"></i>
+            <div class="excel-meta">
+              <strong>{{ excel_display_name|default:submission.uploaded_excel.name }}</strong>
+              {% if excel_size %}<span class="excel-size">{{ excel_size|filesizeformat }}</span>{% endif %}
+            </div>
+            <div class="excel-actions">
+              <a href="{% url 'fatca:submission_excel_download' submission.pk %}"
+                 class="btn action-secondary" title="Download">
+                <i class="fas fa-download"></i> Download
+              </a>
+              {% if is_draft and perms.auth.can_edit_crs %}
+              <form method="post" action="{% url 'fatca:submission_remove_excel' submission.pk %}"
+                    style="display: inline;"
+                    onsubmit="return confirm('Remove the uploaded Excel? You can upload a different file afterwards.');">
+                {% csrf_token %}
+                <button type="submit" class="btn action-secondary action-danger" title="Remove">
+                  <i class="fas fa-times"></i> Remove
+                </button>
+              </form>
+              {% endif %}
+            </div>
+          </div>
+        {% else %}
+          <div class="excel-empty">
+            <i class="fas fa-file-excel"></i>
+            <span>No file uploaded yet.</span>
+          </div>
+        {% endif %}
+      </div>
+
+      {% if is_draft and perms.auth.can_edit_crs %}
+      <form method="post" action="{% url 'fatca:submission_upload_excel' submission.pk %}"
+            enctype="multipart/form-data" class="excel-upload-form"
+            {% if submission.uploaded_excel %}onsubmit="return confirm('Replacing the workbook discards any in-system fixes you have applied. Download the current version first if you need it. Continue?');"{% endif %}>
+        {% csrf_token %}
+        <div class="excel-upload-row">
+          {{ excel_form.uploaded_excel }}
+          <button type="submit" class="btn action-primary">
+            <i class="fas fa-upload"></i>
+            {% if submission.uploaded_excel %} Replace{% else %} Upload{% endif %}
+          </button>
+        </div>
+        {% if excel_form.uploaded_excel.errors %}
+        <div class="field-error">{{ excel_form.uploaded_excel.errors|join:" " }}</div>
+        {% endif %}
+        <small class="form-text">
+          .xlsx or .xls, max 25 MB. Format: two sheets (Individuals, Organisations)
+          per the <a href="{% url 'fatca:download_template' %}"><strong>downloadable template</strong></a>.
+          Not sure what a column needs?
+          <a href="#" data-toggle="modal" data-target="#crsColumnGuideModal"><strong>Column Guide</strong></a>.
+        </small>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% endif %}
+    
+    <!-- Excel Validation -->
+    {% if parse_result %}
+    <div class="form-card">
+      <h3 class="form-section-title">Excel Validation</h3>
+
+      {% comment %}RA41, 3 Dec 2026 - one status line, five counts, then each kind of
+         issue once with a count and an example; its cells open beneath it.
+         Order is urgency: errors, warnings, people left out, tidying, accounts.{% endcomment %}
+      <div class="validation-banner {% if vsum.status == 'error' %}banner-error{% else %}banner-success{% endif %}">
+        <i class="fas {% if vsum.status == 'error' %}fa-times-circle{% else %}fa-check-circle{% endif %}"></i>
+        <span><strong>{{ vsum.headline }}</strong>{% if vsum.note %} {{ vsum.note }}{% endif %}</span>
+      </div>
+
+      <p class="vs-guide"><i class="fas fa-table"></i> What does each column need?
+        <a href="#" data-toggle="modal" data-target="#crsColumnGuideModal">Open the Column Guide</a></p>
+
+      <div class="vs-tiles">
+        <div class="vs-tile vs-ok"><span class="vs-n">{{ vsum.counts.accounts }}</span><span class="vs-l">accounts read</span></div>
+        <div class="vs-tile vs-err"><span class="vs-n">{{ vsum.counts.errors }}</span><span class="vs-l">errors to fix</span></div>
+        <div class="vs-tile vs-warn"><span class="vs-n">{{ vsum.counts.warnings }}</span><span class="vs-l">warnings to check</span></div>
+        <div class="vs-tile vs-fix"><span class="vs-n">{{ vsum.counts.corrections }}</span><span class="vs-l">tidied for you</span></div>
+        
+      </div>
+
+      {% if vsum.errors %}
+      <details class="vs-sec vs-sec-err" open>
+        <summary><span class="vs-dot"></span>Errors to fix<span class="vs-cnt">{{ vsum.counts.errors }}</span></summary>
+        {% for k in vsum.errors %}
+        <details class="vs-kind"{% if k.count <= 10 %} open{% endif %}>
+          <summary><span class="vs-k">{{ k.label }}</span><span class="vs-ex">{{ k.example|truncatechars:70 }}</span><span class="vs-c">{{ k.count }}</span></summary>
+          <table class="table alv-table validation-table">
+            <thead>
+              <tr><th>Cell</th><th>Where</th><th>Field</th><th>Value</th><th>Reason</th>{% if is_draft and perms.auth.can_edit_crs %}<th>Fix</th>{% endif %}</tr>
+            </thead>
+            <tbody>
+              {% for row in k.items %}{% with e=row.item %}
+              <tr class="row-error">
+                <td data-label="Cell">{{ e.col }}{{ e.row }}</td>
+                <td data-label="Where">{{ row.where|truncatechars:60 }}</td>
+                <td data-label="Field">{{ e.field }}</td>
+                <td data-label="Value"><code>{{ e.value|truncatechars:40 }}</code></td>
+                <td data-label="Reason">{{ e.reason }}</td>
+                {% if is_draft and perms.auth.can_edit_crs %}
+                <td data-label="Fix" class="fix-cell">
+                  {% if e.fixable %}
+                  <form method="post" action="{% url 'fatca:submission_fix_cell' submission.pk %}" class="fix-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="sheet" value="{{ e.sheet }}">
+                    <input type="hidden" name="cell" value="{{ e.col }}{{ e.row }}">
+                    <input type="text" name="value" class="fix-input" placeholder="new value" autocomplete="off">
+                    <button type="submit" class="btn action-primary fix-btn">Apply</button>
+                  </form>
+                  {% else %}
+                  <span class="fix-na">fix in Excel</span>
+                  {% endif %}
+                </td>
+                {% endif %}
+              </tr>
+              {% endwith %}{% endfor %}
+            </tbody>
+          </table>
+        </details>
+        {% endfor %}
+        {% if any_structural_errors and is_draft and perms.auth.can_edit_crs %}
+        <div class="form-text vs-hint">
+          Some errors can't be fixed here &mdash;
+          <a href="{% url 'fatca:submission_excel_download' submission.pk %}">download the workbook</a>
+          (it includes any in-system fixes you've applied), correct them in Excel, and re-upload.
+        </div>
+        {% endif %}
+      </details>
+      {% endif %}
+
+      {% if vsum.warnings %}
+      <details class="vs-sec vs-sec-warn" open>
+        <summary><span class="vs-dot"></span>Warnings &mdash; please check<span class="vs-cnt">{{ vsum.counts.warnings }}</span></summary>
+        {% for k in vsum.warnings %}
+        <details class="vs-kind">
+          <summary><span class="vs-k">{{ k.label }}</span><span class="vs-ex">{{ k.example|truncatechars:70 }}</span><span class="vs-c">{{ k.count }}</span></summary>
+          <table class="table alv-table validation-table">
+            <thead><tr><th>Cell</th><th>Where</th><th>Value</th><th>Note</th></tr></thead>
+            <tbody>
+              {% for row in k.items %}{% with w=row.item %}
+              <tr class="row-correction">
+                <td data-label="Cell">{{ w.col }}{{ w.row }}</td>
+                <td data-label="Where">{{ row.where|truncatechars:60 }}</td>
+                <td data-label="Value"><code>{{ w.value|truncatechars:30 }}</code></td>
+                <td data-label="Note">{{ w.reason }}</td>
+              </tr>
+              {% endwith %}{% endfor %}
+            </tbody>
+          </table>
+        </details>
+        {% endfor %}
+      </details>
+      {% endif %}
+
+      {% if vsum.excluded %}
+      <details class="vs-sec vs-sec-out" open>
+        <summary><span class="vs-dot"></span>Left out of the XML<span class="vs-cnt">{{ vsum.counts.excluded }}</span></summary>
+        {% for k in vsum.excluded %}
+        <details class="vs-kind">
+          <summary><span class="vs-k">{{ k.label }}</span><span class="vs-ex">{{ k.example|truncatechars:70 }}</span><span class="vs-c">{{ k.count }}</span></summary>
+          <table class="table alv-table validation-table">
+            <thead><tr><th>Row</th><th>Account Number</th><th>Name</th><th>Role</th><th>Residence</th></tr></thead>
+            <tbody>
+              {% for x in k.items %}
+              <tr>
+                <td data-label="Row">{{ x.sheet }} {{ x.row }}</td>
+                <td data-label="Account Number"><code>{{ x.account_number|truncatechars:30 }}</code></td>
+                <td data-label="Name">{{ x.name }}{% if x.account_left_out %} <span class="excluded-whole">&middot; whole account not reported</span>{% endif %}</td>
+                <td data-label="Role">{{ x.role }}</td>
+                <td data-label="Residence">{{ x.residence|default:"&mdash;" }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </details>
+        {% endfor %}
+      </details>
+      {% endif %}
+
+      {% if vsum.corrections %}
+      <details class="vs-sec vs-sec-fix">
+        <summary><span class="vs-dot"></span>Tidied for you &mdash; no action needed<span class="vs-cnt">{{ vsum.counts.corrections }}</span></summary>
+        {% for k in vsum.corrections %}
+        <details class="vs-kind">
+          <summary><span class="vs-k">{{ k.label }}</span><span class="vs-ex">{{ k.example|truncatechars:50 }}</span><span class="vs-c">{{ k.count }}</span></summary>
+          <table class="table alv-table validation-table">
+            <thead><tr><th>Cell</th><th>Where</th><th>Field</th><th>Original</th><th>Corrected</th></tr></thead>
+            <tbody>
+              {% for row in k.items %}{% with c=row.item %}
+              <tr class="row-correction">
+                <td data-label="Cell">{{ c.col }}{{ c.row }}</td>
+                <td data-label="Where">{{ row.where|truncatechars:60 }}</td>
+                <td data-label="Field">{{ c.field }}</td>
+                <td data-label="Original"><code>{{ c.original|truncatechars:30 }}</code></td>
+                <td data-label="Corrected"><code>{{ c.corrected|truncatechars:30 }}</code></td>
+              </tr>
+              {% endwith %}{% endfor %}
+            </tbody>
+          </table>
+        </details>
+        {% endfor %}
+      </details>
+      {% endif %}
+
+      {% if parse_result.accounts %}
+      <details class="vs-sec vs-sec-ok">
+        <summary><span class="vs-dot"></span>Accounts read<span class="vs-cnt">{{ vsum.counts.accounts }}</span></summary>
+        <p class="vs-line">{{ vsum.accounts_line }}</p>
+        <table class="table alv-table validation-table">
+          <thead>
+            <tr><th>Sheet</th><th>Row</th><th>Account Number</th><th>Holder</th><th>Balance</th><th>CPs</th></tr>
+          </thead>
+          <tbody>
+            {% for a in parse_result.accounts %}
+            <tr>
+              <td data-label="Sheet">{{ a.sheet }}</td>
+              <td data-label="Row">{{ a.row_number }}</td>
+              <td data-label="Account Number"><code>{{ a.account_number|truncatechars:30 }}</code></td>
+              <td data-label="Holder">{% if a.holder_name %}{{ a.holder_name }} ({{ a.holder_type }}){% if a.controlling_persons %} &middot; {{ a.controlling_persons|length }} owner{{ a.controlling_persons|length|pluralize }}{% endif %}{% else %}{{ a.holder_first_name }} {{ a.holder_last_name }}{% endif %}</td>
+              <td data-label="Balance">{{ a.balance }} {{ a.balance_currency }}</td>
+              <td data-label="CPs">{{ a.controlling_persons|length }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </details>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Generated XML files (one for combined, N for split) -->
+    {% if is_draft or submission.xml_files.exists %}
+    <div class="form-card">
+      <h3 class="form-section-title">Generated XML</h3>
+
+      {% if submission.xml_files.exists %}
+      <div class="xml-files-list">
+        {% for xml_file in submission.xml_files.all %}
+        <div class="xml-file-row">
+          <div class="xml-file-icon">
+            <i class="fas fa-file-code"></i>
+          </div>
+          <div class="xml-file-meta">
+            <div class="xml-file-name">{{ xml_file.file.name|cut:"fatca/submissions/" }}</div>
+            <small>
+              <span class="xml-file-rc">RC: {{ xml_file.receiving_country }}</span>
+              · {{ xml_file.account_count }} account report{{ xml_file.account_count|pluralize }}
+              · {{ xml_file.size|filesizeformat }}
+              · generated {{ xml_file.generated_at|date:"d M Y H:i" }}
+            </small>
+          </div>
+          <div class="xml-file-actions">
+            <button type="button" class="btn action-secondary xml-view-btn"
+                    data-view-url="{% url 'fatca:submission_xml_file_view' submission.pk xml_file.pk %}"
+                    data-download-url="{% url 'fatca:submission_xml_file_download' submission.pk xml_file.pk %}"
+                    data-rc="{{ xml_file.receiving_country }}"
+                    data-filename="{{ xml_file.file.name|cut:'fatca/submissions/' }}">
+              <i class="fas fa-eye"></i> View
+            </button>
+            <a href="{% url 'fatca:submission_xml_file_download' submission.pk xml_file.pk %}"
+               class="btn action-secondary">
+              <i class="fas fa-download"></i> Download
+            </a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      {% if submission.xml_files.count > 1 %}
+      <a href="{% url 'fatca:submission_xml_files_download_all' submission.pk %}"
+         class="btn action-secondary" style="margin-top: 12px;">
+        <i class="fas fa-file-archive"></i> Download all as ZIP
+      </a>
+      {% endif %}
+
+      {% if is_draft and perms.auth.can_edit_crs %}
+      <form method="post" action="{% url 'fatca:submission_generate_xml' submission.pk %}"
+            style="margin-top: 12px;">
+        {% csrf_token %}
+        <button type="submit" class="btn action-secondary">
+          <i class="fas fa-sync"></i> Regenerate
+        </button>
+        <small class="form-text" style="display: inline-block; margin-left: 8px;">
+          Regenerating discards all current files and rebuilds from the workbook.
+        </small>
+      </form>
+      {% endif %}
+
+      {% elif is_draft %}
+      <div class="xml-empty">
+        <p>No XML generated yet.</p>
+        {% if submission.is_nil_return %}
+        <form method="post" action="{% url 'fatca:submission_generate_xml' submission.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn action-primary">
+            <i class="fas fa-cogs"></i> Generate Nil XML
+          </button>
+          <small class="form-text" style="display: block; margin-top: 8px;">
+            Produces a FATCA nil report (no US accounts) — no account data.
+          </small>
+        </form>
+        {% elif submission.uploaded_excel and parse_result and parse_result.is_valid %}
+        <form method="post" action="{% url 'fatca:submission_generate_xml' submission.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn action-primary">
+            <i class="fas fa-cogs"></i> Generate XML
+          </button>
+          <small class="form-text" style="display: block; margin-top: 8px;">
+            Will produce one FATCA file for the US, sent through {{ submission.country_config.files_go_to|default:'the tax authority' }}.
+            {% if submission.country_config.one_upload_per_year %}
+              {{ submission.country_config.country_name }} accepts one upload a year &mdash; make sure the data is final.
+            {% endif %}
+          </small>
+        </form>
+        {% else %}
+        <small class="form-text">
+          Upload a clean Excel workbook first.
+        </small>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if xml_validations %}
+    <div class="form-card">
+      <h3 class="form-section-title">XSD Validation</h3>
+      {% for v in xml_validations %}
+      <div class="validation-group">
+        <div class="validation-group-header">
+          <strong>{{ v.receiving_country }}</strong> · {{ v.filename }}
+        </div>
+        {% if v.result.is_valid %}
+        <div class="validation-banner validation-banner-valid">
+          <i class="fas fa-check-circle"></i>
+          <strong>Valid</strong> — XML conforms to the IRS FATCA XML Schema v{{ v.schema }}.
+        </div>
+        {% else %}
+        <div class="validation-banner validation-banner-invalid">
+          <i class="fas fa-times-circle"></i>
+          <strong>Invalid</strong> — {{ v.result.errors|length }} error{{ v.result.errors|length|pluralize }}.
+        </div>
+        <details>
+          <summary>Show errors</summary>
+          <table class="table alv-table validation-table">
+            <thead><tr><th>Line</th><th>Domain</th><th>Message</th></tr></thead>
+            <tbody>
+              {% for err in v.result.errors %}
+              <tr>
+                <td data-label="Line">{{ err.line }}</td>
+                <td data-label="Domain">{{ err.domain_name }}</td>
+                <td data-label="Message">{{ err.message }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </details>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Actions (drafts only) -->
+    {% if is_draft and perms.auth.can_edit_crs %}
+    <div class="form-card">
+      <h3 class="form-section-title">Actions</h3>
+      {% if xml_all_valid %}
+      <form method="post" action="{% url 'fatca:submission_close' submission.pk %}"
+            onsubmit="return confirm('Close this submission?\n\nThis will PERMANENTLY DELETE:\n  • the uploaded Excel\n  • the generated XML — make sure you have downloaded it first\n\nAfter close, the submission becomes read-only. Only metadata and lifecycle history are retained.\n\nThis cannot be undone — proceed?');"
+            style="display: inline;">
+        {% csrf_token %}
+        <button type="submit" class="btn action-secondary action-danger">
+          <i class="fas fa-lock"></i> Close Submission
+        </button>
+      </form>
+      <small class="form-text" style="display: block; margin-top: 10px;">
+        Closing deletes both the uploaded Excel and all generated XML files. Download
+        what you need first. After close, the submission becomes read-only and only
+        metadata + lifecycle history are retained.
+      </small>
+      {% else %}
+      <button type="button" class="btn action-secondary action-danger disabled-btn" disabled>
+        <i class="fas fa-lock"></i> Close
+      </button>
+      <small class="form-text" style="display: block; margin-top: 10px;">
+        {% if not submission.xml_files.exists %}
+          Generate XML before closing.
+        {% else %}
+          XSD validation must pass for all files before closing.
+        {% endif %}
+      </small>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Submission Lifecycle (post-draft) -->
+    {% if not is_draft %}
+    <div class="form-card">
+      <h3 class="form-section-title">Submission Lifecycle</h3>
+
+      <div class="lifecycle-events">
+        <div class="lifecycle-event">
+          <div class="lifecycle-icon"><i class="fas fa-file-alt"></i></div>
+          <div class="lifecycle-text">
+            <strong>Draft created</strong>
+            <small>{{ submission.created_at|date:"d M Y H:i" }}{% if submission.created_by %} · {{ submission.created_by.get_full_name|default:submission.created_by.username }}{% endif %}</small>
+          </div>
+        </div>
+
+        {% if submission.closed_at %}
+        <div class="lifecycle-event">
+          <div class="lifecycle-icon"><i class="fas fa-lock"></i></div>
+          <div class="lifecycle-text">
+            <strong>Closed</strong>
+            <small>{{ submission.closed_at|date:"d M Y H:i" }} — Excel and XML both purged</small>
+          </div>
+        </div>
+        {% endif %}
+
+        {% if submission.submitted_externally_at %}
+        <div class="lifecycle-event">
+          <div class="lifecycle-icon"><i class="fas fa-paper-plane"></i></div>
+          <div class="lifecycle-text">
+            <strong>Submitted externally</strong>
+            <small>{{ submission.submitted_externally_at|date:"d M Y H:i" }}</small>
+          </div>
+        </div>
+        {% endif %}
+
+        {% if submission.acknowledged_at %}
+        <div class="lifecycle-event{% if submission.status == 'rejected' %} lifecycle-rejected{% endif %}">
+          <div class="lifecycle-icon">
+            {% if submission.status == 'rejected' %}
+              <i class="fas fa-times-circle"></i>
+            {% else %}
+              <i class="fas fa-check-circle"></i>
+            {% endif %}
+          </div>
+          <div class="lifecycle-text">
+            <strong>{% if submission.status == 'rejected' %}Rejected{% else %}Acknowledged{% endif %}</strong>
+            <small>{{ submission.acknowledged_at|date:"d M Y H:i" }}</small>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+
+      {% if submission.acknowledgement_notes %}
+      <div class="lifecycle-notes">
+        <div class="lifecycle-notes-label">Notes log</div>
+        <pre class="lifecycle-notes-content">{{ submission.acknowledgement_notes }}</pre>
+      </div>
+      {% endif %}
+
+      {% if submission.status == 'closed' and perms.auth.can_edit_crs %}
+      <div class="lifecycle-next-action">
+        <div class="lifecycle-next-label">Next step: file the XML with the tax authority through the external portal, then come back here.</div>
+        <form method="post" action="{% url 'fatca:submission_mark_submitted' submission.pk %}">
+          {% csrf_token %}
+          <label><strong>Submission notes</strong> (optional — reference number, portal receipt, etc.)</label>
+          <textarea name="notes" rows="2" class="form-control" placeholder="e.g. Portal receipt #ABC123, filed via TaxisNet"></textarea>
+          <button type="submit" class="btn action-secondary" style="margin-top: 8px;">
+            <i class="fas fa-paper-plane"></i> Mark as Submitted Externally
+          </button>
+        </form>
+      </div>
+
+      {% elif submission.status == 'submitted_externally' and perms.auth.can_edit_crs %}
+      <div class="lifecycle-next-action">
+        <div class="lifecycle-next-label">Next step: record the tax authority's response when it arrives.</div>
+
+        <form method="post" action="{% url 'fatca:submission_mark_acknowledged' submission.pk %}" style="margin-bottom: 14px;">
+          {% csrf_token %}
+          <label><strong>Acknowledgement notes</strong> (optional)</label>
+          <textarea name="notes" rows="2" class="form-control" placeholder="e.g. Acknowledged 2026-05-22, no issues raised"></textarea>
+          <button type="submit" class="btn action-secondary" style="margin-top: 8px;">
+            <i class="fas fa-check-circle"></i> Mark as Acknowledged
+          </button>
+        </form>
+
+        <form method="post" action="{% url 'fatca:submission_mark_rejected' submission.pk %}">
+          {% csrf_token %}
+          <label><strong>Rejection reason</strong> <span class="alv-req">*</span></label>
+          <textarea name="notes" rows="2" class="form-control" required placeholder="What did the tax authority report? (required)"></textarea>
+          <button type="submit" class="btn action-secondary" style="margin-top: 8px;">
+            <i class="fas fa-times-circle"></i> Mark as Rejected
+          </button>
+        </form>
+      </div>
+
+      {% else %}
+      <div class="lifecycle-terminal">
+        Terminal state — no further actions available. Create a new submission to retry.
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Audit + Delete -->
+    <div class="detail-audit">
+      <span>Created: {{ submission.created_at|date:"d M Y H:i" }}{% if submission.created_by %} by {{ submission.created_by.get_full_name|default:submission.created_by.username }}{% endif %}</span>
+      {% if submission.xml_generated_at %}<span>XML generated: {{ submission.xml_generated_at|date:"d M Y H:i" }}</span>{% endif %}
+      <span>Last updated: {{ submission.updated_at|date:"d M Y H:i" }}</span>
+    </div>
+
+    {% if perms.auth.can_edit_crs %}
+    <div class="detail-actions">
+      <button type="button" class="btn action-secondary action-danger"
+              onclick="confirmSubmissionDelete({{ submission.pk }}, '{{ submission.message_ref_id|escapejs }}')">
+        <i class="fas fa-trash"></i> Delete Submission
+      </button>
+    </div>
+    {% endif %}
+
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteSubmissionModal" tabindex="-1" role="dialog">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header alv-modal-head alv-modal-head--danger">
+        <h5 class="modal-title">
+          <i class="fas fa-exclamation-triangle"></i> Delete Draft Submission
+        </h5>
+        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+      </div>
+      <div class="modal-body">
+        <p>You are about to delete this submission:</p>
+        <p><code id="deleteSubmissionLabel" style="word-break: break-all;"></code></p>
+        <p class="text-muted">
+          The submission record and all lifecycle history will be permanently
+          removed. If the submission is still in draft, any uploaded Excel and
+          generated XML files will be deleted too. This cannot be undone.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn action-secondary" data-dismiss="modal">Cancel</button>
+        <form id="deleteSubmissionForm" method="POST">
+          {% csrf_token %}
+          <button type="submit" class="btn action-secondary action-danger">
+            <i class="fas fa-trash"></i> Delete
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- XML Viewer Modal -->
+    <div id="xmlViewerModal" class="xml-modal-overlay" style="display: none;">
+      <div class="xml-modal-content">
+        <div class="xml-modal-header">
+          <h3 id="xmlViewerTitle">XML Viewer</h3>
+          <button type="button" class="xml-modal-close" id="xmlViewerCloseBtn" aria-label="Close">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        <div class="xml-modal-body">
+          <pre id="xmlViewerContent" class="xml-modal-pre">Loading…</pre>
+        </div>
+        <div class="xml-modal-footer">
+          <a id="xmlViewerDownload" href="#" class="btn action-secondary">
+            <i class="fas fa-download"></i> Download
+          </a>
+          <button type="button" class="btn action-secondary" id="xmlViewerFooterClose">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+
+<script>
+  function confirmSubmissionDelete(pk, label) {
+    document.getElementById('deleteSubmissionLabel').textContent = label;
+    document.getElementById('deleteSubmissionForm').action = `/fatca/submissions/${pk}/delete/`;
+    $('#deleteSubmissionModal').modal('show');
+  }
+
+  (function () {
+    const modal     = document.getElementById('xmlViewerModal');
+    const title     = document.getElementById('xmlViewerTitle');
+    const content   = document.getElementById('xmlViewerContent');
+    const dlBtn     = document.getElementById('xmlViewerDownload');
+    const closeBtn  = document.getElementById('xmlViewerCloseBtn');
+    const closeBtn2 = document.getElementById('xmlViewerFooterClose');
+
+    function open(btn) {
+      title.textContent   = btn.dataset.rc + ' — ' + btn.dataset.filename;
+      content.textContent = 'Loading…';
+      dlBtn.href          = btn.dataset.downloadUrl;
+      modal.style.display = 'flex';
+
+      fetch(btn.dataset.viewUrl)
+        .then(r => r.ok ? r.text() : Promise.reject(r.status))
+        .then(t => { content.textContent = t; })
+        .catch(e => { content.textContent = 'Error loading XML (' + e + ')'; });
+    }
+
+    function close() {
+      modal.style.display = 'none';
+      content.textContent = '';
+    }
+
+    document.querySelectorAll('.xml-view-btn').forEach(btn =>
+      btn.addEventListener('click', () => open(btn))
+    );
+    if (closeBtn)  closeBtn.addEventListener('click', close);
+    if (closeBtn2) closeBtn2.addEventListener('click', close);
+    modal.addEventListener('click', e => { if (e.target === modal) close(); });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && modal.style.display !== 'none') close();
+    });
+  })();
+</script>
+
+<style>
+  /* RETONED, NOT DELETED - see the note in apply_crs_detail_colour.py.
+     Ten rules in the validation, XML and lifecycle clusters still read
+     this pair, and those clusters are X9 and X10. Pointing the alias at
+     the house accent turns all ten teal in one line; X10 deletes the
+     block when the last reader has gone. personal.html does the same
+     thing with --personal-dark. */
+
+  /* Header strip */
+  .detail-header {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 16px; margin-bottom: 16px; flex-wrap: wrap;
+  }
+  .ref-id-display {
+    display: flex; flex-direction: column; align-items: flex-end; gap: 2px;
+  }
+  .ref-id-display small {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--alv-ink-soft);
+  }
+  .ref-id-display code {
+    font-size: 13px; background: var(--alv-paper); color: var(--alv-ink-strong);
+    padding: 4px 8px; border-radius: 4px; word-break: break-all;
+  }
+
+  /* THE FIVE LIFECYCLE TONES WERE HERE - taken 30 Sep.
+     They were kept, correctly, while the class was built by appending
+     the status key to a prefix in two languages: a mapping to
+     .alv-pill-good would then have had to be written twice, and two
+     mappings drift. Submission.pill_class writes it once, on the model,
+     and the markup and the modal JS both read that.
+
+     Each of the five set the same background and the same colour as the
+     base class that now replaces it; what they did NOT set is the
+     border, so these five pills were the only ones in the system without
+     one. They have it now.
+                                                    [test_crs_pill.py] */
+
+
+  /* Read-only data list */
+  .detail-grid {
+    display: grid; grid-template-columns: 180px 1fr;
+    gap: 10px 14px; margin: 0;
+  }
+  .detail-grid dt {
+    font-size: 12px; font-weight: 600; color: var(--alv-ink-soft);
+    text-transform: uppercase; letter-spacing: 0.4px;
+  }
+  .detail-grid dd { margin: 0; font-size: 14px; color: var(--alv-ink); }
+  .detail-grid dd code {
+    font-size: 13px; background: var(--alv-line-soft); padding: 2px 6px; border-radius: 3px;
+  }
+  .detail-grid dd small { color: var(--alv-ink-soft); }
+
+  /* Form grid (re-uses pattern from other CRS forms) */
+  
+  
+  .field-error {
+    font-size: 12px; color: var(--alv-bad); font-weight: 600;
+  }
+  .form-actions {
+    display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px;
+  }
+
+  /* Excel section */
+  .excel-status { margin-bottom: 14px; }
+  .excel-current,
+  .xml-current {
+    display: flex; align-items: center; gap: 14px;
+    background: var(--alv-surface); border: 1px solid var(--alv-line);
+    border-radius: var(--alv-radius-sm); padding: 12px 14px;
+    flex-wrap: wrap;
+  }
+  .excel-current > i.fa-file-excel { font-size: 1.8rem; color: var(--alv-tag-moss-ink); }
+  .xml-current   > i.fa-file-code  { font-size: 1.8rem; color: var(--alv-accent); }
+  .excel-meta,
+  .xml-meta {
+    flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px;
+  }
+  .excel-meta strong,
+  .xml-meta strong { font-size: 14px; color: var(--alv-ink); word-break: break-all; }
+  .excel-size,
+  .xml-detail { font-size: 11px; color: var(--alv-ink-soft); }
+  .excel-actions,
+  .xml-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .excel-empty,
+  .xml-empty {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--alv-surface); border: 1px dashed var(--alv-line);
+    border-radius: var(--alv-radius-sm); padding: 16px;
+    color: var(--alv-ink-soft); font-style: italic;
+  }
+  .excel-empty i,
+  .xml-empty i { font-size: 1.6rem; opacity: 0.5; }
+  .xml-generate-form { margin-top: 12px; }
+
+  .excel-upload-form { margin-top: 6px; }
+  .excel-upload-row {
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  }
+  .excel-upload-row input[type="file"] {
+    flex: 1 1 auto; min-width: 0;
+    padding: 4px; border: 1px solid var(--alv-line); border-radius: 5px;
+    background: var(--alv-paper); font-size: 13px;
+  }
+
+  /* Disabled action row (Generate / Validate / Close placeholders) */
+  .detail-action-row {
+    display: flex; gap: 10px; flex-wrap: wrap;
+  }
+
+  /* Audit + delete row at bottom */
+  .detail-audit {
+    display: flex; justify-content: space-between;
+    font-size: 11px; color: var(--alv-ink-soft);
+    margin-top: 10px; padding-top: 10px;
+    border-top: 1px dashed var(--alv-accent);
+  }
+  .detail-actions {
+    margin-top: 16px;
+    display: flex; justify-content: flex-end; gap: 10px;
+  }
+
+  /* Validation results */
+  .validation-banner {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 16px; border-radius: var(--alv-radius-sm); margin-bottom: 14px;
+    font-size: 14px;
+  }
+  .validation-banner i { font-size: 1.3rem; flex-shrink: 0; }
+  /* The validation banner's three states. Bootstrap's success, warning
+     and danger were already the house's good, warn and bad - they only
+     had to say so. */
+  .banner-success { background: var(--alv-good-soft); color: var(--alv-good); }
+  .banner-warning { background: var(--alv-warn-soft); color: var(--alv-warn); }
+  .banner-error   { background: var(--alv-bad-soft); color: var(--alv-bad); }
+
+  .validation-details { margin-bottom: 10px; }
+  .validation-details summary {
+    cursor: pointer; font-size: 13px; font-weight: 600;
+    color: var(--alv-ink-strong); padding: 6px 0;
+  }
+  .validation-details summary:hover { color: var(--alv-accent); }
+
+  .validation-table tbody tr:last-child td { border-bottom: none; }
+  .validation-table code {
+    font-size: 11px; background: var(--alv-line-soft); color: var(--alv-ink-strong);
+    padding: 1px 5px; border-radius: 3px;
+  }
+  .row-error td      { background: var(--alv-bad-soft); }
+  .row-correction td { background: var(--alv-warn-soft); }
+  .excluded-whole { color: var(--alv-ink-soft); font-size: 0.85em; }
+
+  /* RA41 - Excel Validation, summarised. No rule here sets both a fill and
+     an ink: tiles take a border, their numbers take the ink. */
+  .vs-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; }
+  .vs-tile { border: 1px solid var(--alv-line); border-radius: 8px; padding: 9px 10px; display: flex; flex-direction: column; }
+  .vs-n { font-size: 1.35rem; font-weight: 600; line-height: 1.1; }
+  .vs-l { font-size: 0.78rem; color: var(--alv-ink-soft); margin-top: 2px; }
+  .vs-ok .vs-n { color: var(--alv-good); }
+  .vs-err .vs-n { color: var(--alv-bad); }
+  .vs-warn .vs-n { color: var(--alv-warn); }
+  .vs-fix .vs-n { color: var(--alv-accent); }
+  .vs-out .vs-n { color: var(--alv-ink-soft); }
+  .vs-sec { border: 1px solid var(--alv-line); border-radius: 8px; margin-bottom: 8px; overflow: hidden; }
+  .vs-sec > summary { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-weight: 600; cursor: pointer; }
+  .vs-sec > summary:hover { color: var(--alv-accent); }
+  .vs-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .vs-sec-err .vs-dot { background: var(--alv-bad); }
+  .vs-sec-warn .vs-dot { background: var(--alv-warn); }
+  .vs-sec-out .vs-dot { background: var(--alv-ink-soft); }
+  .vs-sec-fix .vs-dot { background: var(--alv-accent); }
+  .vs-sec-ok .vs-dot { background: var(--alv-good); }
+  .vs-cnt { margin-left: auto; font-weight: 400; font-size: 0.85rem; color: var(--alv-ink-soft); }
+  .vs-kind { margin: 0 12px; border-top: 1px solid var(--alv-line-soft); }
+  .vs-kind > summary { display: flex; align-items: center; gap: 10px; padding: 7px 0; cursor: pointer; font-size: 0.92rem; }
+  .vs-kind > summary:hover .vs-k { color: var(--alv-accent); }
+  .vs-k { flex: 1.2; }
+  .vs-ex { flex: 1; font-size: 0.8rem; color: var(--alv-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vs-c { min-width: 42px; text-align: right; font-weight: 600; }
+  .vs-kind .validation-table { width: 100%; margin-bottom: 8px; }
+  .vs-hint, .vs-line { margin: 4px 12px 10px; font-size: 0.85rem; }
+  .vs-guide { margin: -4px 0 10px; font-size: 0.85rem; color: var(--alv-ink-soft); }
+  @media screen and (max-width: 768px) {
+    .vs-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .vs-ex { display: none; }
+  }
+
+  /* Inline error-fix controls */
+  .fix-cell { white-space: nowrap; }
+  .fix-form { display: flex; gap: 4px; align-items: center; }
+  .fix-input { width: 110px; padding: 3px 6px; font-size: 12px; border: 1px solid var(--alv-line); border-radius: 4px; }
+  .fix-btn { padding: 3px 8px; font-size: 11px; }
+  .fix-na { font-size: 11px; color: var(--alv-ink-faint); font-style: italic; }
+
+  .validation-group { margin-top: 12px; }
+  .validation-group:first-of-type { margin-top: 4px; }
+  .validation-group-header {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--alv-surface); padding: 8px 12px;
+    border: 1px solid var(--alv-line); border-bottom: none;
+    border-radius: var(--alv-radius-sm) 6px 0 0;
+    font-size: 12px; color: var(--alv-ink-strong);
+  }
+  .validation-group-header code {
+    font-size: 12px; background: var(--alv-paper); padding: 2px 7px;
+    border-radius: 3px; color: var(--alv-accent); font-weight: 600;
+  }
+  .validation-group-count {
+    margin-left: auto; font-size: 11px; color: var(--alv-ink-soft);
+    background: var(--alv-line); padding: 2px 9px; border-radius: 10px; font-weight: 600;
+  }
+  .validation-group .validation-table { border-radius: 0 0 6px 6px; }
+
+/* XML viewer modal */
+  .xml-modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 1000;
+    padding: 20px;
+  }
+  .xml-modal-content {
+    background: var(--alv-paper);
+    border-radius: 8px;
+    width: 100%; max-width: 1000px;
+    max-height: 90vh;
+    display: flex; flex-direction: column;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+  }
+  .xml-modal-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--alv-line);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .xml-modal-header h3 {
+    margin: 0; font-size: 14px; font-weight: 700;
+    color: var(--alv-accent);
+    text-transform: uppercase; letter-spacing: 0.4px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .xml-modal-close {
+    background: none; border: none;
+    font-size: 18px; cursor: pointer;
+    color: var(--alv-ink-soft); padding: 4px 10px;
+    border-radius: 4px;
+  }
+  .xml-modal-close:hover { background: var(--alv-line-soft); color: var(--alv-ink); }
+  .xml-modal-body {
+    flex: 1 1 auto;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 0;
+    min-height: 0;
+  }
+  .xml-modal-pre {
+    margin: 0; padding: 16px 20px;
+    box-sizing: border-box;
+    font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    font-size: 14px; line-height: 1.5;
+    background: var(--alv-surface);
+    color: var(--alv-ink);
+    white-space: pre;
+    border: none;
+  }
+  .xml-modal-footer {
+    padding: 12px 20px;
+    border-top: 1px solid var(--alv-line);
+    display: flex; gap: 8px; justify-content: flex-end;
+  }
+
+  /* Generated XML files list */
+  .xml-files-list {
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .xml-file-row {
+    display: flex; align-items: center; gap: 14px;
+    padding: 10px 14px;
+    background: var(--alv-paper);
+    border: 1px solid var(--alv-line);
+    border-radius: 5px;
+  }
+  .xml-file-icon {
+    flex-shrink: 0; width: 36px; height: 36px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--alv-accent-soft);
+    border-radius: 5px;
+    color: var(--alv-accent); font-size: 16px;
+  }
+  .xml-file-meta { flex: 1; min-width: 0; }
+  .xml-file-name { font-size: 13px; font-weight: 600; color: var(--alv-ink); }
+  .xml-file-meta small { font-size: 11px; color: var(--alv-ink-soft); }
+  .xml-file-rc {
+    display: inline-block;
+    padding: 1px 6px; margin-right: 4px;
+    background: var(--alv-accent); color: var(--alv-paper);
+    border-radius: 3px;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.3px;
+  }
+  .xml-file-actions { flex-shrink: 0; }
+  .xml-empty { text-align: center; padding: 14px; }
+  .xml-empty p { color: var(--alv-ink-soft); margin: 0 0 10px 0; font-size: 13px; }
+
+  .validation-group {
+    margin-bottom: 14px;
+    border: 1px solid var(--alv-line); border-radius: 5px; overflow: hidden;
+  }
+  .validation-group-header {
+    padding: 8px 12px;
+    background: var(--alv-surface);
+    border-bottom: 1px solid var(--alv-line);
+    font-size: 12px;
+  }
+
+  /* Submission Lifecycle */
+  .lifecycle-events {
+    display: flex; flex-direction: column; gap: 10px;
+    margin-bottom: 6px;
+  }
+  .lifecycle-event {
+    display: flex; align-items: center; gap: 14px;
+    padding: 10px 14px;
+    background: var(--alv-surface);
+    border-left: 3px solid var(--alv-accent);
+    border-radius: 4px;
+  }
+  .lifecycle-event.lifecycle-rejected { border-left-color: var(--alv-bad); }
+  .lifecycle-icon {
+    flex-shrink: 0; width: 32px; height: 32px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--alv-paper); border-radius: 50%;
+    color: var(--alv-accent); font-size: 14px;
+  }
+  .lifecycle-rejected .lifecycle-icon { color: var(--alv-bad); }
+  .lifecycle-text {
+    display: flex; flex-direction: column; gap: 2px;
+    min-width: 0;
+  }
+  .lifecycle-text strong { font-size: 13px; color: var(--alv-ink); }
+  .lifecycle-text small  { font-size: 11px; color: var(--alv-ink-soft); }
+
+  .lifecycle-notes {
+    margin-top: 14px;
+    padding: 12px 14px;
+    background: var(--alv-warn-soft);
+    border-left: 3px solid var(--alv-warn);
+    border-radius: 4px;
+  }
+  .lifecycle-notes-label {
+    font-size: 11px; font-weight: 700; color: var(--alv-warn);
+    text-transform: uppercase; letter-spacing: 0.4px;
+    margin-bottom: 6px;
+  }
+  .lifecycle-notes-content {
+    margin: 0; font-size: 13px; color: var(--alv-ink-strong);
+    white-space: pre-wrap; word-wrap: break-word;
+    background: transparent; border: none; padding: 0;
+    font-family: inherit;
+  }
+
+  .lifecycle-next-action {
+    margin-top: 18px; padding-top: 16px;
+    border-top: 1px dashed var(--alv-line);
+  }
+  .lifecycle-next-label {
+    font-size: 12px; font-weight: 600; color: var(--alv-ink-strong);
+    margin-bottom: 10px;
+  }
+  .lifecycle-next-action label {
+    display: block; font-size: 12px; font-weight: 600;
+    color: var(--alv-ink-strong); margin: 10px 0 4px 0;
+  }
+  .lifecycle-next-action label:first-of-type { margin-top: 0; }
+  .lifecycle-next-action textarea.form-control {
+    font-family: inherit; font-size: 13px; resize: vertical;
+    padding: 7px 10px; border: 1px solid var(--alv-line); border-radius: 5px;
+    width: 100%; box-sizing: border-box;
+  }
+
+  .lifecycle-terminal {
+    margin-top: 14px; padding: 10px 14px;
+    background: var(--alv-surface);
+    border: 1px dashed var(--alv-line); border-radius: 4px;
+    font-size: 12px; color: var(--alv-ink-soft); font-style: italic;
+    text-align: center;
+  }
+
+  /* Mobile */
+  @media screen and (max-width: 768px) {
+    .detail-grid { grid-template-columns: 1fr; gap: 4px 0; }
+    .detail-grid dt { margin-top: 8px; }
+    .detail-grid dd { margin-bottom: 4px; }
+    .detail-grid dt:first-of-type { margin-top: 0; }
+    .detail-audit { flex-direction: column; gap: 4px; }
+    
+    .form-actions { flex-direction: column-reverse; gap: 8px; }
+    .form-actions .btn { width: 100%; }
+    .detail-action-row .btn { width: 100%; }
+    .excel-current,
+    .xml-current { flex-direction: column; align-items: flex-start; }
+    .excel-actions,
+    .xml-actions { width: 100%; }
+    .excel-actions .btn,
+    .xml-actions .btn { flex: 1; }
+    .modal-dialog { max-width: 100% !important; margin: 0 !important; height: 100vh; }
+    .modal-content { height: 100vh; border-radius: 0; }
+    .modal-footer { flex-direction: column-reverse !important; gap: 8px; }
+    .modal-footer .btn,
+    .modal-footer form { width: 100%; margin: 0 !important; }
+    .modal-footer form .btn { width: 100%; }
+  }
+</style>
+
+{% include "crs/_column_guide.html" %}
+
+{% render_help_modal "fatca_submissions" %}
+
+{% endblock %}

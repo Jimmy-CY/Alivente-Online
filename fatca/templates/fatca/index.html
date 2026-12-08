@@ -41,12 +41,12 @@
         <span class="crs-count">{{ fi_count }} active &middot; {{ giin_count }} with a GIIN</span>
       </a>
 
-      <!-- Submissions - RA53/RA54 -->
-      <div class="crs-btn coming-soon" aria-disabled="true">
+      <!-- Submissions (RA53) -->
+      <a href="{% url 'fatca:submission_list' %}" class="crs-btn">
         <i class="fas fa-file-export"></i>
         <h6>Submissions</h6>
-        <span class="crs-count">Coming in RA53&ndash;RA54</span>
-      </div>
+        <span class="crs-count">{{ submission_count }} total{% if draft_count %} &middot; {{ draft_count }} draft{% endif %}{% if closed_count %} &middot; {{ closed_count }} closed{% endif %}{% if submitted_count %} &middot; {{ submitted_count }} submitted{% endif %}{% if acknowledged_count %} &middot; {{ acknowledged_count }} acknowledged{% endif %}{% if rejected_count %} &middot; {{ rejected_count }} rejected{% endif %}</span>
+      </a>
 
       <!-- Workbooks (RA52): the blank workbook, the sample and the column guide -->
       <button type="button" class="crs-btn" data-toggle="modal" data-target="#fatcaWorkbooksModal">
@@ -86,7 +86,7 @@
           <i class="fas fa-file-excel crs-wb-icon"></i>
           <div class="crs-wb-text">
             <strong>Sample Workbook</strong>
-            <small>The same template filled with dummy data: individuals (a US citizen living in Cyprus, a joint account with two US holders, closed in the year) and organisations (FATCA102 with two substantial owners, FATCA104, FATCA101, FATCA103). Column A names each scenario.</small>
+            <small>The same template filled with dummy data: individuals (a US citizen living in Cyprus, a joint account with two US holders, closed in the year, a placeholder TIN code) and organisations (FATCA102 with two substantial owners, FATCA104, FATCA101, FATCA103). Column A names each scenario.</small>
           </div>
           <a href="{% url 'fatca:download_sample' %}" class="btn action-primary" aria-label="Download the sample workbook">
             <i class="fas fa-download"></i> Download

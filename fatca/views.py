@@ -20,7 +20,7 @@ from django.urls import reverse
 
 from crs.models import ReportingFI
 from fatca.forms import FatcaCountryForm
-from fatca.models import FatcaCountryConfiguration
+from fatca.models import FatcaCountryConfiguration, FatcaSubmission
 from fatca.services import workbook
 
 BLANK_WORKBOOK_NAME = "FATCA_Workbook_v%s.xlsx" % workbook.TEMPLATE_VERSION
@@ -36,6 +36,11 @@ def index(request):
         "country_count": FatcaCountryConfiguration.objects.filter(is_active=True).count(),
         # The Reporting FIs are CRS's - one shared list.
         "fi_count": ReportingFI.objects.filter(is_active=True).count(),
+        # RA53 - the Submissions tile, counted as CRS's.
+        "submission_count": FatcaSubmission.objects.count(),
+        **{f"{s}_count": FatcaSubmission.objects.filter(status=st).count()
+           for s, st in (("draft", "draft"), ("closed", "closed"), ("submitted", "submitted_externally"),
+                         ("acknowledged", "acknowledged"), ("rejected", "rejected"))},
         # RA52 - the ones FATCA can use: an active FI with a GIIN.
         "giin_count": ReportingFI.objects.filter(is_active=True, ins__in_type="GIIN").distinct().count(),
         # RA52 - the Column Guide pop-up (crs/_column_guide.html), FATCA's columns.

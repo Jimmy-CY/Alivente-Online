@@ -2,6 +2,7 @@
 
 Seeds the FATCA country configurations - Cyprus only to start (Demetri,
 8 Dec 2026: "At present, only Cyprus"). Idempotent (update_or_create).
+RA53 - Cyprus's placeholder TIN codes (IRS Notice 2023-11).
 
 A DRY RUN unless --apply: it prints what it would create or change.
 
@@ -17,7 +18,10 @@ COUNTRIES = [
         country_code="CY", country_name="Cyprus", is_active=True,
         schema_version="2.0.1", iga_model="1",
         files_go_to="Cyprus Tax Department (FATCA/CRS e-service)",
-        placeholder_tins="",
+        # RA53 - the IRS Notice 2023-11 codes, as the Tax Department published
+        # them (20 Feb 2023); still in use for 2025-2027 (IRS Notice 2024-78).
+        placeholder_tins=("000222111, 222222222, 333333333, 444444444, 555555555, "
+                          "666666666, 777777777, 999999999"),
         tin_regex=r"^[0-9]{9}$",
         message_ref_id_template="[GIIN]_[YEAR]_[UUID]",
         fi_doc_ref_id_template="[GIIN].[UUID]",
@@ -29,8 +33,10 @@ COUNTRIES = [
             "Model 1 IGA: the FI uploads the XML to the Tax Department, which passes it "
             "to the IRS - no IDES packet. The GIIN identifies the FI. Deadline as CRS "
             "(30 June); confirm each year's announcement. Placeholder TIN codes: the IRS "
-            "codes (Notice 2023-11) as re-published by the Tax Department - to be entered "
-            "once confirmed."),
+            "codes of Notice 2023-11, published by the Tax Department on 20 Feb 2023 and "
+            "extended to 2025-2027 by IRS Notice 2024-78; only for pre-existing accounts "
+            "(a new account without a US TIN uses 999999999), and a date of birth is "
+            "required with a code."),
     ),
 ]
 

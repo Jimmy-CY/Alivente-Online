@@ -77,12 +77,24 @@ def _yes_no(what):
 _US_TIN = dict(
     need=REQUIRED,
     what="The holder's US TIN (SSN, ITIN or EIN): 9 digits. Dashes and spaces are tidied away. "
-         "If it could not be obtained, one of the placeholder codes the tax authority accepts "
-         "(see the country's FATCA Rules).",
-    ok=[("123-45-6789", "123456789"), ("222222222", "a placeholder code, when the country accepts it")],
+         "If it could not be obtained, one of the placeholder codes the country accepts "
+         "(Cyprus - IRS Notice 2023-11): 000222111 pre-existing depository account, only US "
+         "indicia a US place of birth; 222222222 pre-existing, only US indicia a US place of "
+         "birth; 333333333 new account, US place of birth, no valid self-certification; "
+         "444444444 pre-existing, other US indicia, no valid documentation; 555555555 new "
+         "account, other US indicia, no valid documentation; 666666666 pre-existing passive "
+         "NFFE, no self-certification and no US indicia for its controlling persons; 777777777 "
+         "dormant account; 999999999 none of the others applies.",
+    choices=["000222111", "222222222", "333333333", "444444444", "555555555", "666666666",
+             "777777777", "999999999"],
+    ok=[("123-45-6789", "123456789"), ("222222222", "unchanged - a placeholder code")],
     fail=[("(empty)", "a US account holder needs a US TIN or a placeholder code"),
-          ("12345678", "8 digits - a US TIN has 9"), ("AB1234567", "digits only")],
-    note="A wrong TIN cannot be corrected later: the record has to be voided and filed again as new.")
+          ("12345678", "a US TIN has 9 digits - this has 8"), ("AB1234567", "digits only"),
+          ("888888888", "not a code the country accepts"),
+          ("222222222 with no Birth Date", "a placeholder code needs the date of birth")],
+    note="A placeholder code is only for pre-existing accounts (a new account without a US TIN "
+         "uses 999999999) and needs the Birth Date filled in. A wrong TIN cannot be corrected "
+         "later: the record has to be voided and filed again as new.")
 
 GUIDE = {
     "acct_num": dict(need=REQUIRED, what="The account number as you hold it. Kept as entered. On the "
@@ -119,7 +131,7 @@ GUIDE = {
                "U.S. Person, otherwise its own TIN or GIIN if it has one.",
                ok=[("12-3456789", "123456789")], fail=[]),
     "in_issuer": _country("Who issued it.", need=OPTIONAL),
-    "birth": dict(need=OPTIONAL, what="Date of birth, yyyy-mm-dd. Other common formats are tidied.",
+    "birth": dict(need="Required with a placeholder TIN code", what="Date of birth, yyyy-mm-dd. Other common formats are tidied.",
                   ok=[("1980-03-14", "1980-03-14"), ("14/03/1980", "1980-03-14")],
                   fail=[("2091-01-01", "in the future")]),
     "addr_cc": _country("The country of the address."),
@@ -334,6 +346,9 @@ SAMPLE = {
              tax_res="CY", nationality="US", tin="000000104", tin_issuer="US", birth="1985-01-30", addr_cc="CY",
              addr_free="3 Specimen Road, 3025 Limassol", balance=0, bal_curr="EUR", pay_gp=25000.00,
              pay_gp_c="EUR"),
+        dict(acct_num="SAMPLE-ACC-0004", acct_num_type="Other", first="Sophia", last="Lane",
+             tax_res="CY", tin="222222222", tin_issuer="US", birth="1958-07-19", addr_cc="CY",
+             addr_free="6 Example Lane, 2002 Nicosia", balance=21400.00, bal_curr="EUR"),
     ],
     "Organisation": [
         dict(acct_num="SAMPLE-ACC-0101", acct_num_type="Other", name="Example Passive Holdings Ltd",
@@ -365,6 +380,7 @@ SAMPLE_NOTES = {
         "Joint account - US holder 1 of 2 (whole balance on each row)",
         "Joint account - US holder 2 of 2",
         "Closed in the year (balance 0, sale proceeds)",
+        "Pre-existing account, US TIN not obtained - placeholder 222222222 (birth date required)",
     ],
     "Organisation": [
         "FATCA102 - passive NFFE, 2 substantial US owners",
