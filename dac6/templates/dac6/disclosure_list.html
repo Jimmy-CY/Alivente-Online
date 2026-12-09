@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 {% load help_modal_tags %}
-{# RA64, 9 Dec 2026 - DAC6 Disclosures: one row per disclosure (one arrangement, one intermediary, one file). #}
+{# RA66, 9 Dec 2026 - DAC6 Disclosures: a copy of crs/submission_list.html (Demetri: the same look) - the eye pop-up, open and delete; the arrangement and its deadline as columns. #}
 
 {% block title %}DAC6 — Disclosures{% endblock %}
 
@@ -10,11 +10,16 @@
 <h2 class="page-title-h2">DAC6 DISCLOSURES</h2>
 <br/>
 
+
+<!-- Action Buttons -->
 <div class="page-action-buttons">
   {% if perms.auth.can_edit_crs %}
-  <a href="{% url 'dac6:disclosure_start' %}" class="btn action-primary" role="button"><i class="fas fa-plus"></i> Start a Disclosure</a>
+  <a href="{% url 'dac6:disclosure_start' %}" class="btn action-primary" role="button">
+    <i class="fas fa-plus"></i> Start Disclosure
+  </a>
   {% endif %}
-  <button type="button" class="btn action-secondary" data-toggle="modal" data-target="#dac6_disclosuresHelpModal" aria-label="Help">
+  <button type="button" class="btn action-secondary"
+        data-toggle="modal" data-target="#dac6_disclosuresHelpModal" aria-label="Help">
     <i class="fas fa-question-circle"></i> Help
   </button>
   <a href="{% url 'dac6:index' %}" class="btn action-back" role="button" aria-label="Back to DAC6 landing">
@@ -22,77 +27,299 @@
   </a>
 </div>
 
-<div class="d6-filters">
-  <a href="{% url 'dac6:disclosure_list' %}" class="d6-chip {% if not status %}on{% endif %}">All</a>
-  <a href="?status=draft" class="d6-chip {% if status == 'draft' %}on{% endif %}">Draft</a>
-  <a href="?status=submitted_externally" class="d6-chip {% if status == 'submitted_externally' %}on{% endif %}">Submitted &ndash; awaiting IDs</a>
-  <a href="?status=ids_received" class="d6-chip {% if status == 'ids_received' %}on{% endif %}">IDs Received</a>
-  <a href="?status=rejected" class="d6-chip {% if status == 'rejected' %}on{% endif %}">Rejected</a>
-</div>
-
+<!-- Submissions (desktop) / card list (mobile) -->
 <div class="table-container">
-  <table class="table alv-table">
-    <thead>
+  <table class="table alv-table crs-submission-table">
+        <thead>
       <tr>
-        <th style="text-align:left; width: 30%">Arrangement</th>
-        <th style="width: 18%">Intermediary</th>
-        <th style="width: 12%">Kind</th>
-        <th style="width: 14%">Deadline</th>
-        <th style="width: 14%">Status</th>
-        <th class="desktop-action-cell cell-actions" style="width: 12%">Actions</th>
+        <th style="text-align: left; width: 22%">Arrangement</th>
+        <th style="width: 7%">Country</th>
+        <th style="width: 7%">Schema</th>
+        <th style="width: 15%">Intermediary</th>
+        <th style="width: 10%">Deadline</th>
+        <th style="width: 11%">Status</th>
+        <th style="width: 15%">MessageRefID</th>
+        <th style="width: 10%">Created</th>
+        <th class="desktop-action-cell cell-actions" style="width: 10%">Actions</th>
       </tr>
-    </thead>
+        </thead>
     <tbody>
-      {% for d in disclosures %}
-      <tr>
-        <td data-label="Arrangement" style="text-align:left">
-          <strong>{{ d.arrangement_name|default:"(workbook not uploaded)"|truncatechars:80 }}</strong>
-          <br><small class="d6-muted">{{ d.country_config.country_code }} &middot; {{ d.message_ref_id }}{% if d.known_arrangement_id %} &middot; {{ d.known_arrangement_id }}{% endif %}</small>
-        </td>
-        <td data-label="Intermediary">{{ d.reporting_fi.name }}</td>
-        <td data-label="Kind">{% if d.kind == "new" %}New{% elif d.kind == "subsequent" %}Subsequent{% else %}Correction{% endif %}{% if d.marketable %}<br><small class="d6-muted">Marketable</small>{% endif %}</td>
-        <td data-label="Deadline">{% if d.deadline %}{{ d.deadline|date:"d M Y" }}{% if d.status == "draft" %}<br><small class="{% if d.days_left < 0 %}d6-late{% elif d.days_left <= 7 %}d6-soon{% else %}d6-muted{% endif %}">{% if d.days_left < 0 %}{{ d.days_left|stringformat:"d"|slice:"1:" }} days late{% else %}{{ d.days_left }} days left{% endif %}</small>{% endif %}{% else %}&ndash;{% endif %}</td>
-        <td data-label="Status"><span class="{{ d.pill_class }}">{{ d.get_status_display }}</span></td>
-        <td class="desktop-action-cell cell-actions">
-          <span class="row-actions">
-            <a href="{% url 'dac6:disclosure_detail' d.pk %}" class="icon-action-btn icon-view" title="Open"><i class="fas fa-eye"></i></a>
-          </span>
-        </td>
-        <td class="mobile-action-bar">
-          <a href="{% url 'dac6:disclosure_detail' d.pk %}" class="mobile-action-btn">
-            <i class="fas fa-eye mobile-action-icon icon-color-view"></i><span class="mobile-action-label">Open</span>
-          </a>
-        </td>
-      </tr>
+      {% for sub in submissions %}
+        <tr>
+          <td data-label="Arrangement" style="text-align: left"><strong>{{ sub.arrangement_name|default:"(workbook not uploaded)"|truncatechars:60 }}</strong>{% if sub.kind != "new" %}<br><small>{{ sub.get_kind_display|truncatechars:40 }}</small>{% endif %}</td>
+          <td data-label="Country">{{ sub.country_config.country_code }}</td>
+          <td data-label="Schema">v{{ sub.schema_version|default:sub.country_config.schema_version }}</td>
+          <td data-label="Intermediary">{{ sub.reporting_fi.name }}</td>
+          <td data-label="Deadline">{% if sub.deadline %}{{ sub.deadline|date:"d M Y" }}{% if sub.status == "draft" %}<br><small class="{% if sub.days_left < 0 %}d6-late{% elif sub.days_left <= 7 %}d6-soon{% else %}d6-muted{% endif %}">{% if sub.days_left < 0 %}{{ sub.days_left|stringformat:"d"|slice:"1:" }} days late{% else %}{{ sub.days_left }} days left{% endif %}</small>{% endif %}{% else %}&ndash;{% endif %}</td>
+          <td data-label="Status">
+            <span class="{{ sub.pill_class }}">{{ sub.get_status_display }}</span>
+          </td>
+          <td data-label="MessageRefID" class="ref-id" title="{{ sub.message_ref_id }}">
+            <code>{{ sub.message_ref_id|truncatechars:30 }}</code>
+          </td>
+          <td data-label="Created">{{ sub.created_at|date:"d M Y H:i" }}</td>
+
+          <!-- Desktop actions: one cell, three buttons -->
+          <td class="desktop-action-cell cell-actions">
+            <span class="row-actions">
+              <button type="button" class="icon-action-btn icon-view" title="View Disclosure"
+                      onclick="viewSubmission({{ sub.pk }})">
+                <i class="fas fa-eye"></i>
+              </button>
+              {% if perms.auth.can_edit_crs %}
+                <a href="{% url 'dac6:disclosure_detail' sub.pk %}"
+                   class="icon-action-btn icon-edit" title="Open Disclosure">
+                  <i class="fas fa-pencil-alt"></i>
+                </a>
+                <button type="button" class="icon-action-btn icon-delete" title="Delete Disclosure"
+                        onclick="confirmSubmissionDelete({{ sub.pk }}, '{{ sub.message_ref_id|escapejs }}')">
+                  <i class="fas fa-trash"></i>
+                </button>
+              {% else %}
+                <span class="icon-action-btn icon-disabled" title="No edit permission">
+                  <i class="fas fa-pencil-alt"></i>
+                </span>
+                <span class="icon-action-btn icon-disabled" title="No delete permission">
+                  <i class="fas fa-trash"></i>
+                </span>
+              {% endif %}
+            </span>
+          </td>
+
+          <!-- Mobile-only action bar (hidden on desktop) -->
+          <td class="mobile-action-bar">
+            <button type="button" class="mobile-action-btn" onclick="viewSubmission({{ sub.pk }})">
+              <i class="fas fa-eye mobile-action-icon icon-color-view"></i>
+              <span class="mobile-action-label">View</span>
+            </button>
+            {% if perms.auth.can_edit_crs %}
+              <a href="{% url 'dac6:disclosure_detail' sub.pk %}" class="mobile-action-btn">
+                <i class="fas fa-pencil-alt mobile-action-icon icon-color-edit"></i>
+                <span class="mobile-action-label">Open</span>
+              </a>
+              <button type="button" class="mobile-action-btn"
+                      onclick="confirmSubmissionDelete({{ sub.pk }}, '{{ sub.message_ref_id|escapejs }}')">
+                <i class="fas fa-trash mobile-action-icon icon-color-delete"></i>
+                <span class="mobile-action-label">Delete</span>
+              </button>
+            {% else %}
+              <span class="mobile-action-btn mobile-action-disabled">
+                <i class="fas fa-pencil-alt mobile-action-icon"></i>
+                <span class="mobile-action-label">Open</span>
+              </span>
+              <span class="mobile-action-btn mobile-action-disabled">
+                <i class="fas fa-trash mobile-action-icon"></i>
+                <span class="mobile-action-label">Delete</span>
+              </span>
+            {% endif %}
+          </td>
+        </tr>
       {% endfor %}
     </tbody>
   </table>
-  {% if not disclosures %}
-  <div class="alv-empty">
-    <i class="fas fa-file-export"></i>
-    <div class="alv-empty-title">No disclosures{% if status %} with this status{% endif %}</div>
-    <div class="alv-empty-hint">Start one for each reportable arrangement, then upload its workbook.</div>
-  </div>
+
+  {% if not submissions %}
+    {# An empty tbody looks exactly like a failed load. #}
+    <div class="alv-empty">
+      <i class="fas fa-file-export"></i>
+      <div class="alv-empty-title">No disclosures yet</div>
+      <div class="alv-empty-hint">
+        Start one for each reportable arrangement, then upload its workbook.
+      </div>
+    </div>
   {% endif %}
 </div>
 
+<!-- View Submission Modal -->
+<div class="modal fade" id="viewSubmissionModal" tabindex="-1" role="dialog">
+  <div class="modal-dialog modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header alv-modal-head">
+        <h5 class="modal-title">
+          <i class="fas fa-file-export"></i> Disclosure
+        </h5>
+        <button type="button" class="close text-white" data-dismiss="modal">
+          <span>&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="view-section-h">Selection</div>
+        <div class="view-row"><label>Arrangement:</label> <span id="vs_arr"></span></div>
+        <div class="view-row"><label>What Is Reported:</label> <span id="vs_kind"></span></div>
+        <div class="view-row"><label>Country:</label> <span id="vs_country"></span></div>
+        <div class="view-row"><label>Intermediary:</label> <span id="vs_fi"></span></div>
+        <div class="view-row"><label>Sending Company IN:</label> <code id="vs_sending_in" class="view-code"></code></div>
+        <div class="view-row"><label>Trigger Date:</label> <span id="vs_trigger"></span></div>
+        <div class="view-row"><label>Deadline:</label> <span id="vs_deadline"></span></div>
+        <div class="view-row"><label>Status:</label> <span id="vs_status"></span></div>
+
+        <div class="view-section-h">Message Header</div>
+        <div class="view-row"><label>Transmitting Country:</label> <span id="vs_tx_country"></span></div>
+        <div class="view-row"><label>Import Instruction:</label> <span id="vs_instr"></span></div>
+        <div class="view-row"><label>MessageRefID:</label> <code id="vs_msg_ref" class="view-code"></code></div>
+        <div class="view-row"><label>ArrangementID:</label> <code id="vs_arr_id" class="view-code"></code></div>
+        <div class="view-row"><label>DisclosureID:</label> <code id="vs_dis_id" class="view-code"></code></div>
+        <div class="view-row"><label>Schema:</label> <span id="vs_schema"></span></div>
+        <div class="view-row"><label>Warning:</label> <span id="vs_warning"></span></div>
+
+        <div class="view-section-h">The Arrangement</div>
+        <div class="view-row"><label>Hallmarks:</label> <span id="vs_hallmarks"></span></div>
+        <div class="view-row"><label>Taxpayers:</label> <span id="vs_taxpayers"></span></div>
+        <div class="view-row"><label>Marketable:</label> <span id="vs_marketable"></span></div>
+        <div class="view-row"><label>Workbook:</label> <span id="vs_excel_name"></span></div>
+        <div class="view-row"><label>XML File:</label> <span id="vs_xml_name"></span></div>
+
+        <div class="view-section-h">Lifecycle</div>
+        <div class="view-row"><label>Created:</label> <span id="vs_created"></span></div>
+        <div class="view-row"><label>Last Updated:</label> <span id="vs_updated"></span></div>
+        <div class="view-row"><label>XML Generated:</label> <span id="vs_xml_at"></span></div>
+        <div class="view-row"><label>Submitted Externally:</label> <span id="vs_ext_at"></span></div>
+        <div class="view-row"><label>IDs Received:</label> <span id="vs_ids_at"></span></div>
+        <div class="view-section-h">Notes Log</div>
+        <pre id="vs_notes" class="view-block"></pre>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn action-secondary" data-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  window.submissionData = {
+    {% for sub in submissions %}
+    "{{ sub.pk }}": {
+      arr:          "{{ sub.arrangement_name|default:'(workbook not uploaded)'|escapejs }}",
+      kind:         "{{ sub.get_kind_display|escapejs }}",
+      country:      "{{ sub.country_config.country_code }} — {{ sub.country_config.country_name|escapejs }}",
+      fi:           "{{ sub.reporting_fi.name|escapejs }}",
+      sending_in:   "{{ sub.sending_company_in|escapejs }}",
+      trigger:      "{{ sub.trigger_date|date:'d M Y' }}",
+      deadline:     "{{ sub.deadline|date:'d M Y' }}",
+      status:       "{{ sub.get_status_display|escapejs }}",
+      pill_class:   "{{ sub.pill_class }}",
+      tx_country:   "{{ sub.country_config.country_code }}",
+      instr:        "{{ sub.import_instruction }}",
+      msg_ref:      "{{ sub.message_ref_id|escapejs }}",
+      arr_id:       "{{ sub.known_arrangement_id|escapejs }}",
+      dis_id:       "{% if sub.received_disclosure_id %}{{ sub.received_disclosure_id }}{% elif sub.kind == 'correction' %}{{ sub.disclosure_id }}{% endif %}",
+      schema:       "EU DAC6 XML v{{ sub.schema_version|default:sub.country_config.schema_version|escapejs }}",
+      warning:      "{{ sub.warning|default:''|escapejs }}",
+      hallmarks:    "{{ sub.hallmarks|default:''|escapejs }}",
+      taxpayers:    "{{ sub.taxpayer_count }}",
+      marketable:   "{% if sub.marketable is None %}{% elif sub.marketable %}Yes{% else %}No - bespoke{% endif %}",
+      excel_name:   "{{ sub.workbook_name|escapejs }}",
+      xml_name:     "{{ sub.xml_name|escapejs }}",
+      created:      "{{ sub.created_at|date:'d M Y H:i' }}",
+      updated:      "{{ sub.updated_at|date:'d M Y H:i' }}",
+      xml_at:       "{{ sub.xml_generated_at|date:'d M Y H:i' }}",
+      ext_at:       "{{ sub.submitted_externally_at|date:'d M Y H:i' }}",
+      ids_at:       "{{ sub.ids_received_at|date:'d M Y H:i' }}",
+      notes:        "{{ sub.notes|default:''|escapejs }}"
+    }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+  };
+
+  function viewSubmission(pk) {
+    const s = window.submissionData[pk];
+    if (!s) return;
+    const set = (id, v) => { document.getElementById(id).textContent = v; };
+    set('vs_arr', s.arr); set('vs_kind', s.kind); set('vs_country', s.country); set('vs_fi', s.fi);
+    set('vs_sending_in', s.sending_in); set('vs_trigger', s.trigger || '(not given)');
+    set('vs_deadline', s.deadline || '(no trigger date)');
+    const statusEl = document.getElementById('vs_status');
+    statusEl.innerHTML = '';
+    const badge = document.createElement('span');
+    badge.className = s.pill_class; badge.textContent = s.status; statusEl.appendChild(badge);
+    set('vs_tx_country', s.tx_country); set('vs_instr', s.instr); set('vs_msg_ref', s.msg_ref);
+    set('vs_arr_id', s.arr_id || '(empty - issued by the Tax Department)');
+    set('vs_dis_id', s.dis_id || '(empty - issued by the Tax Department)');
+    set('vs_schema', s.schema); set('vs_warning', s.warning || '(none)');
+    set('vs_hallmarks', s.hallmarks || '(workbook not uploaded)'); set('vs_taxpayers', s.taxpayers);
+    set('vs_marketable', s.marketable || '(workbook not uploaded)');
+    set('vs_excel_name', s.excel_name || '(no workbook uploaded)'); set('vs_xml_name', s.xml_name || '(not generated yet)');
+    set('vs_created', s.created); set('vs_updated', s.updated); set('vs_xml_at', s.xml_at || '(not yet)');
+    set('vs_ext_at', s.ext_at || '(not yet)'); set('vs_ids_at', s.ids_at || '(not yet)');
+    set('vs_notes', s.notes || '(none)');
+    $('#viewSubmissionModal').modal('show');
+  }
+</script>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteSubmissionModal" tabindex="-1" role="dialog">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header alv-modal-head alv-modal-head--danger">
+        <h5 class="modal-title">
+          <i class="fas fa-exclamation-triangle"></i> Delete Disclosure
+        </h5>
+        <button type="button" class="close" data-dismiss="modal">
+          <span>&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p>You are about to delete this disclosure:</p>
+        <p><code id="deleteSubmissionLabel" style="word-break: break-all;"></code></p>
+        <p class="text-muted">
+          The disclosure, its workbook, its XML and any recorded IDs will be
+          permanently removed. Disclosures that followed it keep their own IDs.
+          This cannot be undone.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn action-secondary" data-dismiss="modal">Cancel</button>
+        <form id="deleteSubmissionForm" method="POST">
+          {% csrf_token %}
+          <button type="submit" class="btn action-secondary action-danger">
+            <i class="fas fa-trash"></i> Delete
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function confirmSubmissionDelete(pk, label) {
+    document.getElementById('deleteSubmissionLabel').textContent = label;
+    document.getElementById('deleteSubmissionForm').action = `/dac6/disclosures/${pk}/delete/`;
+    $('#deleteSubmissionModal').modal('show');
+  }
+</script>
+
 <style>
-  .d6-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-  .d6-chip { padding: 4px 12px; border: 1px solid var(--alv-line); border-radius: 999px; font-size: 13px; color: var(--alv-ink); text-decoration: none; }
-  .d6-chip.on, .d6-chip:hover { background: var(--alv-accent); color: var(--alv-on-accent); border-color: var(--alv-accent); text-decoration: none; }
+
+
   .d6-muted { color: var(--alv-ink-soft); }
-  .d6-soon { color: var(--alv-attn, #b7791f); font-weight: 600; }
+  .d6-soon { color: var(--alv-warn); font-weight: 600; }
   .d6-late { color: var(--alv-bad); font-weight: 700; }
 
+  .ref-id code {
+    font-size: 12px;
+    background: var(--alv-line-soft);
+    color: var(--alv-ink-strong);
+    padding: 2px 6px;
+    border-radius: 3px;
+  }
+
+  /* THE FIVE LIFECYCLE TONES WERE HERE - taken 30 Sep.
+     They were kept, correctly, while the class was built by appending
+     the status key to a prefix in two languages: a mapping to
+     .alv-pill-good would then have had to be written twice, and two
+     mappings drift. Submission.pill_class writes it once, on the model,
+     and the markup and the modal JS both read that.
+
+     Each of the five set the same background and the same colour as the
+     base class that now replaces it; what they did NOT set is the
+     border, so these five pills were the only ones in the system without
+     one. They have it now.
+                                                    [test_crs_pill.py] */
 
 
-
+  /* View modal */
   .view-row { margin-bottom: 8px; line-height: 1.5; }
   .view-row label { font-weight: 600; color: var(--alv-ink-strong); margin-right: 8px; margin-bottom: 0; }
-  /* The modal's section headings. base does not own this component, so
-     the rule stays - but the colour comes from the house accent rather
-     than from a --crs-dark that no longer exists, and the rule below it
-     from --alv-line rather than a hex. */
+  /* The modal's section headings - base does not own this component. */
   .view-section-h {
     margin: 20px 0 10px 0; padding-bottom: 6px;
     border-bottom: 2px solid var(--alv-line);
@@ -107,7 +334,33 @@
     font-family: Consolas, monospace; font-size: 12px;
     color: var(--alv-ink); word-break: break-all; max-width: 100%;
   }
-
+  .view-block {
+    margin: 4px 0 0 0; padding: 10px;
+    background: var(--alv-surface); border: 1px solid var(--alv-line);
+    border-radius: var(--alv-radius-sm);
+    font-family: inherit; font-size: 13px;
+    white-space: pre-wrap; word-break: break-word; max-height: 200px; overflow-y: auto;
+  }
+  .view-empty {
+    margin-top: 6px; padding: 12px;
+    background: var(--alv-surface); border-radius: var(--alv-radius-sm);
+    color: var(--alv-ink-soft); font-style: italic; font-size: 13px;
+  }
+  .view-files-table { width: 100%; margin-top: 6px; border-collapse: collapse; }
+  /* NOT .alv-table, deliberately: base's table carries a phone card
+     layout, a row-action grammar and a sticky head, none of which a short
+     list inside a dialog wants. Kept, moved onto tokens. */
+  .view-files-table th {
+    background: var(--alv-surface); padding: 6px 8px;
+    font-size: 11px; text-transform: uppercase; color: var(--alv-ink-soft);
+    border-bottom: 2px solid var(--alv-line); text-align: left; letter-spacing: 0.4px;
+  }
+  .view-files-table td {
+    padding: 6px 8px; font-size: 13px;
+    border-bottom: 1px solid var(--alv-line-soft); vertical-align: middle;
+  }
+  .view-files-table tr:last-child td { border-bottom: none; }
+  
 
   /* ==================== MOBILE STYLES (≤768px) ==================== */
   @media screen and (max-width: 768px) {

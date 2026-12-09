@@ -48,10 +48,8 @@ def _parse(d):
 @_ACCESS
 def disclosure_list(request):
     qs = Dac6Disclosure.objects.select_related("reporting_fi", "country_config")
-    status = request.GET.get("status") or ""
-    if status:
-        qs = qs.filter(status=status)
-    return render(request, "dac6/disclosure_list.html", {"disclosures": qs, "status": status})
+    # RA66 - the CRS list's template and names: no status filter, as CRS.
+    return render(request, "dac6/disclosure_list.html", {"submissions": qs})
 
 
 @login_required
@@ -110,7 +108,7 @@ def disclosure_detail(request, pk):
         "d": d, "parsed": parsed, "xml_check": xml_check,
         "upload_form": Dac6WorkbookUploadForm(),
         "ids_form": Dac6RecordIdsForm(initial={"arrangement_id": d.known_arrangement_id,
-                                               "disclosure_id": d.known_disclosure_id, "notes": d.notes}),
+                                               "disclosure_id": d.known_disclosure_id}),
         "followed_by": d.followed_by.all(),
         # RA65 - the CRS/DAC8 layout: file sizes, and the Column Guide pop-up.
         "excel_size": _size(d.uploaded_excel), "xml_size": _size(d.xml_file),
@@ -236,6 +234,12 @@ def disclosure_generate_xml(request, pk):
     return redirect("dac6:disclosure_detail", pk=pk)
 
 
+def _log(old, line):
+    """RA66 - the notes log, as CRS/DAC8: one dated line per event."""
+    stamp = timezone.localtime().strftime("%d %b %Y %H:%M")
+    return ((old + "\n") if old else "") + f"{stamp} - {line}"[:2000]
+
+
 def _xml_or_404(d):
     if not d.xml_file:
         raise Http404
@@ -269,6 +273,9 @@ def disclosure_mark_submitted(request, pk):
         messages.error(request, "Generate the XML on a draft first.")
     else:
         d.status, d.submitted_externally_at = "submitted_externally", timezone.now()
+        note = (request.POST.get("notes") or "").strip()
+        if note:
+            d.notes = _log(d.notes, "Submitted: " + note)
         d.save()
         messages.success(request, "Marked as submitted. When the Tax Department emails the ArrangementID and "
                                   "DisclosureID, record them here.")
@@ -292,7 +299,9 @@ def disclosure_record_ids(request, pk):
     if d.arrangement_id and c["arrangement_id"] != d.arrangement_id:
         messages.warning(request, f"The ArrangementID differs from the one this disclosure was filed under "
                                   f"({d.arrangement_id}) - check the email.")
-    d.received_arrangement_id, d.received_disclosure_id, d.notes = c["arrangement_id"], c["disclosure_id"], c["notes"]
+    d.received_arrangement_id, d.received_disclosure_id = c["arrangement_id"], c["disclosure_id"]
+    if (c["notes"] or "").strip():
+        d.notes = _log(d.notes, "IDs: " + c["notes"].strip())
     d.status, d.ids_received_at = "ids_received", timezone.now()
     d.save()
     messages.success(request, "IDs recorded. Later disclosures and corrections on this arrangement will use them.")
@@ -305,11 +314,14 @@ def disclosure_mark_rejected(request, pk):
     if (r := _post_only(request)):
         return r
     d = get_object_or_404(Dac6Disclosure, pk=pk)
+    reason = (request.POST.get("notes") or "").strip()
     if d.status == "draft":
         messages.error(request, "A draft hasn't been submitted.")
+    elif not reason:
+        messages.error(request, "Give the rejection reason.")
     else:
         d.status = "rejected"
-        d.notes = (request.POST.get("notes") or d.notes)[:2000]
+        d.notes = _log(d.notes, "Rejected: " + reason)
         d.save()
         messages.success(request, "Marked as rejected. Put it back to draft to fix it and submit again.")
     return redirect("dac6:disclosure_detail", pk=pk)

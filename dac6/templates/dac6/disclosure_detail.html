@@ -20,22 +20,64 @@
   </a>
 </div>
 
+<!-- Header strip - RA66: the CRS/DAC8 detail page -->
+<div class="detail-header">
+  <span class="{{ d.pill_class }}">{{ d.get_status_display }}</span>
+  <div class="ref-id-display">
+    <small>MessageRefID</small>
+    <code>{{ d.message_ref_id }}</code>
+  </div>
+</div>
+
 {% if d.warning %}<div class="alert alert-warning"><i class="fas fa-exclamation-triangle"></i> {{ d.warning }}</div>{% endif %}
 
-<!-- 1. The disclosure -->
+<!-- Selection (read-only - set at draft creation) -->
 <div class="form-card">
-  <h3 class="form-section-title">The Disclosure <span class="{{ d.pill_class }} d6-pill">{{ d.get_status_display }}</span></h3>
-  <div class="d6-grid">
-    <div><label>Intermediary</label><div>{{ d.reporting_fi.name }} &middot; TIN {{ d.sending_company_in }}</div></div>
-    <div><label>Country</label><div>{{ d.country_config.country_code }} &mdash; {{ d.country_config.country_name }} &middot; DAC6 XML v{{ d.schema_version }}</div></div>
-    <div><label>What Is Reported</label><div>{{ d.get_kind_display }} <code>{{ d.import_instruction }}</code></div></div>
-    <div><label>MessageRefID</label><div><code>{{ d.message_ref_id }}</code></div></div>
-    <div><label>ArrangementID</label><div>{% if d.known_arrangement_id %}<code>{{ d.known_arrangement_id }}</code>{% else %}<span class="d6-muted">Empty &mdash; issued by the Tax Department after submission</span>{% endif %}</div></div>
-    <div><label>DisclosureID</label><div>{% if d.received_disclosure_id %}<code>{{ d.received_disclosure_id }}</code>{% elif d.kind == "correction" %}<code>{{ d.disclosure_id }}</code> <span class="d6-muted">(being corrected)</span>{% else %}<span class="d6-muted">Empty &mdash; issued by the Tax Department after submission</span>{% endif %}</div></div>
-    <div><label>Deadline</label><div>{% if d.deadline %}{{ d.deadline|date:"d M Y" }} <span class="d6-muted">({{ d.country_config.reporting_days }} days from {{ d.trigger_date|date:"d M Y" }})</span>{% else %}<span class="d6-muted">No trigger date given</span>{% endif %}</div></div>
-    <div><label>Follows</label><div>{% if d.based_on %}<a href="{% url 'dac6:disclosure_detail' d.based_on.pk %}">{{ d.based_on.arrangement_name|default:d.based_on.message_ref_id|truncatechars:60 }}</a>{% else %}&ndash;{% endif %}</div></div>
-    {% if followed_by %}<div class="d6-wide"><label>Followed By</label><div>{% for f in followed_by %}<a href="{% url 'dac6:disclosure_detail' f.pk %}">{{ f.get_kind_display|truncatechars:40 }} &middot; {{ f.created_at|date:"d M Y" }}</a>{% if not forloop.last %}; {% endif %}{% endfor %}</div></div>{% endif %}
-  </div>
+  <h3 class="form-section-title">Selection</h3>
+  <dl class="detail-grid">
+    <dt>Reporting Intermediary</dt>
+    <dd>{{ d.reporting_fi.name }}</dd>
+    <dt>Country</dt>
+    <dd>{{ d.country_config.country_code }} &mdash; {{ d.country_config.country_name }}</dd>
+    <dt>Sending Company IN</dt>
+    <dd><code>{{ d.sending_company_in }}</code></dd>
+    <dt>Schema</dt>
+    <dd>EU DAC6 XML v{{ d.schema_version|default:d.country_config.schema_version }}</dd>
+    <dt>What Is Reported</dt>
+    <dd>{{ d.get_kind_display }}</dd>
+    {% if d.trigger_date %}
+    <dt>Trigger Date</dt>
+    <dd>{{ d.trigger_date|date:"j F Y" }}</dd>
+    <dt>Deadline</dt>
+    <dd>{{ d.deadline|date:"j F Y" }} <small>({{ d.country_config.reporting_days }} days{% if d.status == "draft" %} &middot; {% if d.days_left < 0 %}{{ d.days_left|stringformat:"d"|slice:"1:" }} days late{% else %}{{ d.days_left }} days left{% endif %}{% endif %})</small></dd>
+    {% endif %}
+    {% if d.based_on %}
+    <dt>Follows</dt>
+    <dd><a href="{% url 'dac6:disclosure_detail' d.based_on.pk %}">{{ d.based_on.arrangement_name|default:d.based_on.message_ref_id|truncatechars:70 }}</a></dd>
+    {% endif %}
+    {% if followed_by %}
+    <dt>Followed By</dt>
+    <dd>{% for f in followed_by %}<a href="{% url 'dac6:disclosure_detail' f.pk %}">{{ f.get_kind_display|truncatechars:40 }} &middot; {{ f.created_at|date:"d M Y" }}</a>{% if not forloop.last %}<br>{% endif %}{% endfor %}</dd>
+    {% endif %}
+    {% if d.country_config.authority_notes %}
+    <dt>Authority Notes</dt>
+    <dd>{{ d.country_config.authority_notes|linebreaksbr }}</dd>
+    {% endif %}
+  </dl>
+</div>
+
+<!-- Message Header - read-only for DAC6 -->
+<div class="form-card">
+  <h3 class="form-section-title">Message Header</h3>
+  <dl class="detail-grid">
+    <dt>Transmitting Country</dt><dd>{{ d.country_config.country_code }}</dd>
+    <dt>Import Instruction</dt><dd>{{ d.import_instruction }} &mdash; {% if d.kind == "correction" %}update of a submitted disclosure{% else %}new disclosure{% endif %}</dd>
+    <dt>ArrangementID</dt>
+    <dd>{% if d.known_arrangement_id %}<code>{{ d.known_arrangement_id }}</code>{% else %}<em>Empty &mdash; issued by the Tax Department after submission</em>{% endif %}</dd>
+    <dt>DisclosureID</dt>
+    <dd>{% if d.received_disclosure_id %}<code>{{ d.received_disclosure_id }}</code>{% elif d.kind == "correction" %}<code>{{ d.disclosure_id }}</code> <small>(being corrected)</small>{% else %}<em>Empty &mdash; issued by the Tax Department after submission</em>{% endif %}</dd>
+    {% if d.marketable is not None %}<dt>Arrangement</dt><dd>{% if d.marketable %}Marketable{% else %}Bespoke{% endif %}</dd>{% endif %}
+  </dl>
 </div>
 
 <!-- 2. The workbook - RA65: the CRS/DAC8 layout (Customer Data Excel, Excel Validation) -->
@@ -242,51 +284,127 @@
 </div>
 {% endif %}
 
-<!-- 4. Submission and the IDs -->
+<!-- Actions (drafts only) - RA66: as CRS/DAC8 -->
+{% if d.status == "draft" and perms.auth.can_edit_crs %}
 <div class="form-card">
-  <h3 class="form-section-title">Submission</h3>
-  {% if d.status == "draft" %}
-    <p class="d6-muted">Upload the XML to the DAC6 service on Ariadni ({{ d.country_config.files_go_to|default:"the tax authority" }}), then mark it submitted here.</p>
-    {% if perms.auth.can_edit_crs %}
-    <div class="d6-actions">
-      {% if d.xml_file and xml_check.is_valid %}
-      <form method="post" action="{% url 'dac6:disclosure_mark_submitted' d.pk %}" class="d6-inline">{% csrf_token %}
-        <button type="submit" class="btn action-primary"><i class="fas fa-paper-plane"></i> Mark Submitted</button></form>
-      {% endif %}
+  <h3 class="form-section-title">Actions</h3>
+  {% if d.xml_file and xml_check.is_valid %}
+  <form method="post" action="{% url 'dac6:disclosure_mark_submitted' d.pk %}">
+    {% csrf_token %}
+    <label><strong>Submission notes</strong> (optional &mdash; portal receipt, reference, etc.)</label>
+    <textarea name="notes" rows="2" class="form-control" placeholder="e.g. Uploaded to Ariadni, receipt #ABC123">{{ d.notes }}</textarea>
+    <button type="submit" class="btn action-secondary" style="margin-top: 8px;">
+      <i class="fas fa-paper-plane"></i> Mark as Submitted Externally
+    </button>
+  </form>
+  <small class="form-text" style="display: block; margin-top: 10px;">
+    Upload the XML to {{ d.country_config.files_go_to|default:"the tax authority" }} first, then mark it here.
+  </small>
+  {% else %}
+  <button type="button" class="btn action-secondary disabled-btn" disabled>
+    <i class="fas fa-paper-plane"></i> Mark as Submitted Externally
+  </button>
+  <small class="form-text" style="display: block; margin-top: 10px;">
+    {% if not d.xml_file %}Generate the XML first.{% else %}XSD validation must pass first.{% endif %}
+  </small>
+  {% endif %}
+</div>
+{% endif %}
+
+<!-- Submission Lifecycle (post-draft) -->
+{% if d.status != "draft" %}
+<div class="form-card">
+  <h3 class="form-section-title">Submission Lifecycle</h3>
+
+  <div class="lifecycle-events">
+    <div class="lifecycle-event">
+      <div class="lifecycle-icon"><i class="fas fa-file-alt"></i></div>
+      <div class="lifecycle-text">
+        <strong>Draft created</strong>
+        <small>{{ d.created_at|date:"d M Y H:i" }}{% if d.created_by %} &middot; {{ d.created_by.get_full_name|default:d.created_by.username }}{% endif %}</small>
+      </div>
+    </div>
+    {% if d.submitted_externally_at %}
+    <div class="lifecycle-event">
+      <div class="lifecycle-icon"><i class="fas fa-paper-plane"></i></div>
+      <div class="lifecycle-text">
+        <strong>Submitted externally</strong>
+        <small>{{ d.submitted_externally_at|date:"d M Y H:i" }}</small>
+      </div>
     </div>
     {% endif %}
-  {% else %}
-    <p>Submitted {{ d.submitted_externally_at|date:"d M Y H:i"|default:"&ndash;" }}{% if d.ids_received_at %} &middot; IDs recorded {{ d.ids_received_at|date:"d M Y H:i" }}{% endif %}.</p>
-    {% if d.notes %}<p class="d6-muted">Notes: {{ d.notes }}</p>{% endif %}
-    {% if perms.auth.can_edit_crs and d.status != "rejected" %}
-    <h6 class="d6-h6">The IDs from the Tax Department&rsquo;s email</h6>
-    <form method="post" action="{% url 'dac6:disclosure_record_ids' d.pk %}">{% csrf_token %}
+    {% if d.status == "rejected" %}
+    <div class="lifecycle-event lifecycle-rejected">
+      <div class="lifecycle-icon"><i class="fas fa-times-circle"></i></div>
+      <div class="lifecycle-text"><strong>Rejected</strong><small>{{ d.updated_at|date:"d M Y H:i" }}</small></div>
+    </div>
+    {% elif d.ids_received_at %}
+    <div class="lifecycle-event">
+      <div class="lifecycle-icon"><i class="fas fa-check-circle"></i></div>
+      <div class="lifecycle-text">
+        <strong>IDs received</strong>
+        <small>{{ d.ids_received_at|date:"d M Y H:i" }} &middot; {{ d.received_arrangement_id }} / {{ d.received_disclosure_id }}</small>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if d.notes %}
+  <div class="lifecycle-notes">
+    <div class="lifecycle-notes-label">Notes log</div>
+    <pre class="lifecycle-notes-content">{{ d.notes }}</pre>
+  </div>
+  {% endif %}
+
+  {% if perms.auth.can_edit_crs %}
+  {% if d.status == "submitted_externally" or d.status == "ids_received" %}
+  <div class="lifecycle-next-action">
+    <div class="lifecycle-next-label">{% if d.status == "submitted_externally" %}Next step: record the ArrangementID and DisclosureID when the Tax Department emails them.{% else %}The IDs are recorded. Correct them here if needed, or start the next disclosure on this arrangement.{% endif %}</div>
+    <form method="post" action="{% url 'dac6:disclosure_record_ids' d.pk %}" style="margin-bottom: 14px;">
+      {% csrf_token %}
       <div class="form-grid">
         <div class="form-group"><label for="id_arrangement_id"><strong>ArrangementID</strong> <span class="alv-req">*</span></label>{{ ids_form.arrangement_id }}</div>
         <div class="form-group"><label for="id_disclosure_id"><strong>DisclosureID</strong> <span class="alv-req">*</span></label>{{ ids_form.disclosure_id }}</div>
-        <div class="form-group form-group-full"><label for="id_notes"><strong>Notes</strong></label>{{ ids_form.notes }}</div>
       </div>
-      <button type="submit" class="btn action-primary"><i class="fas fa-save"></i> {% if d.status == "ids_received" %}Update IDs{% else %}Record IDs{% endif %}</button>
+      <label><strong>Notes</strong> (optional)</label>
+      <textarea name="notes" rows="2" class="form-control" placeholder="e.g. Email from the Tax Department, 12 Dec 2026"></textarea>
+      <button type="submit" class="btn action-secondary" style="margin-top: 8px;">
+        <i class="fas fa-check-circle"></i> {% if d.status == "ids_received" %}Update IDs{% else %}Record IDs{% endif %}
+      </button>
     </form>
-    {% endif %}
-    {% if perms.auth.can_edit_crs %}
-    <div class="d6-actions d6-gap">
-      {% if d.status == "ids_received" %}
-        <a href="{% url 'dac6:disclosure_start' %}?based_on={{ d.pk }}&kind=subsequent" class="btn action-secondary"><i class="fas fa-plus"></i> Another Disclosure on This Arrangement</a>
-        <a href="{% url 'dac6:disclosure_start' %}?based_on={{ d.pk }}&kind=correction" class="btn action-secondary"><i class="fas fa-edit"></i> Correct This Disclosure</a>
-      {% endif %}
-      {% if d.status != "rejected" %}
-      <form method="post" action="{% url 'dac6:disclosure_mark_rejected' d.pk %}" class="d6-inline">{% csrf_token %}
-        <button type="submit" class="btn action-secondary action-danger"><i class="fas fa-ban"></i> Mark Rejected</button></form>
-      {% endif %}
-      {% if d.status == "submitted_externally" or d.status == "rejected" %}
-      <form method="post" action="{% url 'dac6:disclosure_reopen' d.pk %}" class="d6-inline">{% csrf_token %}
-        <button type="submit" class="btn action-secondary"><i class="fas fa-undo"></i> Back to Draft</button></form>
-      {% endif %}
+    {% if d.status == "ids_received" %}
+    <div class="d6-actions" style="margin-bottom: 14px;">
+      <a href="{% url 'dac6:disclosure_start' %}?based_on={{ d.pk }}&kind=subsequent" class="btn action-secondary"><i class="fas fa-plus"></i> Another Disclosure on This Arrangement</a>
+      <a href="{% url 'dac6:disclosure_start' %}?based_on={{ d.pk }}&kind=correction" class="btn action-secondary"><i class="fas fa-edit"></i> Correct This Disclosure</a>
     </div>
     {% endif %}
+    <form method="post" action="{% url 'dac6:disclosure_mark_rejected' d.pk %}">
+      {% csrf_token %}
+      <label><strong>Rejection reason</strong> <span class="alv-req">*</span></label>
+      <textarea name="notes" rows="2" class="form-control" required placeholder="What did the tax authority report? (required)"></textarea>
+      <button type="submit" class="btn action-secondary" style="margin-top: 8px;">
+        <i class="fas fa-times-circle"></i> Mark as Rejected
+      </button>
+    </form>
+    {% if d.status == "submitted_externally" %}
+    <form method="post" action="{% url 'dac6:disclosure_reopen' d.pk %}" style="margin-top: 14px;">
+      {% csrf_token %}
+      <button type="submit" class="btn action-secondary"><i class="fas fa-undo"></i> Back to Draft</button>
+    </form>
+    {% endif %}
+  </div>
+  {% elif d.status == "rejected" %}
+  <div class="lifecycle-next-action">
+    <div class="lifecycle-next-label">Next step: put it back to draft, fix the workbook, generate the XML again and resubmit.</div>
+    <form method="post" action="{% url 'dac6:disclosure_reopen' d.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn action-secondary"><i class="fas fa-undo"></i> Back to Draft</button>
+    </form>
+  </div>
+  {% endif %}
   {% endif %}
 </div>
+{% endif %}
 
 <!-- RA65 - Audit + Delete, as CRS and DAC8: any status can be deleted. -->
 <div class="detail-audit">

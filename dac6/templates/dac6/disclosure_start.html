@@ -24,30 +24,34 @@
   </div>
 
   <div class="form-card">
-    <h3 class="form-section-title">Who Is Filing</h3>
-    <div class="form-section-note">One disclosure is one arrangement, one workbook and one XML file. The MessageRefID is made from the country&rsquo;s template when the draft is created.</div>
+    <h3 class="form-section-title">Selection</h3>
+    <div class="form-section-note">
+      A draft disclosure is created for one (Intermediary, Country, Arrangement) combination.
+      The MessageRefID is minted automatically from the country's template
+      and is immutable after creation.
+    </div>
     <div class="form-grid">
-      <div class="form-group" id="grp_reporting_fi">
-        <label for="{{ form.reporting_fi.id_for_label }}"><strong>Reporting Intermediary</strong> <span class="alv-req">*</span></label>
+      <div class="form-group form-group-full">
+        <label for="id_fi"><strong>Reporting Intermediary</strong> <span class="alv-req">*</span></label>
         {{ form.reporting_fi }}
         {% if form.reporting_fi.errors %}<div class="field-error">{{ form.reporting_fi.errors|join:" " }}</div>{% endif %}
       </div>
-      <div class="form-group" id="grp_sending_company_in">
-        <label for="id_sending_in"><strong>Intermediary&rsquo;s TIN</strong> <span class="alv-req">*</span></label>
-        {{ form.sending_company_in }}
-        {% if form.sending_company_in.errors %}<div class="field-error">{{ form.sending_company_in.errors|join:" " }}</div>{% endif %}
-        <small class="form-text" id="in-help">Choose the intermediary first.</small>
-      </div>
-      <div class="form-group" id="grp_country_config">
+      <div class="form-group">
         <label for="{{ form.country_config.id_for_label }}"><strong>Country</strong> <span class="alv-req">*</span></label>
         {{ form.country_config }}
         {% if form.country_config.errors %}<div class="field-error">{{ form.country_config.errors|join:" " }}</div>{% endif %}
       </div>
-      <div class="form-group" id="grp_trigger_date">
+      <div class="form-group">
         <label for="{{ form.trigger_date.id_for_label }}"><strong>Trigger Date</strong></label>
         {{ form.trigger_date }}
         {% if form.trigger_date.errors %}<div class="field-error">{{ form.trigger_date.errors|join:" " }}</div>{% endif %}
         <small class="form-text">{{ form.trigger_date.help_text }}</small>
+      </div>
+      <div class="form-group form-group-full" id="grp_sending_company_in">
+        <label for="id_sending_in"><strong>Sending Company IN &mdash; TIN</strong> <span class="alv-req">*</span></label>
+        {{ form.sending_company_in }}
+        {% if form.sending_company_in.errors %}<div class="field-error">{{ form.sending_company_in.errors|join:" " }}</div>{% endif %}
+        <small class="form-text" id="in-help">Choose a Reporting Intermediary first to see its registered TINs.</small>
       </div>
     </div>
   </div>
@@ -90,7 +94,7 @@
   function refreshTins() {
     tin.innerHTML = '';
     var f = fiTins[fi.value];
-    if (!f) { tin.add(new Option('\u2014 Choose the intermediary first \u2014', '')); help.textContent = 'Choose the intermediary first.'; return; }
+    if (!f) { tin.add(new Option('\u2014 Select intermediary first \u2014', '')); help.textContent = 'Choose a Reporting Intermediary first to see its registered TINs.'; return; }
     if (!f.tins.length) { tin.add(new Option('\u2014 No TIN registered \u2014', '')); help.textContent = f.name + ' has no TIN - add one on its Edit form.'; return; }
     f.tins.forEach(function (t) { var o = new Option(t, t); if (t === selected) { o.selected = true; } tin.add(o); });
     help.textContent = f.ready ? 'Written as the Disclosing intermediary\u2019s TIN.' : f.name + '\u2019s address has no City yet - complete it first.';

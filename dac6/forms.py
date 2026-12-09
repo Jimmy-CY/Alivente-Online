@@ -212,7 +212,7 @@ class Dac6DisclosureStartForm(forms.Form):
 
 class Dac6WorkbookUploadForm(forms.Form):
     workbook = forms.FileField(label="DAC6 workbook (.xlsx)",
-                               widget=forms.FileInput(attrs={"accept": ".xlsx"}))  # RA65 - the CRS upload row
+                               widget=forms.FileInput(attrs={"class": "form-control-file", "accept": ".xlsx"}))  # RA66 - as CRS
 
     def clean_workbook(self):
         f = self.cleaned_data["workbook"]
@@ -231,7 +231,7 @@ class Dac6RecordIdsForm(forms.Form):
     disclosure_id = forms.CharField(max_length=17, label="DisclosureID",
                                     widget=forms.TextInput(attrs={**_INPUT, "placeholder": "e.g. CYD20261105XYZ789",
                                                                   "style": "text-transform: uppercase;"}))
-    notes = forms.CharField(required=False, label="Notes", widget=forms.Textarea(attrs={**_INPUT, "rows": 2}))
+    notes = forms.CharField(required=False, label="Notes", widget=forms.Textarea(attrs={**_INPUT, "rows": 2}))  # logged, not replaced (RA66)
 
     def clean_arrangement_id(self):
         v = clean_arrangement_id(self.cleaned_data.get("arrangement_id"))
