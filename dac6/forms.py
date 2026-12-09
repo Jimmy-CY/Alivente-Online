@@ -212,7 +212,7 @@ class Dac6DisclosureStartForm(forms.Form):
 
 class Dac6WorkbookUploadForm(forms.Form):
     workbook = forms.FileField(label="DAC6 workbook (.xlsx)",
-                               widget=forms.ClearableFileInput(attrs={**_INPUT, "accept": ".xlsx"}))
+                               widget=forms.FileInput(attrs={"accept": ".xlsx"}))  # RA65 - the CRS upload row
 
     def clean_workbook(self):
         f = self.cleaned_data["workbook"]

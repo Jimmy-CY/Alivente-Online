@@ -38,64 +38,209 @@
   </div>
 </div>
 
-<!-- 2. The workbook -->
+<!-- 2. The workbook - RA65: the CRS/DAC8 layout (Customer Data Excel, Excel Validation) -->
+{% if d.status == "draft" or d.uploaded_excel %}
 <div class="form-card">
-  <h3 class="form-section-title">The Workbook</h3>
-  {% if d.uploaded_excel %}
-    <div class="d6-file"><i class="fas fa-file-excel"></i> <a href="{% url 'dac6:disclosure_workbook_download' d.pk %}">{{ d.workbook_name }}</a>
-      {% if d.hallmarks %}<span class="d6-muted"> &middot; hallmarks {{ d.hallmarks }} &middot; {{ d.taxpayer_count }} taxpayer{{ d.taxpayer_count|pluralize }}{% if d.marketable %} &middot; marketable{% endif %}</span>{% endif %}
-    </div>
-    {% if parsed %}
-      {% if parsed.errors %}
-      <div class="d6-issues d6-bad"><strong><i class="fas fa-times-circle"></i> {{ parsed.errors|length }} problem{{ parsed.errors|length|pluralize }} &mdash; fix the workbook and upload it again</strong>
-        <ul>{% for e in parsed.errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
-      {% else %}
-      <div class="d6-issues d6-good"><strong><i class="fas fa-check-circle"></i> No problems found &mdash; the EU business rules are met.</strong></div>
-      {% endif %}
-      {% if parsed.warnings %}
-      <div class="d6-issues d6-warn"><strong><i class="fas fa-exclamation-triangle"></i> {{ parsed.warnings|length }} warning{{ parsed.warnings|length|pluralize }}</strong>
-        <ul>{% for w in parsed.warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>
-      {% endif %}
-    {% endif %}
-  {% else %}
-    <p class="d6-muted">No workbook yet. Download the blank DAC6 workbook from the Workbooks tile, fill it in for this arrangement and upload it.</p>
-  {% endif %}
-  {% if d.status == "draft" and perms.auth.can_edit_crs %}
-  <form method="post" action="{% url 'dac6:disclosure_upload' d.pk %}" enctype="multipart/form-data" class="d6-upload">
-    {% csrf_token %}
-    {{ upload_form.workbook }}
-    <button type="submit" class="btn action-primary"><i class="fas fa-upload"></i> {% if d.uploaded_excel %}Replace Workbook{% else %}Upload Workbook{% endif %}</button>
-  </form>
-  {% if d.uploaded_excel %}
-  <form method="post" action="{% url 'dac6:disclosure_remove_workbook' d.pk %}" class="d6-inline">{% csrf_token %}
-    <button type="submit" class="btn action-secondary"><i class="fas fa-times"></i> Remove Workbook</button></form>
-  {% endif %}
-  {% endif %}
-</div>
-
-<!-- 3. The XML -->
-<div class="form-card">
-  <h3 class="form-section-title">The XML</h3>
-  {% if d.xml_file %}
-    <div class="d6-file"><i class="fas fa-file-code"></i> {{ d.xml_name }} <span class="d6-muted">&middot; generated {{ d.xml_generated_at|date:"d M Y H:i" }}</span></div>
-    {% if xml_check %}{% if xml_check.is_valid %}
-      <div class="d6-issues d6-good"><strong><i class="fas fa-check-circle"></i> Valid against the DAC6 XML Schema v4.04</strong> <span class="d6-muted">(empty ArrangementID and DisclosureID allowed, as Cyprus asks on a first report)</span></div>
+  <h3 class="form-section-title">Arrangement Workbook</h3>
+  <div class="excel-status">
+    {% if d.uploaded_excel %}
+      <div class="excel-current">
+        <i class="fas fa-file-excel"></i>
+        <div class="excel-meta">
+          <strong>{{ d.workbook_name }}</strong>
+          {% if excel_size %}<span class="excel-size">{{ excel_size|filesizeformat }}</span>{% endif %}
+        </div>
+        <div class="excel-actions">
+          <a href="{% url 'dac6:disclosure_workbook_download' d.pk %}" class="btn action-secondary" title="Download">
+            <i class="fas fa-download"></i> Download
+          </a>
+          {% if d.status == "draft" and perms.auth.can_edit_crs %}
+          <form method="post" action="{% url 'dac6:disclosure_remove_workbook' d.pk %}" style="display: inline;"
+                onsubmit="return confirm('Remove the uploaded workbook and its XML? You can upload a different file afterwards.');">
+            {% csrf_token %}
+            <button type="submit" class="btn action-secondary action-danger" title="Remove">
+              <i class="fas fa-times"></i> Remove
+            </button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
     {% else %}
-      <div class="d6-issues d6-bad"><strong><i class="fas fa-times-circle"></i> {{ xml_check.errors|length }} schema error{{ xml_check.errors|length|pluralize }}</strong>
-        <ul>{% for e in xml_check.errors|slice:":20" %}<li>Line {{ e.line }}: {{ e.message }}</li>{% endfor %}</ul></div>
-    {% endif %}{% endif %}
-    <div class="d6-actions">
-      <a href="{% url 'dac6:disclosure_xml_download' d.pk %}" class="btn action-primary"><i class="fas fa-download"></i> Download XML</a>
-      <a href="{% url 'dac6:disclosure_xml_view' d.pk %}" target="_blank" rel="noopener" class="btn action-secondary"><i class="fas fa-eye"></i> View</a>
+      <div class="excel-empty">
+        <i class="fas fa-file-excel"></i>
+        <span>No file uploaded yet.</span>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if d.status == "draft" and perms.auth.can_edit_crs %}
+  <form method="post" action="{% url 'dac6:disclosure_upload' d.pk %}" enctype="multipart/form-data" class="excel-upload-form"
+        {% if d.uploaded_excel %}onsubmit="return confirm('Replace the workbook? The current XML is discarded and must be generated again. Continue?');"{% endif %}>
+    {% csrf_token %}
+    <div class="excel-upload-row">
+      {{ upload_form.workbook }}
+      <button type="submit" class="btn action-primary">
+        <i class="fas fa-upload"></i>{% if d.uploaded_excel %} Replace{% else %} Upload{% endif %}
+      </button>
     </div>
-  {% else %}
-    <p class="d6-muted">No XML yet.</p>
-  {% endif %}
-  {% if d.status == "draft" and perms.auth.can_edit_crs and d.uploaded_excel and parsed and not parsed.errors %}
-  <form method="post" action="{% url 'dac6:disclosure_generate_xml' d.pk %}" class="d6-inline">{% csrf_token %}
-    <button type="submit" class="btn action-primary"><i class="fas fa-cogs"></i> {% if d.xml_file %}Generate Again{% else %}Generate XML{% endif %}</button></form>
+    <small class="form-text">
+      .xlsx, max 10 MB. One arrangement per workbook, per the
+      <a href="{% url 'dac6:download_template' %}"><strong>downloadable template</strong></a>.
+      Not sure what a column needs?
+      <a href="#" data-toggle="modal" data-target="#crsColumnGuideModal"><strong>Column Guide</strong></a>.
+    </small>
+  </form>
   {% endif %}
 </div>
+{% endif %}
+
+<!-- Excel Validation -->
+{% if parsed %}
+<div class="form-card">
+  <h3 class="form-section-title">Excel Validation</h3>
+  <div class="validation-banner {% if parsed.errors %}banner-error{% else %}banner-success{% endif %}">
+    <i class="fas {% if parsed.errors %}fa-times-circle{% else %}fa-check-circle{% endif %}"></i>
+    <span><strong>{% if parsed.errors %}{{ parsed.errors|length }} error{{ parsed.errors|length|pluralize }} to fix{% else %}Ready to generate{% endif %}</strong>
+      {% if parsed.errors %} Fix the workbook and upload it again.{% else %} &mdash; every column and the EU business rules are met.{% endif %}</span>
+  </div>
+
+  <p class="vs-guide"><i class="fas fa-table"></i> What does each column need?
+    <a href="#" data-toggle="modal" data-target="#crsColumnGuideModal">Open the Column Guide</a></p>
+
+  <div class="vs-tiles">
+    <div class="vs-tile vs-ok"><span class="vs-n">{{ parsed.hallmarks|length }}</span><span class="vs-l">hallmark{{ parsed.hallmarks|length|pluralize }}</span></div>
+    <div class="vs-tile vs-ok"><span class="vs-n">{{ parsed.taxpayers|length }}</span><span class="vs-l">taxpayer{{ parsed.taxpayers|length|pluralize }}</span></div>
+    <div class="vs-tile vs-err"><span class="vs-n">{{ parsed.errors|length }}</span><span class="vs-l">errors to fix</span></div>
+    <div class="vs-tile vs-warn"><span class="vs-n">{{ parsed.warnings|length }}</span><span class="vs-l">warnings to check</span></div>
+  </div>
+
+  {% if parsed.errors %}
+  <details class="vs-sec vs-sec-err" open>
+    <summary><span class="vs-dot"></span>Errors to fix<span class="vs-cnt">{{ parsed.errors|length }}</span></summary>
+    <table class="table alv-table validation-table">
+      <thead><tr><th>Cell</th><th>Sheet</th><th>Field</th><th>Reason</th></tr></thead>
+      <tbody>
+        {% for e in parsed.errors %}
+        <tr class="row-error">
+          <td data-label="Cell">{% if e.letter %}{{ e.letter }}{{ e.row }}{% elif e.row %}row {{ e.row }}{% else %}&ndash;{% endif %}</td>
+          <td data-label="Sheet">{{ e.sheet }}</td>
+          <td data-label="Field">{{ e.heading|default:"&ndash;" }}</td>
+          <td data-label="Reason">{{ e.message }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </details>
+  {% endif %}
+
+  {% if parsed.warnings %}
+  <details class="vs-sec vs-sec-warn"{% if not parsed.errors %} open{% endif %}>
+    <summary><span class="vs-dot"></span>Warnings to check<span class="vs-cnt">{{ parsed.warnings|length }}</span></summary>
+    <table class="table alv-table validation-table">
+      <thead><tr><th>Cell</th><th>Sheet</th><th>Field</th><th>Reason</th></tr></thead>
+      <tbody>
+        {% for w in parsed.warnings %}
+        <tr class="row-warning">
+          <td data-label="Cell">{% if w.letter %}{{ w.letter }}{{ w.row }}{% elif w.row %}row {{ w.row }}{% else %}&ndash;{% endif %}</td>
+          <td data-label="Sheet">{{ w.sheet }}</td>
+          <td data-label="Field">{{ w.heading|default:"&ndash;" }}</td>
+          <td data-label="Reason">{{ w.message }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </details>
+  {% endif %}
+</div>
+{% endif %}
+
+<!-- Generated XML -->
+{% if d.status == "draft" or d.xml_file %}
+<div class="form-card">
+  <h3 class="form-section-title">Generated XML</h3>
+  {% if d.xml_file %}
+  <div class="xml-files-list">
+    <div class="xml-file-row">
+      <div class="xml-file-icon"><i class="fas fa-file-code"></i></div>
+      <div class="xml-file-meta">
+        <div class="xml-file-name">{{ d.xml_name }}</div>
+        <small>
+          <span class="xml-file-rc">{{ d.country_config.country_code }}</span>
+          &middot; {{ d.import_instruction }}
+          {% if xml_size %}&middot; {{ xml_size|filesizeformat }}{% endif %}
+          &middot; generated {{ d.xml_generated_at|date:"d M Y H:i" }}
+        </small>
+      </div>
+      <div class="xml-file-actions">
+        <button type="button" class="btn action-secondary xml-view-btn"
+                data-view-url="{% url 'dac6:disclosure_xml_view' d.pk %}"
+                data-download-url="{% url 'dac6:disclosure_xml_download' d.pk %}"
+                data-rc="{{ d.country_config.country_code }}" data-filename="{{ d.xml_name }}">
+          <i class="fas fa-eye"></i> View
+        </button>
+        <a href="{% url 'dac6:disclosure_xml_download' d.pk %}" class="btn action-secondary">
+          <i class="fas fa-download"></i> Download
+        </a>
+      </div>
+    </div>
+  </div>
+  {% if d.status == "draft" and perms.auth.can_edit_crs and parsed and not parsed.errors %}
+  <form method="post" action="{% url 'dac6:disclosure_generate_xml' d.pk %}" style="margin-top: 12px;">
+    {% csrf_token %}
+    <button type="submit" class="btn action-secondary"><i class="fas fa-sync"></i> Regenerate</button>
+    <small class="form-text" style="display: inline-block; margin-left: 8px;">Regenerating rebuilds the file from the workbook.</small>
+  </form>
+  {% endif %}
+  {% else %}
+  <div class="xml-empty">
+    <p>No XML generated yet.</p>
+    {% if d.uploaded_excel and parsed and not parsed.errors and perms.auth.can_edit_crs %}
+    <form method="post" action="{% url 'dac6:disclosure_generate_xml' d.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn action-primary"><i class="fas fa-cogs"></i> Generate XML</button>
+      <small class="form-text" style="display: block; margin-top: 8px;">
+        Produces one file for {{ d.country_config.country_name }} &mdash; the EU&rsquo;s Central Directory shares it with the other Member States.
+      </small>
+    </form>
+    {% else %}
+    <small class="form-text">Upload a clean workbook first.</small>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+<!-- XSD Validation -->
+{% if xml_check %}
+<div class="form-card">
+  <h3 class="form-section-title">XSD Validation</h3>
+  <div class="validation-group">
+    <div class="validation-group-header"><strong>{{ d.country_config.country_code }}</strong> &middot; {{ d.xml_name }}</div>
+    {% if xml_check.is_valid %}
+    <div class="validation-banner validation-banner-valid">
+      <i class="fas fa-check-circle"></i>
+      <span><strong>Valid</strong> &mdash; XML conforms to the EU DAC6 XML Schema v{{ d.schema_version|default:"4.04" }}{% if d.kind == "new" %} (with the ArrangementID and DisclosureID left empty, as Cyprus asks on a first report){% endif %}.</span>
+    </div>
+    {% else %}
+    <div class="validation-banner validation-banner-invalid">
+      <i class="fas fa-times-circle"></i>
+      <span><strong>Invalid</strong> &mdash; {{ xml_check.errors|length }} error{{ xml_check.errors|length|pluralize }}.</span>
+    </div>
+    <details>
+      <summary>Show errors</summary>
+      <table class="table alv-table validation-table">
+        <thead><tr><th>Line</th><th>Domain</th><th>Message</th></tr></thead>
+        <tbody>
+          {% for err in xml_check.errors %}
+          <tr><td data-label="Line">{{ err.line }}</td><td data-label="Domain">{{ err.domain_name }}</td><td data-label="Message">{{ err.message }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
 
 <!-- 4. Submission and the IDs -->
 <div class="form-card">
@@ -108,7 +253,6 @@
       <form method="post" action="{% url 'dac6:disclosure_mark_submitted' d.pk %}" class="d6-inline">{% csrf_token %}
         <button type="submit" class="btn action-primary"><i class="fas fa-paper-plane"></i> Mark Submitted</button></form>
       {% endif %}
-      <button type="button" class="btn action-secondary action-danger" data-toggle="modal" data-target="#deleteDisclosureModal"><i class="fas fa-trash"></i> Delete Draft</button>
     </div>
     {% endif %}
   {% else %}
@@ -144,15 +288,95 @@
   {% endif %}
 </div>
 
+<!-- RA65 - Audit + Delete, as CRS and DAC8: any status can be deleted. -->
+<div class="detail-audit">
+  <span>Created: {{ d.created_at|date:"d M Y H:i" }}{% if d.created_by %} by {{ d.created_by.get_full_name|default:d.created_by.username }}{% endif %}</span>
+  {% if d.xml_generated_at %}<span>XML generated: {{ d.xml_generated_at|date:"d M Y H:i" }}</span>{% endif %}
+  <span>Last updated: {{ d.updated_at|date:"d M Y H:i" }}</span>
+</div>
+{% if perms.auth.can_edit_crs %}
+<div class="detail-actions">
+  <button type="button" class="btn action-secondary action-danger" data-toggle="modal" data-target="#deleteDisclosureModal">
+    <i class="fas fa-trash"></i> Delete Disclosure
+  </button>
+</div>
+{% endif %}
+
+<!-- RA65 - the XML viewer pop-up, as CRS and DAC8 -->
+<!-- XML Viewer Modal -->
+    <div id="xmlViewerModal" class="xml-modal-overlay" style="display: none;">
+      <div class="xml-modal-content">
+        <div class="xml-modal-header">
+          <h3 id="xmlViewerTitle">XML Viewer</h3>
+          <button type="button" class="xml-modal-close" id="xmlViewerCloseBtn" aria-label="Close">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        <div class="xml-modal-body">
+          <pre id="xmlViewerContent" class="xml-modal-pre">Loading…</pre>
+        </div>
+        <div class="xml-modal-footer">
+          <a id="xmlViewerDownload" href="#" class="btn action-secondary">
+            <i class="fas fa-download"></i> Download
+          </a>
+          <button type="button" class="btn action-secondary" id="xmlViewerFooterClose">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+
+<script>
+  (function () {
+    const modal     = document.getElementById('xmlViewerModal');
+    const title     = document.getElementById('xmlViewerTitle');
+    const content   = document.getElementById('xmlViewerContent');
+    const dlBtn     = document.getElementById('xmlViewerDownload');
+    const closeBtn  = document.getElementById('xmlViewerCloseBtn');
+    const closeBtn2 = document.getElementById('xmlViewerFooterClose');
+
+    function open(btn) {
+      title.textContent   = btn.dataset.rc + ' — ' + btn.dataset.filename;
+      content.textContent = 'Loading…';
+      dlBtn.href          = btn.dataset.downloadUrl;
+      modal.style.display = 'flex';
+
+      fetch(btn.dataset.viewUrl)
+        .then(r => r.ok ? r.text() : Promise.reject(r.status))
+        .then(t => { content.textContent = t; })
+        .catch(e => { content.textContent = 'Error loading XML (' + e + ')'; });
+    }
+
+    function close() {
+      modal.style.display = 'none';
+      content.textContent = '';
+    }
+
+    document.querySelectorAll('.xml-view-btn').forEach(btn =>
+      btn.addEventListener('click', () => open(btn))
+    );
+    if (closeBtn)  closeBtn.addEventListener('click', close);
+    if (closeBtn2) closeBtn2.addEventListener('click', close);
+    modal.addEventListener('click', e => { if (e.target === modal) close(); });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && modal.style.display !== 'none') close();
+    });
+  })();
+</script>
+
 <!-- Delete Confirmation Modal -->
 <div class="modal fade" id="deleteDisclosureModal" tabindex="-1" role="dialog">
   <div class="modal-dialog" role="document">
     <div class="modal-content">
       <div class="modal-header alv-modal-head alv-modal-head--danger">
-        <h5 class="modal-title"><i class="fas fa-exclamation-triangle"></i> Delete Draft</h5>
+        <h5 class="modal-title"><i class="fas fa-exclamation-triangle"></i> Delete Disclosure</h5>
         <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
       </div>
-      <div class="modal-body"><p>Delete this draft, its workbook and its XML? This can&rsquo;t be undone.</p></div>
+      <div class="modal-body">
+        <p>You are about to delete this disclosure:</p>
+        <p><code style="word-break: break-all;">{{ d.message_ref_id }}</code></p>
+        <p class="text-muted">The record, its workbook and its XML will be permanently removed{% if d.known_arrangement_id %}, including the IDs recorded for it ({{ d.known_arrangement_id }}{% if d.received_disclosure_id %} / {{ d.received_disclosure_id }}{% endif %}){% endif %}. Disclosures that followed it keep their own IDs. This cannot be undone.</p>
+      </div>
       <div class="modal-footer">
         <button type="button" class="btn action-secondary" data-dismiss="modal">Cancel</button>
         <form method="post" action="{% url 'dac6:disclosure_delete' d.pk %}">{% csrf_token %}
@@ -163,6 +387,420 @@
 </div>
 
 <style>
+  /* RA65 - the CRS/DAC8 submission page's own styles (workbook, validation, XML), copied as they are. */
+
+  /* RETONED, NOT DELETED - see the note in apply_crs_detail_colour.py.
+     Ten rules in the validation, XML and lifecycle clusters still read
+     this pair, and those clusters are X9 and X10. Pointing the alias at
+     the house accent turns all ten teal in one line; X10 deletes the
+     block when the last reader has gone. personal.html does the same
+     thing with --personal-dark. */
+
+  /* Header strip */
+  .detail-header {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 16px; margin-bottom: 16px; flex-wrap: wrap;
+  }
+  .ref-id-display {
+    display: flex; flex-direction: column; align-items: flex-end; gap: 2px;
+  }
+  .ref-id-display small {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--alv-ink-soft);
+  }
+  .ref-id-display code {
+    font-size: 13px; background: var(--alv-paper); color: var(--alv-ink-strong);
+    padding: 4px 8px; border-radius: 4px; word-break: break-all;
+  }
+
+  /* THE FIVE LIFECYCLE TONES WERE HERE - taken 30 Sep.
+     They were kept, correctly, while the class was built by appending
+     the status key to a prefix in two languages: a mapping to
+     .alv-pill-good would then have had to be written twice, and two
+     mappings drift. Submission.pill_class writes it once, on the model,
+     and the markup and the modal JS both read that.
+
+     Each of the five set the same background and the same colour as the
+     base class that now replaces it; what they did NOT set is the
+     border, so these five pills were the only ones in the system without
+     one. They have it now.
+                                                    [test_crs_pill.py] */
+
+
+  /* Read-only data list */
+  .detail-grid {
+    display: grid; grid-template-columns: 180px 1fr;
+    gap: 10px 14px; margin: 0;
+  }
+  .detail-grid dt {
+    font-size: 12px; font-weight: 600; color: var(--alv-ink-soft);
+    text-transform: uppercase; letter-spacing: 0.4px;
+  }
+  .detail-grid dd { margin: 0; font-size: 14px; color: var(--alv-ink); }
+  .detail-grid dd code {
+    font-size: 13px; background: var(--alv-line-soft); padding: 2px 6px; border-radius: 3px;
+  }
+  .detail-grid dd small { color: var(--alv-ink-soft); }
+
+  /* Form grid (re-uses pattern from other CRS forms) */
+  
+  
+  .field-error {
+    font-size: 12px; color: var(--alv-bad); font-weight: 600;
+  }
+  .form-actions {
+    display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px;
+  }
+
+  /* Excel section */
+  .excel-status { margin-bottom: 14px; }
+  .excel-current,
+  .xml-current {
+    display: flex; align-items: center; gap: 14px;
+    background: var(--alv-surface); border: 1px solid var(--alv-line);
+    border-radius: var(--alv-radius-sm); padding: 12px 14px;
+    flex-wrap: wrap;
+  }
+  .excel-current > i.fa-file-excel { font-size: 1.8rem; color: var(--alv-tag-moss-ink); }
+  .xml-current   > i.fa-file-code  { font-size: 1.8rem; color: var(--alv-accent); }
+  .excel-meta,
+  .xml-meta {
+    flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px;
+  }
+  .excel-meta strong,
+  .xml-meta strong { font-size: 14px; color: var(--alv-ink); word-break: break-all; }
+  .excel-size,
+  .xml-detail { font-size: 11px; color: var(--alv-ink-soft); }
+  .excel-actions,
+  .xml-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .excel-empty,
+  .xml-empty {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--alv-surface); border: 1px dashed var(--alv-line);
+    border-radius: var(--alv-radius-sm); padding: 16px;
+    color: var(--alv-ink-soft); font-style: italic;
+  }
+  .excel-empty i,
+  .xml-empty i { font-size: 1.6rem; opacity: 0.5; }
+  .xml-generate-form { margin-top: 12px; }
+
+  .excel-upload-form { margin-top: 6px; }
+  .excel-upload-row {
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  }
+  .excel-upload-row input[type="file"] {
+    flex: 1 1 auto; min-width: 0;
+    padding: 4px; border: 1px solid var(--alv-line); border-radius: 5px;
+    background: var(--alv-paper); font-size: 13px;
+  }
+
+  /* Disabled action row (Generate / Validate / Close placeholders) */
+  .detail-action-row {
+    display: flex; gap: 10px; flex-wrap: wrap;
+  }
+
+  /* Audit + delete row at bottom */
+  .detail-audit {
+    display: flex; justify-content: space-between;
+    font-size: 11px; color: var(--alv-ink-soft);
+    margin-top: 10px; padding-top: 10px;
+    border-top: 1px dashed var(--alv-accent);
+  }
+  .detail-actions {
+    margin-top: 16px;
+    display: flex; justify-content: flex-end; gap: 10px;
+  }
+
+  /* Validation results */
+  .validation-banner {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 16px; border-radius: var(--alv-radius-sm); margin-bottom: 14px;
+    font-size: 14px;
+  }
+  .validation-banner i { font-size: 1.3rem; flex-shrink: 0; }
+  /* The validation banner's three states. Bootstrap's success, warning
+     and danger were already the house's good, warn and bad - they only
+     had to say so. */
+  .banner-success { background: var(--alv-good-soft); color: var(--alv-good); }
+  .banner-warning { background: var(--alv-warn-soft); color: var(--alv-warn); }
+  .banner-error   { background: var(--alv-bad-soft); color: var(--alv-bad); }
+
+  .validation-details { margin-bottom: 10px; }
+  .validation-details summary {
+    cursor: pointer; font-size: 13px; font-weight: 600;
+    color: var(--alv-ink-strong); padding: 6px 0;
+  }
+  .validation-details summary:hover { color: var(--alv-accent); }
+
+  .validation-table tbody tr:last-child td { border-bottom: none; }
+  .validation-table code {
+    font-size: 11px; background: var(--alv-line-soft); color: var(--alv-ink-strong);
+    padding: 1px 5px; border-radius: 3px;
+  }
+  .row-error td      { background: var(--alv-bad-soft); }
+  .row-correction td { background: var(--alv-warn-soft); }
+  .excluded-whole { color: var(--alv-ink-soft); font-size: 0.85em; }
+
+  /* RA41 - Excel Validation, summarised. No rule here sets both a fill and
+     an ink: tiles take a border, their numbers take the ink. */
+  .vs-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; }
+  .vs-tile { border: 1px solid var(--alv-line); border-radius: 8px; padding: 9px 10px; display: flex; flex-direction: column; }
+  .vs-n { font-size: 1.35rem; font-weight: 600; line-height: 1.1; }
+  .vs-l { font-size: 0.78rem; color: var(--alv-ink-soft); margin-top: 2px; }
+  .vs-ok .vs-n { color: var(--alv-good); }
+  .vs-err .vs-n { color: var(--alv-bad); }
+  .vs-warn .vs-n { color: var(--alv-warn); }
+  .vs-fix .vs-n { color: var(--alv-accent); }
+  .vs-out .vs-n { color: var(--alv-ink-soft); }
+  .vs-sec { border: 1px solid var(--alv-line); border-radius: 8px; margin-bottom: 8px; overflow: hidden; }
+  .vs-sec > summary { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-weight: 600; cursor: pointer; }
+  .vs-sec > summary:hover { color: var(--alv-accent); }
+  .vs-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .vs-sec-err .vs-dot { background: var(--alv-bad); }
+  .vs-sec-warn .vs-dot { background: var(--alv-warn); }
+  .vs-sec-out .vs-dot { background: var(--alv-ink-soft); }
+  .vs-sec-fix .vs-dot { background: var(--alv-accent); }
+  .vs-sec-ok .vs-dot { background: var(--alv-good); }
+  .vs-cnt { margin-left: auto; font-weight: 400; font-size: 0.85rem; color: var(--alv-ink-soft); }
+  .vs-kind { margin: 0 12px; border-top: 1px solid var(--alv-line-soft); }
+  .vs-kind > summary { display: flex; align-items: center; gap: 10px; padding: 7px 0; cursor: pointer; font-size: 0.92rem; }
+  .vs-kind > summary:hover .vs-k { color: var(--alv-accent); }
+  .vs-k { flex: 1.2; }
+  .vs-ex { flex: 1; font-size: 0.8rem; color: var(--alv-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vs-c { min-width: 42px; text-align: right; font-weight: 600; }
+  .vs-kind .validation-table { width: 100%; margin-bottom: 8px; }
+  .vs-hint, .vs-line { margin: 4px 12px 10px; font-size: 0.85rem; }
+  .vs-guide { margin: -4px 0 10px; font-size: 0.85rem; color: var(--alv-ink-soft); }
+  @media screen and (max-width: 768px) {
+    .vs-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .vs-ex { display: none; }
+  }
+
+  /* Inline error-fix controls */
+  .fix-cell { white-space: nowrap; }
+  .fix-form { display: flex; gap: 4px; align-items: center; }
+  .fix-input { width: 110px; padding: 3px 6px; font-size: 12px; border: 1px solid var(--alv-line); border-radius: 4px; }
+  .fix-btn { padding: 3px 8px; font-size: 11px; }
+  .fix-na { font-size: 11px; color: var(--alv-ink-faint); font-style: italic; }
+
+  .validation-group { margin-top: 12px; }
+  .validation-group:first-of-type { margin-top: 4px; }
+  .validation-group-header {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--alv-surface); padding: 8px 12px;
+    border: 1px solid var(--alv-line); border-bottom: none;
+    border-radius: var(--alv-radius-sm) 6px 0 0;
+    font-size: 12px; color: var(--alv-ink-strong);
+  }
+  .validation-group-header code {
+    font-size: 12px; background: var(--alv-paper); padding: 2px 7px;
+    border-radius: 3px; color: var(--alv-accent); font-weight: 600;
+  }
+  .validation-group-count {
+    margin-left: auto; font-size: 11px; color: var(--alv-ink-soft);
+    background: var(--alv-line); padding: 2px 9px; border-radius: 10px; font-weight: 600;
+  }
+  .validation-group .validation-table { border-radius: 0 0 6px 6px; }
+
+/* XML viewer modal */
+  .xml-modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 1000;
+    padding: 20px;
+  }
+  .xml-modal-content {
+    background: var(--alv-paper);
+    border-radius: 8px;
+    width: 100%; max-width: 1000px;
+    max-height: 90vh;
+    display: flex; flex-direction: column;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+  }
+  .xml-modal-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--alv-line);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .xml-modal-header h3 {
+    margin: 0; font-size: 14px; font-weight: 700;
+    color: var(--alv-accent);
+    text-transform: uppercase; letter-spacing: 0.4px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .xml-modal-close {
+    background: none; border: none;
+    font-size: 18px; cursor: pointer;
+    color: var(--alv-ink-soft); padding: 4px 10px;
+    border-radius: 4px;
+  }
+  .xml-modal-close:hover { background: var(--alv-line-soft); color: var(--alv-ink); }
+  .xml-modal-body {
+    flex: 1 1 auto;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 0;
+    min-height: 0;
+  }
+  .xml-modal-pre {
+    margin: 0; padding: 16px 20px;
+    box-sizing: border-box;
+    font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    font-size: 14px; line-height: 1.5;
+    background: var(--alv-surface);
+    color: var(--alv-ink);
+    white-space: pre;
+    border: none;
+  }
+  .xml-modal-footer {
+    padding: 12px 20px;
+    border-top: 1px solid var(--alv-line);
+    display: flex; gap: 8px; justify-content: flex-end;
+  }
+
+  /* Generated XML files list */
+  .xml-files-list {
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .xml-file-row {
+    display: flex; align-items: center; gap: 14px;
+    padding: 10px 14px;
+    background: var(--alv-paper);
+    border: 1px solid var(--alv-line);
+    border-radius: 5px;
+  }
+  .xml-file-icon {
+    flex-shrink: 0; width: 36px; height: 36px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--alv-accent-soft);
+    border-radius: 5px;
+    color: var(--alv-accent); font-size: 16px;
+  }
+  .xml-file-meta { flex: 1; min-width: 0; }
+  .xml-file-name { font-size: 13px; font-weight: 600; color: var(--alv-ink); }
+  .xml-file-meta small { font-size: 11px; color: var(--alv-ink-soft); }
+  .xml-file-rc {
+    display: inline-block;
+    padding: 1px 6px; margin-right: 4px;
+    background: var(--alv-accent); color: var(--alv-paper);
+    border-radius: 3px;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.3px;
+  }
+  .xml-file-actions { flex-shrink: 0; }
+  .xml-empty { text-align: center; padding: 14px; }
+  .xml-empty p { color: var(--alv-ink-soft); margin: 0 0 10px 0; font-size: 13px; }
+
+  .validation-group {
+    margin-bottom: 14px;
+    border: 1px solid var(--alv-line); border-radius: 5px; overflow: hidden;
+  }
+  .validation-group-header {
+    padding: 8px 12px;
+    background: var(--alv-surface);
+    border-bottom: 1px solid var(--alv-line);
+    font-size: 12px;
+  }
+
+  /* Submission Lifecycle */
+  .lifecycle-events {
+    display: flex; flex-direction: column; gap: 10px;
+    margin-bottom: 6px;
+  }
+  .lifecycle-event {
+    display: flex; align-items: center; gap: 14px;
+    padding: 10px 14px;
+    background: var(--alv-surface);
+    border-left: 3px solid var(--alv-accent);
+    border-radius: 4px;
+  }
+  .lifecycle-event.lifecycle-rejected { border-left-color: var(--alv-bad); }
+  .lifecycle-icon {
+    flex-shrink: 0; width: 32px; height: 32px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--alv-paper); border-radius: 50%;
+    color: var(--alv-accent); font-size: 14px;
+  }
+  .lifecycle-rejected .lifecycle-icon { color: var(--alv-bad); }
+  .lifecycle-text {
+    display: flex; flex-direction: column; gap: 2px;
+    min-width: 0;
+  }
+  .lifecycle-text strong { font-size: 13px; color: var(--alv-ink); }
+  .lifecycle-text small  { font-size: 11px; color: var(--alv-ink-soft); }
+
+  .lifecycle-notes {
+    margin-top: 14px;
+    padding: 12px 14px;
+    background: var(--alv-warn-soft);
+    border-left: 3px solid var(--alv-warn);
+    border-radius: 4px;
+  }
+  .lifecycle-notes-label {
+    font-size: 11px; font-weight: 700; color: var(--alv-warn);
+    text-transform: uppercase; letter-spacing: 0.4px;
+    margin-bottom: 6px;
+  }
+  .lifecycle-notes-content {
+    margin: 0; font-size: 13px; color: var(--alv-ink-strong);
+    white-space: pre-wrap; word-wrap: break-word;
+    background: transparent; border: none; padding: 0;
+    font-family: inherit;
+  }
+
+  .lifecycle-next-action {
+    margin-top: 18px; padding-top: 16px;
+    border-top: 1px dashed var(--alv-line);
+  }
+  .lifecycle-next-label {
+    font-size: 12px; font-weight: 600; color: var(--alv-ink-strong);
+    margin-bottom: 10px;
+  }
+  .lifecycle-next-action label {
+    display: block; font-size: 12px; font-weight: 600;
+    color: var(--alv-ink-strong); margin: 10px 0 4px 0;
+  }
+  .lifecycle-next-action label:first-of-type { margin-top: 0; }
+  .lifecycle-next-action textarea.form-control {
+    font-family: inherit; font-size: 13px; resize: vertical;
+    padding: 7px 10px; border: 1px solid var(--alv-line); border-radius: 5px;
+    width: 100%; box-sizing: border-box;
+  }
+
+  .lifecycle-terminal {
+    margin-top: 14px; padding: 10px 14px;
+    background: var(--alv-surface);
+    border: 1px dashed var(--alv-line); border-radius: 4px;
+    font-size: 12px; color: var(--alv-ink-soft); font-style: italic;
+    text-align: center;
+  }
+
+  /* Mobile */
+  @media screen and (max-width: 768px) {
+    .detail-grid { grid-template-columns: 1fr; gap: 4px 0; }
+    .detail-grid dt { margin-top: 8px; }
+    .detail-grid dd { margin-bottom: 4px; }
+    .detail-grid dt:first-of-type { margin-top: 0; }
+    .detail-audit { flex-direction: column; gap: 4px; }
+    
+    .form-actions { flex-direction: column-reverse; gap: 8px; }
+    .form-actions .btn { width: 100%; }
+    .detail-action-row .btn { width: 100%; }
+    .excel-current,
+    .xml-current { flex-direction: column; align-items: flex-start; }
+    .excel-actions,
+    .xml-actions { width: 100%; }
+    .excel-actions .btn,
+    .xml-actions .btn { flex: 1; }
+    .modal-dialog { max-width: 100% !important; margin: 0 !important; height: 100vh; }
+    .modal-content { height: 100vh; border-radius: 0; }
+    .modal-footer { flex-direction: column-reverse !important; gap: 8px; }
+    .modal-footer .btn,
+    .modal-footer form { width: 100%; margin: 0 !important; }
+    .modal-footer form .btn { width: 100%; }
+  }
+
+  /* DAC6 */
   .d6-pill { margin-left: 8px; vertical-align: middle; font-size: 12px; }
   .d6-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; font-size: 14px; }
   .d6-grid label { display: block; font-size: 12px; font-weight: 700; color: var(--alv-ink-soft); margin: 0; text-transform: uppercase; letter-spacing: .3px; }
@@ -226,6 +864,8 @@
   /* Mobile */
   
 </style>
+
+{% include "crs/_column_guide.html" %}
 
 {% render_help_modal "dac6_disclosures" %}
 

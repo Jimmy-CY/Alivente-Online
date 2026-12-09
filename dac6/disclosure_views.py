@@ -18,12 +18,13 @@ from django.core.files.base import ContentFile
 from django.db.models import ProtectedError
 from django.http import FileResponse, Http404, HttpResponse, HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 
 from crs.models import ReportingFI
 from dac6.forms import Dac6DisclosureStartForm, Dac6RecordIdsForm, Dac6WorkbookUploadForm
 from dac6.models import Dac6Disclosure
-from dac6.services import parser, xml_builder, xml_validator
+from dac6.services import parser, workbook, xml_builder, xml_validator
 
 _ACCESS = permission_required('auth.can_access_crs', raise_exception=True)
 _EDIT = permission_required('auth.can_edit_crs', raise_exception=True)
@@ -111,7 +112,20 @@ def disclosure_detail(request, pk):
         "ids_form": Dac6RecordIdsForm(initial={"arrangement_id": d.known_arrangement_id,
                                                "disclosure_id": d.known_disclosure_id, "notes": d.notes}),
         "followed_by": d.followed_by.all(),
+        # RA65 - the CRS/DAC8 layout: file sizes, and the Column Guide pop-up.
+        "excel_size": _size(d.uploaded_excel), "xml_size": _size(d.xml_file),
+        "column_guide": workbook.column_guide(),
+        "cg_title": "DAC6 template v%s" % workbook.TEMPLATE_VERSION,
+        "cg_blank_url": reverse("dac6:download_template"),
+        "cg_sample_url": reverse("dac6:download_sample"),
     })
+
+
+def _size(f):
+    try:
+        return f.size if f else None
+    except (FileNotFoundError, OSError):
+        return None
 
 
 def _editable(request, d):
@@ -321,10 +335,9 @@ def disclosure_reopen(request, pk):
 def disclosure_delete(request, pk):
     if (r := _post_only(request)):
         return r
+    # RA65 - any status, as CRS and DAC8 (Demetri, 9 Dec): the record, its
+    # workbook and its XML go; a disclosure that followed it keeps its IDs.
     d = get_object_or_404(Dac6Disclosure, pk=pk)
-    if d.status != "draft":
-        messages.error(request, "Only a draft can be deleted.")
-        return redirect("dac6:disclosure_detail", pk=pk)
     label = d.arrangement_name or d.message_ref_id
     for f in (d.uploaded_excel, d.xml_file):
         if f:
@@ -334,5 +347,5 @@ def disclosure_delete(request, pk):
     except ProtectedError:
         messages.error(request, "Other disclosures follow this one.")
         return redirect("dac6:disclosure_detail", pk=pk)
-    messages.success(request, f"Draft '{label}' deleted.")
+    messages.success(request, f"Disclosure '{label}' deleted.")
     return redirect("dac6:disclosure_list")
