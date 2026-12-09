@@ -59,7 +59,7 @@ from ..services.landing_tabs import landing_tab
 # both being trusted. test_landing_tab reads these.
 ADMIN_TABS = ('functional', 'system')
 ADMIN_TAB_DEFAULT = 'functional'
-PERSONAL_TABS = ('personal', 'compliance')
+PERSONAL_TABS = ('personal',)  # RA68 - Compliance has its own page and menu item
 PERSONAL_TAB_DEFAULT = 'personal'
 
 
@@ -91,7 +91,7 @@ def personal_page(request):
         'passports':    request.user.has_perm('auth.can_access_passports'),
         'recipes':      request.user.has_perm('auth.can_access_recipes'),
         'celebrations': request.user.has_perm('auth.can_access_celebrations'),
-        'crs':          request.user.has_perm('auth.can_access_crs'),
+        # RA68 - 'crs' no longer here: Compliance has its own page.
         # WL-1, 30 Oct 2026 - the fourth tile.
         'wellness':     request.user.has_perm('auth.can_access_wellness'),
         # TR-1, 15 Nov 2026 - the fifth tile.
@@ -103,6 +103,14 @@ def personal_page(request):
         # button now says so.
         'tab': landing_tab(request, PERSONAL_TABS, PERSONAL_TAB_DEFAULT),
     })
+
+
+@login_required
+@permission_required('auth.can_access_crs', raise_exception=True)
+def compliance_page(request):
+    """RA68, 9 Dec 2026 - Compliance, its own menu item after Personal: the
+    CRS, FATCA, DAC6 and DAC8 tiles, behind the one Compliance right."""
+    return render(request, "compliance.html")
 
 
 @login_required

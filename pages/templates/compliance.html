@@ -1,0 +1,120 @@
+{% extends 'base.html' %}
+{% load static %}
+{# RA68, 9 Dec 2026 - COMPLIANCE, its own menu item (after Personal, Demetri). The Compliance tab of the Personal page moved here as it was: the four tiles behind the one Compliance right (can_access_crs). #}
+
+{% block title %}Compliance{% endblock %}
+
+{% block content %}
+
+<h2 class="page-title-h2">COMPLIANCE</h2>
+<br/>
+
+<div class="page-action-buttons">
+  <a href="{% url 'home' %}" class="btn action-back" role="button" aria-label="Back to home">
+    <i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span>
+  </a>
+</div>
+
+<div class="admin-tabs">
+  <div class="admin-tab compliance-tab active" id="tab-compliance">
+    <i class="fas fa-landmark"></i>
+    <span>COMPLIANCE</span>
+  </div>
+</div>
+
+<div class="tab-content-container">
+  <div id="compliance-panel" class="tab-panel compliance-panel active">
+    <div class="admin-grid">
+
+      <!-- CRS Reporting -->
+      <a href="{% url 'crs:index' %}" class="admin-btn btn-personal">
+        <i class="fas fa-landmark"></i>
+        <h6>CRS Reporting</h6>
+      </a>
+
+      <!-- FATCA Reporting - RA51, 8 Dec 2026: the sister of CRS, same
+           permission (the same compliance work), US accounts. -->
+      <a href="{% url 'fatca:index' %}" class="admin-btn btn-personal">
+        <i class="fas fa-flag-usa"></i>
+        <h6>FATCA Reporting</h6>
+      </a>
+
+      <!-- DAC6 Reporting - RA62, 9 Dec 2026: cross-border arrangements,
+           one workbook per arrangement; left of DAC8 (Demetri), same permission. -->
+      <a href="{% url 'dac6:index' %}" class="admin-btn btn-personal">
+        <i class="fas fa-project-diagram"></i>
+        <h6>DAC6 Reporting</h6>
+      </a>
+
+      <!-- DAC8 (CARF) Reporting - RA57, 8 Dec 2026: crypto-asset reporting,
+           the third beside CRS and FATCA, same permission. -->
+      <a href="{% url 'dac8:index' %}" class="admin-btn btn-personal">
+        <i class="fas fa-coins"></i>
+        <h6>DAC8 (CARF) Reporting</h6>
+      </a>
+
+    </div>
+  </div>
+</div>
+
+<style>    /* B-1, 5 Oct 2026 - 4 literal(s) on this page became a var().
+       Each one was already the byte-identical value of the
+       token that replaced it, read from base's :root, so
+       nothing here moved. What changes is that the page is on
+       the token and will follow when the house does.
+       Tier A of the Section B map; B and C move a pixel and
+       are separate rounds.                   [B-1 tier A] */
+
+  /* TB-1, 8 Oct 2026 - THE TAB TREATMENT MOVED TO BASE.
+     Everything that was here - .admin-tabs, .admin-tab, .tab-panel,
+     .admin-grid, .admin-btn and the whole mobile block - now lives in
+     base.html under ALV LANDING TABS v1, because admin_apms.html had a
+     copy of it and Finance was about to be the third.
+
+     THE SHARED EDGE WENT WITH IT, AND IS NOW DERIVED RATHER THAN
+     DECLARED: base says `.admin-tab:not(:last-child) { border-right:
+     none }`, so the browser works out which tab has a neighbour. That
+     one line is here in spirit - it cost this page two defects ten days
+     apart, P6 on 29 Sep and PR-1 on 8 Oct, both of them somebody
+     writing the rule out by hand and getting the count wrong.
+
+     --personal-dark and --personal-light went too. They aliased the
+     accent, and base names the accent.
+
+     WHAT IS LEFT IS WHAT IS GENUINELY THIS PAGE'S: THE GREY FUTURE
+     SIDE. test_personal_teal.py decided that on 5 Oct - "the FUTURE
+     side is grey, not green" - and AD-1 spent that claim for
+     admin_apms ONLY. This page's FUTURE tab is still commented out in
+     the markup above and its rules are still here, unused on purpose,
+     so reinstating it is two deletions and not a rebuild. */
+  :root {
+    --future-dark: #6c757d;
+    --future-light: var(--alv-surface-deep);
+  }
+
+  .admin-tab.future-tab {
+    border-color: var(--future-dark);
+    color: var(--future-dark);
+    background-color: var(--alv-paper);
+    border-bottom-color: var(--future-dark);
+    border-radius: 10px 10px 0 0;
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .tab-panel.future-panel {
+    border-color: var(--future-dark);
+    background-color: var(--future-light);
+  }
+
+  /* Coming-soon tile is non-interactive */
+  /* TR-1, 15 Nov 2026 - Wellness across the bottom of the Personal grid. */
+  .admin-grid .admin-btn-wide { grid-column: 1 / -1; }
+  .admin-btn.coming-soon {
+    opacity: 0.5;
+    cursor: default;
+    pointer-events: none;
+  }
+</style>
+
+{% endblock %}

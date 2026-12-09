@@ -21,19 +21,10 @@
 
 <!-- Tab Navigation -->
 <div class="admin-tabs">
-  <div class="admin-tab personal-tab{% if tab|default:'personal' == 'personal' or not perms_map.crs %} active{% endif %}" id="tab-personal"
-       onclick="switchTab('personal')">
+  <div class="admin-tab personal-tab active" id="tab-personal">
     <i class="fas fa-user"></i>
     <span>PERSONAL</span>
   </div>
-  {# RA67 - the Compliance tab only for those with the Compliance right #}
-  {% if perms_map.crs %}
-  <div class="admin-tab compliance-tab{% if tab == 'compliance' %} active{% endif %}" id="tab-compliance"
-       onclick="switchTab('compliance')">
-    <i class="fas fa-landmark"></i>
-    <span>COMPLIANCE</span>
-  </div>
-  {% endif %}
   {% comment %}
     THE FUTURE TAB, OFF SINCE 29 SEP 2026, AT DEMETRI'S ASK.
     It never had a panel behind it - the container below holds
@@ -57,7 +48,7 @@
 <div class="tab-content-container">
 
   <!-- Personal Panel -->
-  <div id="personal-panel" class="tab-panel personal-panel{% if tab|default:'personal' == 'personal' or not perms_map.crs %} active{% endif %}">
+  <div id="personal-panel" class="tab-panel personal-panel active">
     <div class="admin-grid">
 
       {% if perms_map.passports %}
@@ -106,73 +97,9 @@
     </div>
   </div>
 
-  <!-- Compliance Panel - PR-1, 8 Oct 2026. CRS Reporting moved here
-       from the Personal panel, markup and permission gate unchanged;
-       it is the same tile on a different panel. -->
-  <div id="compliance-panel" class="tab-panel compliance-panel{% if tab == 'compliance' and perms_map.crs %} active{% endif %}">
-    <div class="admin-grid">
-
-      {% if perms_map.crs %}
-      <!-- CRS Reporting -->
-      <a href="{% url 'crs:index' %}" class="admin-btn btn-personal">
-        <i class="fas fa-landmark"></i>
-        <h6>CRS Reporting</h6>
-      </a>
-
-      <!-- FATCA Reporting - RA51, 8 Dec 2026: the sister of CRS, same
-           permission (the same compliance work), US accounts. -->
-      <a href="{% url 'fatca:index' %}" class="admin-btn btn-personal">
-        <i class="fas fa-flag-usa"></i>
-        <h6>FATCA Reporting</h6>
-      </a>
-
-      <!-- DAC6 Reporting - RA62, 9 Dec 2026: cross-border arrangements,
-           one workbook per arrangement; left of DAC8 (Demetri), same permission. -->
-      <a href="{% url 'dac6:index' %}" class="admin-btn btn-personal">
-        <i class="fas fa-project-diagram"></i>
-        <h6>DAC6 Reporting</h6>
-      </a>
-
-      <!-- DAC8 (CARF) Reporting - RA57, 8 Dec 2026: crypto-asset reporting,
-           the third beside CRS and FATCA, same permission. -->
-      <a href="{% url 'dac8:index' %}" class="admin-btn btn-personal">
-        <i class="fas fa-coins"></i>
-        <h6>DAC8 (CARF) Reporting</h6>
-      </a>
-      {% endif %}
-
-    </div>
-  </div>
-
 </div>
 
-<script>
-// PR-1, 8 Oct 2026. This page had no switchTab at all - one tab never
-// needed one. This is admin_apms.html's, with its two names, and it is
-// the same shape on purpose: a second spelling of the same behaviour is
-// a second thing to keep in step.
-function switchTab(tab) {
-    // TB-2, 8 Oct 2026 - the same defect as admin_apms.html, arrived
-    // the same way: PR-1 wrote this function with the cross-class
-    // removals in it, TB-1 retired the cross-classes by deleting the
-    // lines, and `active` was never taken off a tab again. See
-    // apply_tab_switch_fix.py for the whole account.
-    // RA67 - the Compliance tab may not be there (no Compliance right).
-    ['tab-personal', 'tab-compliance', 'personal-panel', 'compliance-panel'].forEach(function (id) {
-        var el = document.getElementById(id);
-        if (el) { el.classList.remove('active'); }
-    });
-    if (tab === 'compliance' && !document.getElementById('tab-compliance')) { tab = 'personal'; }
-
-    if (tab === 'personal') {
-        document.getElementById('tab-personal').classList.add('active');
-        document.getElementById('personal-panel').classList.add('active');
-    } else {
-        document.getElementById('tab-compliance').classList.add('active');
-        document.getElementById('compliance-panel').classList.add('active');
-    }
-}
-</script>
+{# RA68 - one tab again (Compliance has its own page), so no switchTab. #}
 
 <style>    /* B-1, 5 Oct 2026 - 4 literal(s) on this page became a var().
        Each one was already the byte-identical value of the
