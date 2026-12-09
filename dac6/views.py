@@ -1,7 +1,9 @@
 """dac6.views - RA62, 9 Dec 2026. The DAC8 views, for DAC6. Same permissions
 as CRS: can_access_crs to look, can_edit_crs to change.
 
-    index          - /dac6/ - the tiles (Workbooks in RA63, Disclosures in RA64).
+    index          - /dac6/ - the tiles (Disclosures in RA64).
+    download_template / download_sample - RA63, /dac6/workbooks/blank/ and
+                     /sample/: the DAC6 workbook (one per arrangement).
     fi_list        - /dac6/fis/ - the shared Reporting FI list, as DAC6's
                      Reporting Intermediaries.
     hallmark_list / hallmark_edit - /dac6/hallmarks/ - the hallmark table.
@@ -10,12 +12,18 @@ as CRS: can_access_crs to look, can_edit_crs to change.
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db.models import ProtectedError
-from django.http import HttpResponseNotAllowed
+from django.http import HttpResponse, HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 
 from crs.models import ReportingFI
 from dac6.forms import Dac6CountryForm, Dac6HallmarkForm
 from dac6.models import Dac6CountryConfiguration, Dac6Hallmark
+from dac6.services import workbook
+
+BLANK_WORKBOOK_NAME = "DAC6_Arrangement_Workbook_v%s.xlsx" % workbook.TEMPLATE_VERSION
+SAMPLE_WORKBOOK_NAME = "DAC6_Arrangement_Workbook_v%s_Sample.xlsx" % workbook.TEMPLATE_VERSION
+_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 @login_required
@@ -26,7 +34,30 @@ def index(request):
         "fi_count": ReportingFI.objects.filter(is_active=True).count(),
         "ready_count": ReportingFI.objects.filter(is_active=True).exclude(addr_city="").count(),
         "hallmark_count": Dac6Hallmark.objects.filter(is_active=True).count(),
+        # RA63 - the Column Guide pop-up (crs/_column_guide.html), DAC6's columns.
+        "column_guide": workbook.column_guide(),
+        "cg_title": "DAC6 template v%s" % workbook.TEMPLATE_VERSION,
+        "cg_blank_url": reverse("dac6:download_template"),
+        "cg_sample_url": reverse("dac6:download_sample"),
     })
+
+
+def _workbook_response(sample, filename):
+    resp = HttpResponse(workbook.build(sample=sample), content_type=_XLSX)
+    resp["Content-Disposition"] = 'attachment; filename="%s"' % filename
+    return resp
+
+
+@login_required
+@permission_required('auth.can_access_crs', raise_exception=True)
+def download_template(request):
+    return _workbook_response(False, BLANK_WORKBOOK_NAME)
+
+
+@login_required
+@permission_required('auth.can_access_crs', raise_exception=True)
+def download_sample(request):
+    return _workbook_response(True, SAMPLE_WORKBOOK_NAME)
 
 
 @login_required
