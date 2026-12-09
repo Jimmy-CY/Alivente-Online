@@ -205,8 +205,8 @@ GUIDE = {
     "parent_ref": _text(OPTIONAL, "The Node Reference of the box above it. Empty for the top - the relevant "
                         "taxpayer, or Void when two boxes share the top. Up to 5 levels (EU rule BR_AC_007).",
                         [("N1", "unchanged")], [("N9", "no such node"), ("a loop", "a box can't be above itself")]),
-    "ownership": _text(OPTIONAL, "Percentage owned by the box above, 0-100. Not for the top box.",
-                       [("100", "100"), ("33.33", "33.33")], [("120", "0 to 100")]),
+    "ownership": _text(OPTIONAL, "Percentage owned by the box above, a whole number 0-100. Not for the top box.",
+                       [("100", "100"), ("33.3", "33")], [("120", "0 to 100")]),
     "invest_amount": _text(OPTIONAL, "Amount invested in it, whole units. Not for the top box.",
                            [("1,000,000", "1000000")], [("1m", "not a number")]),
     "invest_currency": dict(need="Required with an amount", what="Currency of the investment.", list="Currencies",

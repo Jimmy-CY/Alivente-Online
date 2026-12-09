@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static %}
 {% load help_modal_tags %}
-{# RA62, 9 Dec 2026 - DAC6 Reporting home: the DAC8 home, for DAC6. The intermediaries are the shared FI list. RA63: Workbooks opens (blank, sample, column guide); Disclosures in RA64. #}
+{# RA62, 9 Dec 2026 - DAC6 Reporting home: the DAC8 home, for DAC6. The intermediaries are the shared FI list. RA63: Workbooks opens (blank, sample, column guide); RA64: Disclosures. #}
 
 {% block title %}DAC6 Reporting{% endblock %}
 
@@ -48,11 +48,11 @@
         <span class="crs-count">Blank, sample, column guide</span>
       </button>
 
-      <div class="crs-btn coming-soon" title="Coming after the workbooks">
+      <a href="{% url 'dac6:disclosure_list' %}" class="crs-btn">
         <i class="fas fa-file-export"></i>
         <h6>Disclosures</h6>
-        <span class="crs-count">Coming next</span>
-      </div>
+        <span class="crs-count">{{ disclosure_count }} total{% if draft_count %} &middot; {{ draft_count }} draft{% endif %}{% if awaiting_ids_count %} &middot; {{ awaiting_ids_count }} awaiting IDs{% endif %}</span>
+      </a>
 
     </div>
   </div>

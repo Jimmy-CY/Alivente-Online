@@ -18,7 +18,7 @@ from django.urls import reverse
 
 from crs.models import ReportingFI
 from dac6.forms import Dac6CountryForm, Dac6HallmarkForm
-from dac6.models import Dac6CountryConfiguration, Dac6Hallmark
+from dac6.models import Dac6CountryConfiguration, Dac6Disclosure, Dac6Hallmark
 from dac6.services import workbook
 
 BLANK_WORKBOOK_NAME = "DAC6_Arrangement_Workbook_v%s.xlsx" % workbook.TEMPLATE_VERSION
@@ -34,6 +34,10 @@ def index(request):
         "fi_count": ReportingFI.objects.filter(is_active=True).count(),
         "ready_count": ReportingFI.objects.filter(is_active=True).exclude(addr_city="").count(),
         "hallmark_count": Dac6Hallmark.objects.filter(is_active=True).count(),
+        # RA64 - the Disclosures tile.
+        "disclosure_count": Dac6Disclosure.objects.count(),
+        "draft_count": Dac6Disclosure.objects.filter(status="draft").count(),
+        "awaiting_ids_count": Dac6Disclosure.objects.filter(status="submitted_externally").count(),
         # RA63 - the Column Guide pop-up (crs/_column_guide.html), DAC6's columns.
         "column_guide": workbook.column_guide(),
         "cg_title": "DAC6 template v%s" % workbook.TEMPLATE_VERSION,

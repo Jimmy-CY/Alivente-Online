@@ -1,0 +1,136 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load help_modal_tags %}
+{# RA64, 9 Dec 2026 - DAC6 Disclosures: one row per disclosure (one arrangement, one intermediary, one file). #}
+
+{% block title %}DAC6 — Disclosures{% endblock %}
+
+{% block content %}
+
+<h2 class="page-title-h2">DAC6 DISCLOSURES</h2>
+<br/>
+
+<div class="page-action-buttons">
+  {% if perms.auth.can_edit_crs %}
+  <a href="{% url 'dac6:disclosure_start' %}" class="btn action-primary" role="button"><i class="fas fa-plus"></i> Start a Disclosure</a>
+  {% endif %}
+  <button type="button" class="btn action-secondary" data-toggle="modal" data-target="#dac6_disclosuresHelpModal" aria-label="Help">
+    <i class="fas fa-question-circle"></i> Help
+  </button>
+  <a href="{% url 'dac6:index' %}" class="btn action-back" role="button" aria-label="Back to DAC6 landing">
+    <i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span>
+  </a>
+</div>
+
+<div class="d6-filters">
+  <a href="{% url 'dac6:disclosure_list' %}" class="d6-chip {% if not status %}on{% endif %}">All</a>
+  <a href="?status=draft" class="d6-chip {% if status == 'draft' %}on{% endif %}">Draft</a>
+  <a href="?status=submitted_externally" class="d6-chip {% if status == 'submitted_externally' %}on{% endif %}">Submitted &ndash; awaiting IDs</a>
+  <a href="?status=ids_received" class="d6-chip {% if status == 'ids_received' %}on{% endif %}">IDs Received</a>
+  <a href="?status=rejected" class="d6-chip {% if status == 'rejected' %}on{% endif %}">Rejected</a>
+</div>
+
+<div class="table-container">
+  <table class="table alv-table">
+    <thead>
+      <tr>
+        <th style="text-align:left; width: 30%">Arrangement</th>
+        <th style="width: 18%">Intermediary</th>
+        <th style="width: 12%">Kind</th>
+        <th style="width: 14%">Deadline</th>
+        <th style="width: 14%">Status</th>
+        <th class="desktop-action-cell cell-actions" style="width: 12%">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for d in disclosures %}
+      <tr>
+        <td data-label="Arrangement" style="text-align:left">
+          <strong>{{ d.arrangement_name|default:"(workbook not uploaded)"|truncatechars:80 }}</strong>
+          <br><small class="d6-muted">{{ d.country_config.country_code }} &middot; {{ d.message_ref_id }}{% if d.known_arrangement_id %} &middot; {{ d.known_arrangement_id }}{% endif %}</small>
+        </td>
+        <td data-label="Intermediary">{{ d.reporting_fi.name }}</td>
+        <td data-label="Kind">{% if d.kind == "new" %}New{% elif d.kind == "subsequent" %}Subsequent{% else %}Correction{% endif %}{% if d.marketable %}<br><small class="d6-muted">Marketable</small>{% endif %}</td>
+        <td data-label="Deadline">{% if d.deadline %}{{ d.deadline|date:"d M Y" }}{% if d.status == "draft" %}<br><small class="{% if d.days_left < 0 %}d6-late{% elif d.days_left <= 7 %}d6-soon{% else %}d6-muted{% endif %}">{% if d.days_left < 0 %}{{ d.days_left|stringformat:"d"|slice:"1:" }} days late{% else %}{{ d.days_left }} days left{% endif %}</small>{% endif %}{% else %}&ndash;{% endif %}</td>
+        <td data-label="Status"><span class="{{ d.pill_class }}">{{ d.get_status_display }}</span></td>
+        <td class="desktop-action-cell cell-actions">
+          <span class="row-actions">
+            <a href="{% url 'dac6:disclosure_detail' d.pk %}" class="icon-action-btn icon-view" title="Open"><i class="fas fa-eye"></i></a>
+          </span>
+        </td>
+        <td class="mobile-action-bar">
+          <a href="{% url 'dac6:disclosure_detail' d.pk %}" class="mobile-action-btn">
+            <i class="fas fa-eye mobile-action-icon icon-color-view"></i><span class="mobile-action-label">Open</span>
+          </a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if not disclosures %}
+  <div class="alv-empty">
+    <i class="fas fa-file-export"></i>
+    <div class="alv-empty-title">No disclosures{% if status %} with this status{% endif %}</div>
+    <div class="alv-empty-hint">Start one for each reportable arrangement, then upload its workbook.</div>
+  </div>
+  {% endif %}
+</div>
+
+<style>
+  .d6-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .d6-chip { padding: 4px 12px; border: 1px solid var(--alv-line); border-radius: 999px; font-size: 13px; color: var(--alv-ink); text-decoration: none; }
+  .d6-chip.on, .d6-chip:hover { background: var(--alv-accent); color: var(--alv-on-accent); border-color: var(--alv-accent); text-decoration: none; }
+  .d6-muted { color: var(--alv-ink-soft); }
+  .d6-soon { color: var(--alv-attn, #b7791f); font-weight: 600; }
+  .d6-late { color: var(--alv-bad); font-weight: 700; }
+
+
+
+
+  .view-row { margin-bottom: 8px; line-height: 1.5; }
+  .view-row label { font-weight: 600; color: var(--alv-ink-strong); margin-right: 8px; margin-bottom: 0; }
+  /* The modal's section headings. base does not own this component, so
+     the rule stays - but the colour comes from the house accent rather
+     than from a --crs-dark that no longer exists, and the rule below it
+     from --alv-line rather than a hex. */
+  .view-section-h {
+    margin: 20px 0 10px 0; padding-bottom: 6px;
+    border-bottom: 2px solid var(--alv-line);
+    font-size: 13px; font-weight: 700; text-transform: uppercase;
+    color: var(--alv-accent); letter-spacing: 0.5px;
+  }
+  .view-section-h:first-child { margin-top: 0; }
+  .view-code {
+    display: inline-block; padding: 2px 8px;
+    background: var(--alv-surface); border: 1px solid var(--alv-line);
+    border-radius: var(--alv-radius-sm);
+    font-family: Consolas, monospace; font-size: 12px;
+    color: var(--alv-ink); word-break: break-all; max-width: 100%;
+  }
+
+
+  /* ==================== MOBILE STYLES (≤768px) ==================== */
+  @media screen and (max-width: 768px) {
+
+
+
+    /* Modal — full screen */
+    .modal-dialog { max-width: 100% !important; margin: 0 !important; height: 100vh; }
+    .modal-content {
+      height: 100vh; border-radius: 0;
+      display: flex; flex-direction: column; border: none;
+    }
+    .modal-header { flex-shrink: 0; }
+    .modal-body { flex: 1 1 auto; overflow-y: auto; }
+    .modal-footer {
+      flex-direction: column-reverse !important; gap: 8px; flex-shrink: 0;
+    }
+    .modal-footer .btn,
+    .modal-footer form { width: 100%; margin: 0 !important; }
+    .modal-footer form .btn { width: 100%; }
+  }
+</style>
+
+{% render_help_modal "dac6_disclosures" %}
+
+{% endblock %}

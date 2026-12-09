@@ -1,0 +1,232 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load help_modal_tags %}
+{# RA64, 9 Dec 2026 - one DAC6 disclosure: its identifiers, the workbook and its checks, the XML, and the status - submitted, then the IDs the Tax Department emails back. #}
+
+{% block title %}DAC6 Disclosure{% endblock %}
+
+{% block content %}
+
+<h2 class="page-title-h2">DAC6 DISCLOSURES</h2>
+<h4 class="page-subtitle-h4">{{ d.arrangement_name|default:"NEW DISCLOSURE"|upper|truncatechars:90 }}</h4>
+<br/>
+
+<div class="page-action-buttons">
+  <button type="button" class="btn action-secondary" data-toggle="modal" data-target="#dac6_disclosuresHelpModal" aria-label="Help">
+    <i class="fas fa-question-circle"></i> Help
+  </button>
+  <a href="{% url 'dac6:disclosure_list' %}" class="btn action-back" role="button" aria-label="Back to list">
+    <i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span>
+  </a>
+</div>
+
+{% if d.warning %}<div class="alert alert-warning"><i class="fas fa-exclamation-triangle"></i> {{ d.warning }}</div>{% endif %}
+
+<!-- 1. The disclosure -->
+<div class="form-card">
+  <h3 class="form-section-title">The Disclosure <span class="{{ d.pill_class }} d6-pill">{{ d.get_status_display }}</span></h3>
+  <div class="d6-grid">
+    <div><label>Intermediary</label><div>{{ d.reporting_fi.name }} &middot; TIN {{ d.sending_company_in }}</div></div>
+    <div><label>Country</label><div>{{ d.country_config.country_code }} &mdash; {{ d.country_config.country_name }} &middot; DAC6 XML v{{ d.schema_version }}</div></div>
+    <div><label>What Is Reported</label><div>{{ d.get_kind_display }} <code>{{ d.import_instruction }}</code></div></div>
+    <div><label>MessageRefID</label><div><code>{{ d.message_ref_id }}</code></div></div>
+    <div><label>ArrangementID</label><div>{% if d.known_arrangement_id %}<code>{{ d.known_arrangement_id }}</code>{% else %}<span class="d6-muted">Empty &mdash; issued by the Tax Department after submission</span>{% endif %}</div></div>
+    <div><label>DisclosureID</label><div>{% if d.received_disclosure_id %}<code>{{ d.received_disclosure_id }}</code>{% elif d.kind == "correction" %}<code>{{ d.disclosure_id }}</code> <span class="d6-muted">(being corrected)</span>{% else %}<span class="d6-muted">Empty &mdash; issued by the Tax Department after submission</span>{% endif %}</div></div>
+    <div><label>Deadline</label><div>{% if d.deadline %}{{ d.deadline|date:"d M Y" }} <span class="d6-muted">({{ d.country_config.reporting_days }} days from {{ d.trigger_date|date:"d M Y" }})</span>{% else %}<span class="d6-muted">No trigger date given</span>{% endif %}</div></div>
+    <div><label>Follows</label><div>{% if d.based_on %}<a href="{% url 'dac6:disclosure_detail' d.based_on.pk %}">{{ d.based_on.arrangement_name|default:d.based_on.message_ref_id|truncatechars:60 }}</a>{% else %}&ndash;{% endif %}</div></div>
+    {% if followed_by %}<div class="d6-wide"><label>Followed By</label><div>{% for f in followed_by %}<a href="{% url 'dac6:disclosure_detail' f.pk %}">{{ f.get_kind_display|truncatechars:40 }} &middot; {{ f.created_at|date:"d M Y" }}</a>{% if not forloop.last %}; {% endif %}{% endfor %}</div></div>{% endif %}
+  </div>
+</div>
+
+<!-- 2. The workbook -->
+<div class="form-card">
+  <h3 class="form-section-title">The Workbook</h3>
+  {% if d.uploaded_excel %}
+    <div class="d6-file"><i class="fas fa-file-excel"></i> <a href="{% url 'dac6:disclosure_workbook_download' d.pk %}">{{ d.workbook_name }}</a>
+      {% if d.hallmarks %}<span class="d6-muted"> &middot; hallmarks {{ d.hallmarks }} &middot; {{ d.taxpayer_count }} taxpayer{{ d.taxpayer_count|pluralize }}{% if d.marketable %} &middot; marketable{% endif %}</span>{% endif %}
+    </div>
+    {% if parsed %}
+      {% if parsed.errors %}
+      <div class="d6-issues d6-bad"><strong><i class="fas fa-times-circle"></i> {{ parsed.errors|length }} problem{{ parsed.errors|length|pluralize }} &mdash; fix the workbook and upload it again</strong>
+        <ul>{% for e in parsed.errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+      {% else %}
+      <div class="d6-issues d6-good"><strong><i class="fas fa-check-circle"></i> No problems found &mdash; the EU business rules are met.</strong></div>
+      {% endif %}
+      {% if parsed.warnings %}
+      <div class="d6-issues d6-warn"><strong><i class="fas fa-exclamation-triangle"></i> {{ parsed.warnings|length }} warning{{ parsed.warnings|length|pluralize }}</strong>
+        <ul>{% for w in parsed.warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>
+      {% endif %}
+    {% endif %}
+  {% else %}
+    <p class="d6-muted">No workbook yet. Download the blank DAC6 workbook from the Workbooks tile, fill it in for this arrangement and upload it.</p>
+  {% endif %}
+  {% if d.status == "draft" and perms.auth.can_edit_crs %}
+  <form method="post" action="{% url 'dac6:disclosure_upload' d.pk %}" enctype="multipart/form-data" class="d6-upload">
+    {% csrf_token %}
+    {{ upload_form.workbook }}
+    <button type="submit" class="btn action-primary"><i class="fas fa-upload"></i> {% if d.uploaded_excel %}Replace Workbook{% else %}Upload Workbook{% endif %}</button>
+  </form>
+  {% if d.uploaded_excel %}
+  <form method="post" action="{% url 'dac6:disclosure_remove_workbook' d.pk %}" class="d6-inline">{% csrf_token %}
+    <button type="submit" class="btn action-secondary"><i class="fas fa-times"></i> Remove Workbook</button></form>
+  {% endif %}
+  {% endif %}
+</div>
+
+<!-- 3. The XML -->
+<div class="form-card">
+  <h3 class="form-section-title">The XML</h3>
+  {% if d.xml_file %}
+    <div class="d6-file"><i class="fas fa-file-code"></i> {{ d.xml_name }} <span class="d6-muted">&middot; generated {{ d.xml_generated_at|date:"d M Y H:i" }}</span></div>
+    {% if xml_check %}{% if xml_check.is_valid %}
+      <div class="d6-issues d6-good"><strong><i class="fas fa-check-circle"></i> Valid against the DAC6 XML Schema v4.04</strong> <span class="d6-muted">(empty ArrangementID and DisclosureID allowed, as Cyprus asks on a first report)</span></div>
+    {% else %}
+      <div class="d6-issues d6-bad"><strong><i class="fas fa-times-circle"></i> {{ xml_check.errors|length }} schema error{{ xml_check.errors|length|pluralize }}</strong>
+        <ul>{% for e in xml_check.errors|slice:":20" %}<li>Line {{ e.line }}: {{ e.message }}</li>{% endfor %}</ul></div>
+    {% endif %}{% endif %}
+    <div class="d6-actions">
+      <a href="{% url 'dac6:disclosure_xml_download' d.pk %}" class="btn action-primary"><i class="fas fa-download"></i> Download XML</a>
+      <a href="{% url 'dac6:disclosure_xml_view' d.pk %}" target="_blank" rel="noopener" class="btn action-secondary"><i class="fas fa-eye"></i> View</a>
+    </div>
+  {% else %}
+    <p class="d6-muted">No XML yet.</p>
+  {% endif %}
+  {% if d.status == "draft" and perms.auth.can_edit_crs and d.uploaded_excel and parsed and not parsed.errors %}
+  <form method="post" action="{% url 'dac6:disclosure_generate_xml' d.pk %}" class="d6-inline">{% csrf_token %}
+    <button type="submit" class="btn action-primary"><i class="fas fa-cogs"></i> {% if d.xml_file %}Generate Again{% else %}Generate XML{% endif %}</button></form>
+  {% endif %}
+</div>
+
+<!-- 4. Submission and the IDs -->
+<div class="form-card">
+  <h3 class="form-section-title">Submission</h3>
+  {% if d.status == "draft" %}
+    <p class="d6-muted">Upload the XML to the DAC6 service on Ariadni ({{ d.country_config.files_go_to|default:"the tax authority" }}), then mark it submitted here.</p>
+    {% if perms.auth.can_edit_crs %}
+    <div class="d6-actions">
+      {% if d.xml_file and xml_check.is_valid %}
+      <form method="post" action="{% url 'dac6:disclosure_mark_submitted' d.pk %}" class="d6-inline">{% csrf_token %}
+        <button type="submit" class="btn action-primary"><i class="fas fa-paper-plane"></i> Mark Submitted</button></form>
+      {% endif %}
+      <button type="button" class="btn action-secondary action-danger" data-toggle="modal" data-target="#deleteDisclosureModal"><i class="fas fa-trash"></i> Delete Draft</button>
+    </div>
+    {% endif %}
+  {% else %}
+    <p>Submitted {{ d.submitted_externally_at|date:"d M Y H:i"|default:"&ndash;" }}{% if d.ids_received_at %} &middot; IDs recorded {{ d.ids_received_at|date:"d M Y H:i" }}{% endif %}.</p>
+    {% if d.notes %}<p class="d6-muted">Notes: {{ d.notes }}</p>{% endif %}
+    {% if perms.auth.can_edit_crs and d.status != "rejected" %}
+    <h6 class="d6-h6">The IDs from the Tax Department&rsquo;s email</h6>
+    <form method="post" action="{% url 'dac6:disclosure_record_ids' d.pk %}">{% csrf_token %}
+      <div class="form-grid">
+        <div class="form-group"><label for="id_arrangement_id"><strong>ArrangementID</strong> <span class="alv-req">*</span></label>{{ ids_form.arrangement_id }}</div>
+        <div class="form-group"><label for="id_disclosure_id"><strong>DisclosureID</strong> <span class="alv-req">*</span></label>{{ ids_form.disclosure_id }}</div>
+        <div class="form-group form-group-full"><label for="id_notes"><strong>Notes</strong></label>{{ ids_form.notes }}</div>
+      </div>
+      <button type="submit" class="btn action-primary"><i class="fas fa-save"></i> {% if d.status == "ids_received" %}Update IDs{% else %}Record IDs{% endif %}</button>
+    </form>
+    {% endif %}
+    {% if perms.auth.can_edit_crs %}
+    <div class="d6-actions d6-gap">
+      {% if d.status == "ids_received" %}
+        <a href="{% url 'dac6:disclosure_start' %}?based_on={{ d.pk }}&kind=subsequent" class="btn action-secondary"><i class="fas fa-plus"></i> Another Disclosure on This Arrangement</a>
+        <a href="{% url 'dac6:disclosure_start' %}?based_on={{ d.pk }}&kind=correction" class="btn action-secondary"><i class="fas fa-edit"></i> Correct This Disclosure</a>
+      {% endif %}
+      {% if d.status != "rejected" %}
+      <form method="post" action="{% url 'dac6:disclosure_mark_rejected' d.pk %}" class="d6-inline">{% csrf_token %}
+        <button type="submit" class="btn action-secondary action-danger"><i class="fas fa-ban"></i> Mark Rejected</button></form>
+      {% endif %}
+      {% if d.status == "submitted_externally" or d.status == "rejected" %}
+      <form method="post" action="{% url 'dac6:disclosure_reopen' d.pk %}" class="d6-inline">{% csrf_token %}
+        <button type="submit" class="btn action-secondary"><i class="fas fa-undo"></i> Back to Draft</button></form>
+      {% endif %}
+    </div>
+    {% endif %}
+  {% endif %}
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteDisclosureModal" tabindex="-1" role="dialog">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header alv-modal-head alv-modal-head--danger">
+        <h5 class="modal-title"><i class="fas fa-exclamation-triangle"></i> Delete Draft</h5>
+        <button type="button" class="close" data-dismiss="modal"><span>&times;</span></button>
+      </div>
+      <div class="modal-body"><p>Delete this draft, its workbook and its XML? This can&rsquo;t be undone.</p></div>
+      <div class="modal-footer">
+        <button type="button" class="btn action-secondary" data-dismiss="modal">Cancel</button>
+        <form method="post" action="{% url 'dac6:disclosure_delete' d.pk %}">{% csrf_token %}
+          <button type="submit" class="btn action-secondary action-danger"><i class="fas fa-trash"></i> Delete</button></form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .d6-pill { margin-left: 8px; vertical-align: middle; font-size: 12px; }
+  .d6-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; font-size: 14px; }
+  .d6-grid label { display: block; font-size: 12px; font-weight: 700; color: var(--alv-ink-soft); margin: 0; text-transform: uppercase; letter-spacing: .3px; }
+  .d6-wide { grid-column: 1 / -1; }
+  .d6-muted { color: var(--alv-ink-soft); }
+  .d6-file { margin-bottom: 10px; font-size: 14px; word-break: break-all; }
+  .d6-file i { color: var(--alv-good); }
+  .d6-issues { border-radius: 8px; padding: 10px 12px; margin: 8px 0 12px; font-size: 13px; border: 1px solid var(--alv-line); }
+  .d6-issues ul { margin: 6px 0 0; padding-left: 18px; max-height: 320px; overflow-y: auto; }
+  .d6-bad { border-color: var(--alv-bad); } .d6-bad strong { color: var(--alv-bad); }
+  .d6-good { border-color: var(--alv-good); } .d6-good strong { color: var(--alv-good); }
+  .d6-warn strong { color: #b7791f; }
+  .d6-upload { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+  .d6-upload input[type=file] { max-width: 420px; }
+  .d6-inline { display: inline-block; margin: 4px 6px 0 0; }
+  .d6-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+  .d6-actions form { margin: 0; }
+  .d6-gap { margin-top: 16px; }
+  .d6-h6 { font-weight: 700; margin: 12px 0 8px; }
+  @media (max-width: 768px) { .d6-grid { grid-template-columns: 1fr; } }
+
+
+
+  .form-section-note {
+    font-size: 12px; color: var(--alv-ink-soft);
+    margin-bottom: 12px; line-height: 1.6;
+  }
+  /* The token chips. #c7254e was Bootstrap 3's inline-code colour, carried
+     in by copy and meaning nothing here; --alv-ink for the same reason it
+     was chosen in X1 - accent means primary action and selection, and a
+     template token is neither. */
+  .form-section-note code {
+    background: var(--alv-line-soft); color: var(--alv-ink);
+    padding: 1px 5px; border-radius: 3px; font-size: 11px;
+  }
+
+  /* Two columns, one on a phone. base does not own this, but eleven
+     house form pages already do exactly it - eight as .form-grid and
+     three as .form-row-2 - so it is a convention waiting to be hoisted,
+     not something CRS invented. The gap is finance_expense_add's. */
+  
+  
+  /* base has no field-error component, so this stays - on the token
+     that means the thing it means. #dc3545 was Bootstrap's danger. */
+  .field-error {
+    font-size: 12px; color: var(--alv-bad); font-weight: 600;
+  }
+
+  /* Checkbox row */
+  .check-label {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 14px; font-weight: 600; color: var(--alv-ink-strong);
+    cursor: pointer; margin: 0;
+  }
+  .check-label .form-check-input {
+    position: static;
+    margin: 0;
+  }
+
+
+  /* Mobile */
+  
+</style>
+
+{% render_help_modal "dac6_disclosures" %}
+
+{% endblock %}

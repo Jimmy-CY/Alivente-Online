@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+{% load static %}
+{# RA64, 9 Dec 2026 - Start a DAC6 disclosure: the intermediary, its TIN, the country, what is being reported, and the IDs for a later disclosure or a correction. #}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+
+<h2 class="page-title-h2">DAC6 DISCLOSURES</h2>
+<h4 class="page-subtitle-h4">START A DISCLOSURE</h4>
+<br/>
+
+{% if form.non_field_errors %}
+<div class="alert alert-danger">{{ form.non_field_errors }}</div>
+{% endif %}
+
+<form method="post" novalidate>
+  {% csrf_token %}
+  <div class="page-action-buttons">
+    <button type="submit" class="btn action-primary"><i class="fas fa-play"></i> Create Draft</button>
+    <a href="{% url 'dac6:disclosure_list' %}" class="btn action-back" role="button" aria-label="Back to list">
+      <i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span>
+    </a>
+  </div>
+
+  <div class="form-card">
+    <h3 class="form-section-title">Who Is Filing</h3>
+    <div class="form-section-note">One disclosure is one arrangement, one workbook and one XML file. The MessageRefID is made from the country&rsquo;s template when the draft is created.</div>
+    <div class="form-grid">
+      <div class="form-group" id="grp_reporting_fi">
+        <label for="{{ form.reporting_fi.id_for_label }}"><strong>Reporting Intermediary</strong> <span class="alv-req">*</span></label>
+        {{ form.reporting_fi }}
+        {% if form.reporting_fi.errors %}<div class="field-error">{{ form.reporting_fi.errors|join:" " }}</div>{% endif %}
+      </div>
+      <div class="form-group" id="grp_sending_company_in">
+        <label for="id_sending_in"><strong>Intermediary&rsquo;s TIN</strong> <span class="alv-req">*</span></label>
+        {{ form.sending_company_in }}
+        {% if form.sending_company_in.errors %}<div class="field-error">{{ form.sending_company_in.errors|join:" " }}</div>{% endif %}
+        <small class="form-text" id="in-help">Choose the intermediary first.</small>
+      </div>
+      <div class="form-group" id="grp_country_config">
+        <label for="{{ form.country_config.id_for_label }}"><strong>Country</strong> <span class="alv-req">*</span></label>
+        {{ form.country_config }}
+        {% if form.country_config.errors %}<div class="field-error">{{ form.country_config.errors|join:" " }}</div>{% endif %}
+      </div>
+      <div class="form-group" id="grp_trigger_date">
+        <label for="{{ form.trigger_date.id_for_label }}"><strong>Trigger Date</strong></label>
+        {{ form.trigger_date }}
+        {% if form.trigger_date.errors %}<div class="field-error">{{ form.trigger_date.errors|join:" " }}</div>{% endif %}
+        <small class="form-text">{{ form.trigger_date.help_text }}</small>
+      </div>
+    </div>
+  </div>
+
+  <div class="form-card">
+    <h3 class="form-section-title">What Is Being Reported</h3>
+    <div class="form-group form-group-full d6-kinds">
+      {% for radio in form.kind %}<label class="d6-kind">{{ radio.tag }} <span>{{ radio.choice_label }}</span></label>{% endfor %}
+      {% if form.kind.errors %}<div class="field-error">{{ form.kind.errors|join:" " }}</div>{% endif %}
+    </div>
+    <div class="form-grid" id="idsBlock">
+      <div class="form-group form-group-full" id="grp_based_on">
+        <label for="{{ form.based_on.id_for_label }}"><strong>Follows Disclosure</strong></label>
+        {{ form.based_on }}
+        {% if form.based_on.errors %}<div class="field-error">{{ form.based_on.errors|join:" " }}</div>{% endif %}
+      </div>
+      <div class="form-group" id="grp_arrangement_id">
+        <label for="{{ form.arrangement_id.id_for_label }}"><strong>ArrangementID</strong></label>
+        {{ form.arrangement_id }}
+        {% if form.arrangement_id.errors %}<div class="field-error">{{ form.arrangement_id.errors|join:" " }}</div>{% endif %}
+      </div>
+      <div class="form-group" id="grp_disclosure_id">
+        <label for="{{ form.disclosure_id.id_for_label }}"><strong>DisclosureID</strong></label>
+        {{ form.disclosure_id }}
+        {% if form.disclosure_id.errors %}<div class="field-error">{{ form.disclosure_id.errors|join:" " }}</div>{% endif %}
+      </div>
+    </div>
+    <div class="form-section-note" id="idsNote"></div>
+  </div>
+</form>
+
+<script id="fi-tins-data" type="application/json">{{ fi_tins_json|safe }}</script>
+<script id="based-ids-data" type="application/json">{{ based_ids_json|safe }}</script>
+<script>
+(function () {
+  var fiTins = JSON.parse(document.getElementById('fi-tins-data').textContent);
+  var basedIds = JSON.parse(document.getElementById('based-ids-data').textContent);
+  var fi = document.getElementById('id_fi'), tin = document.getElementById('id_sending_in');
+  var help = document.getElementById('in-help'), selected = "{{ selected_in|default:''|escapejs }}";
+  function refreshTins() {
+    tin.innerHTML = '';
+    var f = fiTins[fi.value];
+    if (!f) { tin.add(new Option('\u2014 Choose the intermediary first \u2014', '')); help.textContent = 'Choose the intermediary first.'; return; }
+    if (!f.tins.length) { tin.add(new Option('\u2014 No TIN registered \u2014', '')); help.textContent = f.name + ' has no TIN - add one on its Edit form.'; return; }
+    f.tins.forEach(function (t) { var o = new Option(t, t); if (t === selected) { o.selected = true; } tin.add(o); });
+    help.textContent = f.ready ? 'Written as the Disclosing intermediary\u2019s TIN.' : f.name + '\u2019s address has no City yet - complete it first.';
+  }
+  fi.addEventListener('change', function () { selected = ''; refreshTins(); });
+  refreshTins();
+
+  var based = document.getElementById('id_based_on'), arr = document.getElementById('id_arrangement_id'),
+      dis = document.getElementById('id_disclosure_id'), note = document.getElementById('idsNote');
+  function kind() { var k = document.querySelector('input[name="kind"]:checked'); return k ? k.value : 'new'; }
+  function refreshKind() {
+    var k = kind();
+    document.getElementById('idsBlock').style.display = k === 'new' ? 'none' : '';
+    document.getElementById('grp_disclosure_id').style.display = k === 'correction' ? '' : 'none';
+    note.textContent = k === 'new' ? 'A new arrangement: the ArrangementID and DisclosureID are left empty - the Tax Department issues them and emails them after you submit.'
+      : k === 'subsequent' ? 'Another disclosure on the same arrangement (e.g. the 3-monthly report of a marketable arrangement): it carries the ArrangementID; a new DisclosureID will be issued.'
+      : 'A correction (DAC6UPD) of a disclosure already submitted: it carries both IDs from the Tax Department.';
+  }
+  based.addEventListener('change', function () {
+    var b = basedIds[based.value];
+    if (b) { arr.value = b.arr || ''; if (kind() === 'correction') { dis.value = b.dis || ''; } }
+  });
+  document.querySelectorAll('input[name="kind"]').forEach(function (r) { r.addEventListener('change', function () {
+    refreshKind(); var b = basedIds[based.value]; if (b && kind() === 'correction' && !dis.value) { dis.value = b.dis || ''; }
+  }); });
+  refreshKind();
+})();
+</script>
+
+<style>
+  .d6-kinds { display: flex; flex-direction: column; gap: 8px; }
+  .d6-kind { display: flex; gap: 8px; align-items: center; font-weight: 500; margin: 0; cursor: pointer; }
+
+
+
+  .form-section-note {
+    font-size: 12px; color: var(--alv-ink-soft);
+    margin-bottom: 12px; line-height: 1.6;
+  }
+  /* The token chips. #c7254e was Bootstrap 3's inline-code colour, carried
+     in by copy and meaning nothing here; --alv-ink for the same reason it
+     was chosen in X1 - accent means primary action and selection, and a
+     template token is neither. */
+  .form-section-note code {
+    background: var(--alv-line-soft); color: var(--alv-ink);
+    padding: 1px 5px; border-radius: 3px; font-size: 11px;
+  }
+
+  /* Two columns, one on a phone. base does not own this, but eleven
+     house form pages already do exactly it - eight as .form-grid and
+     three as .form-row-2 - so it is a convention waiting to be hoisted,
+     not something CRS invented. The gap is finance_expense_add's. */
+  
+  
+  /* base has no field-error component, so this stays - on the token
+     that means the thing it means. #dc3545 was Bootstrap's danger. */
+  .field-error {
+    font-size: 12px; color: var(--alv-bad); font-weight: 600;
+  }
+
+  /* Checkbox row */
+  .check-label {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 14px; font-weight: 600; color: var(--alv-ink-strong);
+    cursor: pointer; margin: 0;
+  }
+  .check-label .form-check-input {
+    position: static;
+    margin: 0;
+  }
+
+
+  /* Mobile */
+  
+</style>
+
+{% endblock %}

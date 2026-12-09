@@ -7,6 +7,7 @@
     1. DAC6 Landing / Summary            slug: dac6
     2. DAC6 Country Configurations       slug: dac6_country_configurations
     3. DAC6 Hallmarks                    slug: dac6_hallmarks
+    4. DAC6 Disclosures (RA64)           slug: dac6_disclosures
 
   Parsed by pages/services/help_renderer.py. Restart Django to pick up edits.
   ===========================================================================
@@ -35,7 +36,7 @@
       <li><strong>The EU&rsquo;s own schema</strong> (DAC6 XML v4.04), not the OECD&rsquo;s.</li>
     </ul>
     <h6 style="font-weight:600; color:#2c3e50; margin-bottom:10px;">What&rsquo;s here so far</h6>
-    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;"><strong>Country Configurations</strong>, <strong>Reporting Intermediaries</strong> (the shared list), the <strong>Hallmarks</strong> and the <strong>Workbooks</strong>. The disclosures and their XML come next.</p>
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;"><strong>Country Configurations</strong>, <strong>Reporting Intermediaries</strong> (the shared list), the <strong>Hallmarks</strong>, the <strong>Workbooks</strong> and the <strong>Disclosures</strong> &mdash; from the workbook to the XML file and the IDs the Tax Department sends back.</p>
   </article>
 
   <article data-tab-slug="dac6-intermediaries"
@@ -137,5 +138,52 @@
            data-tab-name="Editing"
            data-tab-icon="fa-pencil-alt">
     <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">The pencil edits a hallmark&rsquo;s description and whether it&rsquo;s active. The code and the main-benefit rule are the EU&rsquo;s and can&rsquo;t be changed here. The EU&rsquo;s 2026 simplification proposal would drop the A hallmarks for many groups from 2028 &mdash; when that&rsquo;s law, untick them here.</p>
+  </article>
+</section>
+
+
+<!-- ======= DAC6 DISCLOSURES (RA64, 9 Dec 2026) ======= -->
+<section data-module-slug="dac6_disclosures"
+         data-module-group="Personal"
+         data-module-parent="dac6"
+         data-module-permission="can_access_crs"
+         data-module-name="DAC6 Disclosures"
+         data-module-icon="fa-file-export"
+         data-module-category="DAC6 Reporting"
+         data-module-subtitle="One arrangement, one workbook, one XML file - and the IDs the Tax Department emails back">
+
+  <article data-tab-slug="d6d-steps"
+           data-tab-name="The Steps"
+           data-tab-icon="fa-list-ol">
+    <ol style="font-size:13px; color:#2c3e50; line-height:1.8; padding-left:18px;">
+      <li><strong>Start a Disclosure</strong>: the intermediary (from the shared list &mdash; it needs a TIN and its address in parts), its TIN, the country, the <strong>trigger date</strong> (the deadline is 30 days from it) and what is being reported.</li>
+      <li><strong>Upload the workbook</strong> for the arrangement. Every column and the EU&rsquo;s business rules are checked; problems are listed by sheet, row and column &mdash; fix the workbook and upload it again.</li>
+      <li><strong>Generate XML</strong>: one file in the EU DAC6 XML Schema v4.04, checked against the schema. View or download it.</li>
+      <li>Upload the file to the <strong>DAC6 service on Ariadni</strong>, then <strong>Mark Submitted</strong>.</li>
+      <li>When the Tax Department emails the <strong>ArrangementID</strong> and <strong>DisclosureID</strong>, <strong>Record IDs</strong>. The disclosure shows &lsquo;IDs Received&rsquo;.</li>
+    </ol>
+  </article>
+
+  <article data-tab-slug="d6d-kinds"
+           data-tab-name="New, Subsequent, Correction"
+           data-tab-icon="fa-code-branch">
+    <ul style="font-size:13px; color:#2c3e50; line-height:1.8; padding-left:18px;">
+      <li><strong>A new arrangement</strong> &mdash; its first disclosure. The ArrangementID and DisclosureID are written empty, as Cyprus asks; the Tax Department issues both.</li>
+      <li><strong>Another disclosure on an existing arrangement</strong> &mdash; e.g. the 3-monthly report of a marketable arrangement, or our own disclosure of an arrangement already reported by someone else. It carries the ArrangementID; a new DisclosureID is issued.</li>
+      <li><strong>A correction</strong> of a submitted disclosure (DAC6UPD) &mdash; it carries both IDs.</li>
+    </ul>
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">On a disclosure with its IDs recorded, <strong>Another Disclosure on This Arrangement</strong> and <strong>Correct This Disclosure</strong> start the next one with the IDs filled in. Or pick it under &lsquo;Follows Disclosure&rsquo;, or type the IDs from the email. An arrangement can&rsquo;t change between marketable and bespoke &mdash; the upload warns if it does.</p>
+  </article>
+
+  <article data-tab-slug="d6d-status"
+           data-tab-name="Status"
+           data-tab-icon="fa-flag">
+    <ul style="font-size:13px; color:#2c3e50; line-height:1.8; padding-left:18px;">
+      <li><strong>Draft</strong> &mdash; the workbook and XML can change; it can be deleted.</li>
+      <li><strong>Submitted</strong> &mdash; awaiting the IDs. <strong>Back to Draft</strong> if the file needs changing before it&rsquo;s accepted.</li>
+      <li><strong>IDs Received</strong> &mdash; done; the IDs can still be corrected.</li>
+      <li><strong>Rejected</strong> &mdash; put it back to draft, fix it and submit again.</li>
+    </ul>
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">The list shows the deadline and the days left on drafts &mdash; amber in the last week, red when late.</p>
   </article>
 </section>

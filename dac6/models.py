@@ -85,3 +85,139 @@ class Dac6Hallmark(models.Model):
 
     def __str__(self):
         return f"{self.label} - {self.description[:60]}"
+
+
+# ===========================================================================
+# RA64, 9 Dec 2026 - DAC6 Disclosures. One disclosure = one workbook = one
+# XML file (DAC6_Arrangement with one DAC6Disclosures) for one intermediary
+# and one country. The Tax Department issues the ArrangementID and the
+# DisclosureID after the first report and emails them; they are recorded
+# here and carried into every later disclosure on the same arrangement.
+# ===========================================================================
+import datetime as _dt                                              # noqa: E402
+
+from django.conf import settings                                    # noqa: E402
+
+DAC6_STATUS_CHOICES = [
+    ("draft",                "Draft"),
+    ("submitted_externally", "Submitted"),
+    ("ids_received",         "IDs Received"),
+    ("rejected",             "Rejected"),
+]
+DAC6_KIND_CHOICES = [
+    ("new",        "A new arrangement - its first disclosure"),
+    ("subsequent", "Another disclosure on an existing arrangement (e.g. a marketable arrangement's update)"),
+    ("correction", "A correction of a submitted disclosure"),
+]
+DAC6_INSTRUCTION = {"new": "DAC6INI", "subsequent": "DAC6INI", "correction": "DAC6UPD"}
+
+
+def dac6_excel_path(instance, filename):
+    return f"dac6/disclosures/{instance.id or 'new'}/workbook/{filename}"
+
+
+def dac6_xml_path(instance, filename):
+    return f"dac6/disclosures/{instance.id or 'new'}/xml/{filename}"
+
+
+class Dac6Disclosure(models.Model):
+    """One DAC6 disclosure: intermediary x country x arrangement."""
+
+    reporting_fi = models.ForeignKey(
+        "crs.ReportingFI", on_delete=models.PROTECT, related_name="dac6_disclosures",
+        help_text="The intermediary filing - the Disclosing person.")
+    country_config = models.ForeignKey(
+        Dac6CountryConfiguration, on_delete=models.PROTECT, related_name="disclosures")
+    sending_company_in = models.CharField(
+        max_length=200, help_text="The intermediary's TIN, frozen when the draft is created.")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="dac6_disclosures")
+    schema_version = models.CharField(max_length=10, blank=True, default="")
+
+    kind = models.CharField(max_length=12, choices=DAC6_KIND_CHOICES, default="new")
+    based_on = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="followed_by",
+        help_text="The earlier disclosure this one follows or corrects.")
+    arrangement_id = models.CharField(
+        max_length=17, blank=True, default="",
+        help_text="CCAYYYYMMDDXXXXXX - issued by the Tax Department. Empty on a new arrangement's first report.")
+    disclosure_id = models.CharField(
+        max_length=17, blank=True, default="",
+        help_text="CCDYYYYMMDDXXXXXX - issued by the Tax Department. Given only on a correction.")
+    message_ref_id = models.CharField(max_length=200, unique=True)
+    trigger_date = models.DateField(
+        null=True, blank=True,
+        help_text="The day the 30 days started (made available, ready, first step, or advice given).")
+
+    # From the workbook, on upload.
+    arrangement_name = models.CharField(max_length=400, blank=True, default="")
+    marketable = models.BooleanField(null=True, blank=True)
+    taxpayer_count = models.PositiveIntegerField(default=0)
+    hallmarks = models.CharField(max_length=200, blank=True, default="")
+
+    uploaded_excel = models.FileField(upload_to=dac6_excel_path, null=True, blank=True)
+    xml_file = models.FileField(upload_to=dac6_xml_path, null=True, blank=True)
+    xml_generated_at = models.DateTimeField(null=True, blank=True)
+    warning = models.TextField(blank=True, default="")
+
+    status = models.CharField(max_length=30, choices=DAC6_STATUS_CHOICES, default="draft")
+    submitted_externally_at = models.DateTimeField(null=True, blank=True)
+    ids_received_at = models.DateTimeField(null=True, blank=True)
+    received_arrangement_id = models.CharField(max_length=17, blank=True, default="")
+    received_disclosure_id = models.CharField(max_length=17, blank=True, default="")
+    notes = models.TextField(blank=True, default="")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "DAC6 Disclosure"
+        verbose_name_plural = "DAC6 Disclosures"
+
+    def __str__(self):
+        return f"DAC6 {self.arrangement_name or self.message_ref_id} - {self.reporting_fi.name}"
+
+    @property
+    def import_instruction(self):
+        return DAC6_INSTRUCTION.get(self.kind, "DAC6INI")
+
+    @property
+    def deadline(self):
+        if not self.trigger_date:
+            return None
+        return self.trigger_date + _dt.timedelta(days=self.country_config.reporting_days)
+
+    @property
+    def days_left(self):
+        d = self.deadline
+        return (d - _dt.date.today()).days if d else None
+
+    @property
+    def known_arrangement_id(self):
+        """The ArrangementID to carry forward: the one received, else the one given."""
+        return self.received_arrangement_id or self.arrangement_id
+
+    @property
+    def workbook_name(self):
+        return self.uploaded_excel.name.rsplit("/", 1)[-1] if self.uploaded_excel else ""
+
+    @property
+    def xml_name(self):
+        return self.xml_file.name.rsplit("/", 1)[-1] if self.xml_file else ""
+
+    @property
+    def known_disclosure_id(self):
+        return self.received_disclosure_id or self.disclosure_id
+
+    PILL_CLASSES = {
+        "draft":                "alv-pill-neutral",
+        "submitted_externally": "alv-pill-attn",
+        "ids_received":         "alv-pill-good",
+        "rejected":             "alv-pill-bad",
+    }
+
+    @property
+    def pill_class(self):
+        return "alv-pill %s" % self.PILL_CLASSES.get(self.status, "alv-pill-neutral")
