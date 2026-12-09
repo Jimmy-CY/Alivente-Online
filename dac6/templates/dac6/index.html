@@ -1,0 +1,192 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load help_modal_tags %}
+{# RA62, 9 Dec 2026 - DAC6 Reporting home: the DAC8 home, for DAC6. The intermediaries are the shared FI list. Workbooks open in RA63, Disclosures in RA64. #}
+
+{% block title %}DAC6 Reporting{% endblock %}
+
+{% block content %}
+
+<h2 class="page-title-h2">DAC6 REPORTING</h2>
+<br/>
+
+<div class="page-action-buttons">
+  <button type="button" class="btn action-secondary"
+          data-toggle="modal" data-target="#dac6HelpModal" aria-label="Help">
+      <i class="fas fa-question-circle"></i> Help
+  </button>
+  <a href="{% url 'personal_page' %}?tab=compliance" class="btn action-back" role="button" aria-label="Back to personal">
+    <i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span>
+  </a>
+</div>
+
+<div class="crs-panel-container">
+  <div class="crs-panel">
+    <div class="crs-grid">
+
+      <a href="{% url 'dac6:country_list' %}" class="crs-btn">
+        <i class="fas fa-cog"></i>
+        <h6>Country Configurations</h6>
+        <span class="crs-count">{{ country_count }} active</span>
+      </a>
+
+      <a href="{% url 'dac6:fi_list' %}" class="crs-btn">
+        <i class="fas fa-university"></i>
+        <h6>Reporting Intermediaries</h6>
+        <span class="crs-count">{{ fi_count }} active &middot; {{ ready_count }} with the address in parts</span>
+      </a>
+
+      <a href="{% url 'dac6:hallmark_list' %}" class="crs-btn">
+        <i class="fas fa-tags"></i>
+        <h6>Hallmarks</h6>
+        <span class="crs-count">{{ hallmark_count }} active</span>
+      </a>
+
+      <div class="crs-btn coming-soon" title="Coming in the next release">
+        <i class="fas fa-file-excel"></i>
+        <h6>Workbooks</h6>
+        <span class="crs-count">Coming next</span>
+      </div>
+
+      <div class="crs-btn coming-soon" title="Coming after the workbooks">
+        <i class="fas fa-file-export"></i>
+        <h6>Disclosures</h6>
+        <span class="crs-count">Coming soon</span>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<style>
+
+
+
+  /* ==================== PANEL ==================== */
+  .crs-panel-container {
+    max-width: 900px;
+    margin: 0 auto;
+  }
+
+  /* KEPT, and only retoned - unlike the .crs-panel that X1 to X4
+     DELETED from the list and form screens. A house LIST page has no
+     outer panel, so there was nothing to retone it to. A house HUB has
+     exactly this: personal.html's .tab-panel is 30px of padding, a 3px
+     solid border and a radius, coloured from --alv-accent and
+     --alv-accent-soft. Same shape to the pixel; only the colour was
+     ever wrong. */
+  .crs-panel {
+    padding: 30px;
+    border: 3px solid var(--alv-accent);
+    background-color: var(--alv-accent-soft);
+    border-radius: 10px;
+  }
+
+  /* ==================== CARD GRID ==================== */
+  .crs-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+
+  .crs-btn {
+    min-height: 170px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    border-radius: 10px;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    transition: transform 0.2s, box-shadow 0.2s;
+    color: var(--alv-on-accent);
+    padding: 16px;
+    text-align: center;
+    background-color: var(--alv-accent);
+    border: none;
+  }
+
+  /* RA41 - the Workbooks tile is a <button>: same look as the links. */
+  /* RA57 - a tile not open yet. */
+  .crs-btn.coming-soon { opacity: 0.6; cursor: default; box-shadow: none; }
+
+  button.crs-btn {
+    width: 100%;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  /* RA41 - Workbooks modal rows */
+  .crs-wb-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border: 1px solid var(--alv-line);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+  .crs-wb-icon { font-size: 1.8rem; color: var(--alv-good); }
+  .crs-wb-text { flex: 1; }
+  .crs-wb-text strong { display: block; }
+  .crs-wb-text small { color: var(--alv-ink-soft); line-height: 1.4; display: block; }
+  .crs-wb-note { font-size: 0.85rem; color: var(--alv-ink-soft); margin: 4px 0 0; }
+
+  .crs-btn:not(.coming-soon):hover {
+    transform: scale(1.05);
+    box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+    color: var(--alv-on-accent);
+    text-decoration: none;
+    background-color: var(--alv-accent-ink);
+  }
+
+  .crs-btn i {
+    font-size: 2.5rem;
+    margin-bottom: 12px;
+  }
+
+  .crs-btn h6 {
+    margin: 0 0 6px 0;
+    font-weight: 600;
+    text-align: center;
+    line-height: 1.2;
+  }
+
+  .crs-count {
+    font-size: 0.85rem;
+    opacity: 0.95;
+    margin-top: 4px;
+  }
+
+
+
+  /* ==================== MOBILE STYLES (≤768px) ==================== */
+  @media screen and (max-width: 768px) {
+
+
+
+    .crs-panel {
+      padding: 16px;
+    }
+
+    .crs-grid {
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    .crs-btn {
+      min-height: 140px;
+    }
+    .crs-btn i {
+      font-size: 2rem;
+      margin-bottom: 8px;
+    }
+    .crs-btn h6 {
+      font-size: 0.95rem;
+    }
+  }
+</style>
+
+{% render_help_modal "dac6" %}
+
+{% endblock %}

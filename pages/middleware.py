@@ -886,6 +886,8 @@ class ModuleAccessMiddleware(MiddlewareMixin):
             ('fatca', 'auth.can_access_crs'),
             # RA57 - DAC8 (CARF) Reporting: the same permission again.
             ('dac8', 'auth.can_access_crs'),
+            # RA62 - DAC6 Reporting: the same permission again.
+            ('dac6', 'auth.can_access_crs'),
 
             # ---------- WELLNESS (WL-1, 30 Oct 2026) ----------
             # No trailing slash: the path is matched with its slash

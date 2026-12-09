@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     "pages",
     "crs",
     "fatca",          # RA51 - FATCA Reporting, the sister of crs
+    "dac6",           # RA62 - DAC6 Reporting, cross-border arrangements
     "dac8",           # RA57 - DAC8 (CARF) Reporting, crypto-assets
     # WL-1, 30 Oct 2026 - Wellness: its own app, outside the house standard.
     "wellness",

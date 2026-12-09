@@ -1,0 +1,133 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load help_modal_tags %}
+{# RA62, 9 Dec 2026 - the DAC6 hallmarks, as the schema codes them (DAC6A1-DAC6E3), grouped A to E. A table, not code: the EU's 2026 DAC recast proposal changes them from 2028. The workbook's Hallmarks drop-down (RA63) lists the active ones. #}
+
+{% block title %}DAC6 — Hallmarks{% endblock %}
+
+{% block content %}
+
+<h2 class="page-title-h2">DAC6 HALLMARKS</h2>
+<br/>
+
+<div class="page-action-buttons">
+  <button type="button" class="btn action-secondary"
+        data-toggle="modal" data-target="#dac6_hallmarksHelpModal" aria-label="Help">
+    <i class="fas fa-question-circle"></i> Help
+  </button>
+  <a href="{% url 'dac6:index' %}" class="btn action-back" role="button" aria-label="Back to DAC6 landing">
+    <i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span>
+  </a>
+</div>
+
+{% if not total %}
+<div class="table-container">
+  <div class="alv-empty">
+    <i class="fas fa-tags"></i>
+    <div class="alv-empty-title">No hallmarks yet</div>
+    <div class="alv-empty-hint">Run <code>python manage.py dac6_seed --apply</code> to load the 26 hallmarks.</div>
+  </div>
+</div>
+{% endif %}
+
+{% for g in groups %}
+<div class="table-container hm-group">
+  <h3 class="hm-group-title">{{ g.code }} &ndash; {{ g.name }}</h3>
+  <table class="table alv-table">
+    <thead>
+      <tr>
+        <th style="text-align:left; width: 11%">Hallmark</th>
+        <th style="width: 55%">What it covers</th>
+        <th style="width: 14%">Main Benefit Test</th>
+        <th style="width: 10%">Status</th>
+        <th class="desktop-action-cell cell-actions" style="width: 10%">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for h in g.rows %}
+      <tr>
+        <td data-label="Hallmark" style="text-align:left"><strong>{{ h.label }}</strong><br><small class="hm-code">{{ h.code }}</small></td>
+        <td data-label="What it covers" class="hm-desc">{{ h.description }}{% if h.needs_explanation %}<br><small class="hm-note">Needs the &lsquo;D1 other information&rsquo; explanation.</small>{% endif %}</td>
+        <td data-label="Main Benefit Test">{% if h.needs_main_benefit %}<span class="alv-pill alv-pill-attn">Required</span>{% else %}&ndash;{% endif %}</td>
+        <td data-label="Status">{% if h.is_active %}<span class="alv-pill alv-pill-good">Active</span>{% else %}<span class="alv-pill alv-pill-neutral">Inactive</span>{% endif %}</td>
+        <td class="desktop-action-cell cell-actions">
+          <span class="row-actions">
+          {% if perms.auth.can_edit_crs %}
+            <a href="{% url 'dac6:hallmark_edit' h.pk %}" class="icon-action-btn icon-edit" title="Edit Hallmark"><i class="fas fa-pencil-alt"></i></a>
+          {% else %}
+            <span class="icon-action-btn icon-disabled" title="No edit permission"><i class="fas fa-pencil-alt"></i></span>
+          {% endif %}
+          </span>
+        </td>
+        <td class="mobile-action-bar">
+          {% if perms.auth.can_edit_crs %}
+          <a href="{% url 'dac6:hallmark_edit' h.pk %}" class="mobile-action-btn">
+            <i class="fas fa-pencil-alt mobile-action-icon icon-color-edit"></i>
+            <span class="mobile-action-label">Edit</span>
+          </a>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endfor %}
+
+<style>
+  .hm-group { margin-bottom: 22px; }
+  .hm-group-title { font-size: 15px; font-weight: 700; color: var(--alv-accent); margin: 0 0 8px; }
+  .hm-desc { text-align: left; line-height: 1.5; }
+  .hm-code { color: var(--alv-ink-soft); font-family: Consolas, monospace; }
+  .hm-note { color: var(--alv-ink-soft); font-style: italic; }
+
+
+
+
+  .view-row { margin-bottom: 8px; line-height: 1.5; }
+  .view-row label { font-weight: 600; color: var(--alv-ink-strong); margin-right: 8px; margin-bottom: 0; }
+  /* The modal's section headings. base does not own this component, so
+     the rule stays - but the colour comes from the house accent rather
+     than from a --crs-dark that no longer exists, and the rule below it
+     from --alv-line rather than a hex. */
+  .view-section-h {
+    margin: 20px 0 10px 0; padding-bottom: 6px;
+    border-bottom: 2px solid var(--alv-line);
+    font-size: 13px; font-weight: 700; text-transform: uppercase;
+    color: var(--alv-accent); letter-spacing: 0.5px;
+  }
+  .view-section-h:first-child { margin-top: 0; }
+  .view-code {
+    display: inline-block; padding: 2px 8px;
+    background: var(--alv-surface); border: 1px solid var(--alv-line);
+    border-radius: var(--alv-radius-sm);
+    font-family: Consolas, monospace; font-size: 12px;
+    color: var(--alv-ink); word-break: break-all; max-width: 100%;
+  }
+
+
+  /* ==================== MOBILE STYLES (≤768px) ==================== */
+  @media screen and (max-width: 768px) {
+
+
+
+    /* Modal — full screen */
+    .modal-dialog { max-width: 100% !important; margin: 0 !important; height: 100vh; }
+    .modal-content {
+      height: 100vh; border-radius: 0;
+      display: flex; flex-direction: column; border: none;
+    }
+    .modal-header { flex-shrink: 0; }
+    .modal-body { flex: 1 1 auto; overflow-y: auto; }
+    .modal-footer {
+      flex-direction: column-reverse !important; gap: 8px; flex-shrink: 0;
+    }
+    .modal-footer .btn,
+    .modal-footer form { width: 100%; margin: 0 !important; }
+    .modal-footer form .btn { width: 100%; }
+  }
+</style>
+
+{% render_help_modal "dac6_hallmarks" %}
+
+{% endblock %}

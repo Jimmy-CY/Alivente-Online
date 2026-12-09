@@ -26,7 +26,8 @@ def _module(request):
     # RA57 - and DAC8 (CARF): the same list, as its Reporting Crypto-Asset
     # Service Providers.
     m = request.GET.get("from")
-    return m if m in ("fatca", "dac8") else "crs"
+    # RA62 - and DAC6: the same list, as its Reporting Intermediaries.
+    return m if m in ("fatca", "dac8", "dac6") else "crs"
 
 
 def _back_to_list(request):

@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% load static %}
+{# RA62, 9 Dec 2026 - edit one DAC6 hallmark: its plain-words description and whether new workbooks offer it. The code and the main-benefit rule are the EU's and are not edited here. #}
+
+{% block title %}Edit Hallmark {{ hallmark.label }}{% endblock %}
+
+{% block content %}
+
+<h2 class="page-title-h2">DAC6 HALLMARKS</h2>
+<h4 class="page-subtitle-h4">EDIT HALLMARK {{ hallmark.label|upper }}</h4>
+<br/>
+
+<form method="post" novalidate>
+  {% csrf_token %}
+  <div class="page-action-buttons">
+    <button type="submit" class="btn action-primary"><i class="fas fa-save"></i> Save Changes</button>
+    <a href="{% url 'dac6:hallmark_list' %}" class="btn action-back" role="button" aria-label="Back to list">
+      <i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span>
+    </a>
+  </div>
+
+  <div class="form-card">
+    <h3 class="form-section-title">Hallmark</h3>
+    <div class="form-grid">
+      <div class="form-group">
+        <label><strong>Hallmark</strong></label>
+        <div class="ro-field">{{ hallmark.label }} &middot; <code>{{ hallmark.code }}</code></div>
+      </div>
+      <div class="form-group">
+        <label><strong>Category</strong></label>
+        <div class="ro-field">{{ hallmark.get_category_display }}</div>
+      </div>
+      <div class="form-group">
+        <label><strong>Main Benefit Test</strong></label>
+        <div class="ro-field">{% if hallmark.needs_main_benefit %}Required &ndash; only when the main benefit test is met{% else %}Not required{% endif %}</div>
+      </div>
+      <div class="form-group form-group-check">
+        <label class="check-label">{{ form.is_active }} <span>Active</span></label>
+        <small class="form-text">{{ form.is_active.help_text }}</small>
+      </div>
+      <div class="form-group form-group-full">
+        <label for="{{ form.description.id_for_label }}"><strong>What It Covers</strong> <span class="alv-req">*</span></label>
+        {{ form.description }}
+        {% if form.description.errors %}<div class="field-error">{{ form.description.errors|join:" " }}</div>{% endif %}
+        <small class="form-text">{{ form.description.help_text }}</small>
+      </div>
+    </div>
+  </div>
+</form>
+
+<style>
+  .ro-field { padding: 8px 10px; border: 1px solid var(--alv-line); border-radius: 6px; color: var(--alv-ink-soft); font-size: 14px; }
+
+
+
+  .form-section-note {
+    font-size: 12px; color: var(--alv-ink-soft);
+    margin-bottom: 12px; line-height: 1.6;
+  }
+  /* The token chips. #c7254e was Bootstrap 3's inline-code colour, carried
+     in by copy and meaning nothing here; --alv-ink for the same reason it
+     was chosen in X1 - accent means primary action and selection, and a
+     template token is neither. */
+  .form-section-note code {
+    background: var(--alv-line-soft); color: var(--alv-ink);
+    padding: 1px 5px; border-radius: 3px; font-size: 11px;
+  }
+
+  /* Two columns, one on a phone. base does not own this, but eleven
+     house form pages already do exactly it - eight as .form-grid and
+     three as .form-row-2 - so it is a convention waiting to be hoisted,
+     not something CRS invented. The gap is finance_expense_add's. */
+  
+  
+  /* base has no field-error component, so this stays - on the token
+     that means the thing it means. #dc3545 was Bootstrap's danger. */
+  .field-error {
+    font-size: 12px; color: var(--alv-bad); font-weight: 600;
+  }
+
+  /* Checkbox row */
+  .check-label {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 14px; font-weight: 600; color: var(--alv-ink-strong);
+    cursor: pointer; margin: 0;
+  }
+  .check-label .form-check-input {
+    position: static;
+    margin: 0;
+  }
+
+
+  /* Mobile */
+  
+</style>
+
+{% endblock %}

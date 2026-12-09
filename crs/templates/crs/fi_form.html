@@ -5,7 +5,7 @@
 
 {% block content %}
 
-<h2 class="page-title-h2">{% if module == "fatca" %}FATCA REPORTING FINANCIAL INSTITUTIONS{% elif module == "dac8" %}DAC8 (CARF) REPORTING CRYPTO-ASSET SERVICE PROVIDERS{% else %}CRS REPORTING FINANCIAL INSTITUTIONS{% endif %}</h2>
+<h2 class="page-title-h2">{% if module == "fatca" %}FATCA REPORTING FINANCIAL INSTITUTIONS{% elif module == "dac8" %}DAC8 (CARF) REPORTING CRYPTO-ASSET SERVICE PROVIDERS{% elif module == "dac6" %}DAC6 REPORTING INTERMEDIARIES{% else %}CRS REPORTING FINANCIAL INSTITUTIONS{% endif %}</h2>
 <h4 class="page-subtitle-h4">{{ title|upper }}</h4>
 <br/>
 
@@ -28,7 +28,7 @@
     <button type="submit" class="btn action-primary">
       <i class="fas fa-save"></i>{% if mode == "add" %} Create FI{% else %} Save Changes{% endif %}
     </button>
-    <a href="{% if module == "fatca" %}{% url 'fatca:fi_list' %}{% elif module == "dac8" %}{% url 'dac8:fi_list' %}{% else %}{% url 'crs:fi_list' %}{% endif %}" class="btn action-back" role="button" aria-label="Back to list">
+    <a href="{% if module == "fatca" %}{% url 'fatca:fi_list' %}{% elif module == "dac8" %}{% url 'dac8:fi_list' %}{% elif module == "dac6" %}{% url 'dac6:fi_list' %}{% else %}{% url 'crs:fi_list' %}{% endif %}" class="btn action-back" role="button" aria-label="Back to list">
       <i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span>
     </a>
   </div>

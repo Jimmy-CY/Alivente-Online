@@ -1,0 +1,115 @@
+<!--
+  ===========================================================================
+  ALIVENTE ONLINE - HELP CONTENT: DAC6 REPORTING MODULE (RA62, 9 Dec 2026)
+  ===========================================================================
+  The fourth Compliance module, laid out as CRS, FATCA and DAC8:
+
+    1. DAC6 Landing / Summary            slug: dac6
+    2. DAC6 Country Configurations       slug: dac6_country_configurations
+    3. DAC6 Hallmarks                    slug: dac6_hallmarks
+
+  Parsed by pages/services/help_renderer.py. Restart Django to pick up edits.
+  ===========================================================================
+-->
+
+<!-- ======= DAC6 LANDING / SUMMARY ======= -->
+<section data-module-slug="dac6"
+         data-module-group="Personal"
+         data-module-permission="can_access_crs"
+         data-module-name="DAC6 Reporting"
+         data-module-icon="fa-project-diagram"
+         data-module-category="Personal"
+         data-module-subtitle="Disclose reportable cross-border arrangements (EU DAC6 XML Schema v4.04) for Reporting Intermediaries">
+
+  <article data-tab-slug="dac6-overview"
+           data-tab-name="Overview"
+           data-tab-icon="fa-info-circle">
+    <h6 style="font-weight:700; color:#2c3e50; margin-bottom:16px; border-bottom:2px solid #2b6cb0; padding-bottom:6px;"><i class="fas fa-project-diagram" style="color:#2b6cb0;"></i> What is the DAC6 Reporting module?</h6>
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">DAC6 (Directive 2018/822/EU) requires <strong>intermediaries</strong> &mdash; those who design, market, organise or help implement a cross-border tax arrangement &mdash; to disclose it to the tax authority when it shows one or more <strong>hallmarks</strong>. In Cyprus the file goes to the Tax Department through the DAC6 service on <strong>Ariadni</strong>, within <strong>30 days</strong> of the arrangement being made available or ready for implementation, its first step, or the advice being given. Marketable arrangements also need an update every three months.</p>
+    <h6 style="font-weight:600; color:#2c3e50; margin-bottom:10px;">How it differs from CRS and DAC8</h6>
+    <ul style="font-size:13px; color:#2c3e50; line-height:1.8; padding-left:18px;">
+      <li><strong>One arrangement per file</strong>, not a year of accounts: the intermediary fills one workbook per arrangement.</li>
+      <li><strong>Filed when it happens</strong> &mdash; 30 days from the trigger, not once a year.</li>
+      <li><strong>One file, to Cyprus only.</strong> The EU&rsquo;s Central Directory shares it with the other Member States; there&rsquo;s no split by country.</li>
+      <li><strong>The IDs come back.</strong> On a first report the ArrangementID and DisclosureID are left empty; the Tax Department emails both, and they go on every later report about the same arrangement.</li>
+      <li><strong>The EU&rsquo;s own schema</strong> (DAC6 XML v4.04), not the OECD&rsquo;s.</li>
+    </ul>
+    <h6 style="font-weight:600; color:#2c3e50; margin-bottom:10px;">What&rsquo;s here so far</h6>
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;"><strong>Country Configurations</strong>, <strong>Reporting Intermediaries</strong> (the shared list) and the <strong>Hallmarks</strong>. The workbook comes next, then the disclosures and their XML.</p>
+  </article>
+
+  <article data-tab-slug="dac6-intermediaries"
+           data-tab-name="Intermediaries"
+           data-tab-icon="fa-university">
+    <h6 style="font-weight:700; color:#2c3e50; margin-bottom:16px; border-bottom:2px solid #2b6cb0; padding-bottom:6px;"><i class="fas fa-university" style="color:#2b6cb0;"></i> One list for CRS, FATCA, DAC8 and DAC6</h6>
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">The <strong>Reporting Intermediaries</strong> tile opens the shared Reporting FI list, titled for DAC6 &mdash; its Back, Add, Edit and Delete all come back to DAC6. Set a company up once and use it in any module.</p>
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">DAC6 writes the address in parts: street, building number, post code and city, with <strong>Additional Details</strong> (building name, office) as the suite. The tile counts the intermediaries whose address is in parts.</p>
+  </article>
+
+  <article data-tab-slug="dac6-permissions"
+           data-tab-name="Permissions"
+           data-tab-icon="fa-key">
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">The CRS permissions: <strong>can_access_crs</strong> to open DAC6 and look, <strong>can_edit_crs</strong> to add, edit and delete countries and edit hallmarks.</p>
+  </article>
+</section>
+
+
+<!-- ======= DAC6 COUNTRY CONFIGURATIONS ======= -->
+<section data-module-slug="dac6_country_configurations"
+         data-module-group="Personal"
+         data-module-parent="dac6"
+         data-module-permission="can_access_crs"
+         data-module-name="DAC6 Country Configurations"
+         data-module-icon="fa-globe-europe"
+         data-module-category="DAC6 Reporting"
+         data-module-subtitle="One row per EU country an intermediary files DAC6 to - the schema, the identifiers and the deadline">
+
+  <article data-tab-slug="d6cc-overview"
+           data-tab-name="Overview"
+           data-tab-icon="fa-info-circle">
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">The same screen as the other modules&rsquo; Country Configurations. Cyprus is set up by <code>python manage.py dac6_seed --apply</code>. The eye icon shows everything; add, edit and delete need write access.</p>
+  </article>
+
+  <article data-tab-slug="d6cc-fields"
+           data-tab-name="The Fields"
+           data-tab-icon="fa-list">
+    <ul style="font-size:13px; color:#2c3e50; line-height:1.8; padding-left:18px;">
+      <li><strong>DAC6 XML Schema Version</strong> &mdash; 4.04, the version Ariadni takes since 5 August 2021.</li>
+      <li><strong>Default Currency</strong> and <strong>Default Language</strong> &mdash; used when the workbook gives none (EUR, EN).</li>
+      <li><strong>Files Go To</strong> &mdash; where the intermediary uploads the file.</li>
+      <li><strong>Message Ref ID Template</strong> &mdash; must start with the country code (<code>[TRANSMITTING_COUNTRY]</code> or e.g. <code>CY</code>) and use only letters, digits and <code>- _ : @ .</code>; it must be unique across the EU, so keep <code>[UUID]</code> or a timestamp in it.</li>
+      <li><strong>Output Filename Template</strong> &mdash; the name of the downloaded XML; must end in .xml.</li>
+      <li><strong>Days To File</strong> &mdash; 30 in Cyprus, counted from the trigger.</li>
+      <li><strong>TIN Regex</strong> and <strong>Authority Notes</strong> &mdash; as CRS.</li>
+    </ul>
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">There are no ArrangementID or DisclosureID templates: the Tax Department issues those.</p>
+  </article>
+</section>
+
+
+<!-- ======= DAC6 HALLMARKS ======= -->
+<section data-module-slug="dac6_hallmarks"
+         data-module-group="Personal"
+         data-module-parent="dac6"
+         data-module-permission="can_access_crs"
+         data-module-name="DAC6 Hallmarks"
+         data-module-icon="fa-tags"
+         data-module-category="DAC6 Reporting"
+         data-module-subtitle="The features that make a cross-border arrangement reportable - A to E, as the DAC6 schema codes them">
+
+  <article data-tab-slug="d6h-overview"
+           data-tab-name="Overview"
+           data-tab-icon="fa-info-circle">
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">The 26 hallmark codes of the DAC6 XML Schema (DAC6A1 to DAC6E3), grouped <strong>A</strong> (generic), <strong>B</strong> (specific), <strong>C</strong> (cross-border payments), <strong>D</strong> (automatic exchange and beneficial ownership) and <strong>E</strong> (transfer pricing), each described in plain words. The workbook&rsquo;s Hallmarks drop-down lists the active ones.</p>
+    <h6 style="font-weight:600; color:#2c3e50; margin-bottom:10px;">The main benefit test</h6>
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">Hallmarks A1&ndash;A3, B1&ndash;B3, C1b(i), C1c and C1d count only when the <strong>main benefit test</strong> is met &mdash; the main benefit, or one of the main benefits, of the arrangement is a tax advantage. The EU refuses a disclosure that picks one of them without the test (rule BR_UI_005); the column shows which.</p>
+    <h6 style="font-weight:600; color:#2c3e50; margin-bottom:10px;">D1 Other</h6>
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">When none of D1a&ndash;D1f fits, choose <strong>D1 Other</strong> and explain it in &lsquo;D1 other information&rsquo; (rule BR_UI_007).</p>
+  </article>
+
+  <article data-tab-slug="d6h-editing"
+           data-tab-name="Editing"
+           data-tab-icon="fa-pencil-alt">
+    <p style="font-size:14px; color:#6c757d; line-height:1.7; margin-bottom:16px;">The pencil edits a hallmark&rsquo;s description and whether it&rsquo;s active. The code and the main-benefit rule are the EU&rsquo;s and can&rsquo;t be changed here. The EU&rsquo;s 2026 simplification proposal would drop the A hallmarks for many groups from 2028 &mdash; when that&rsquo;s law, untick them here.</p>
+  </article>
+</section>

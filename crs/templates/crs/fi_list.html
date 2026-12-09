@@ -2,12 +2,12 @@
 {% load static %}
 {% load help_modal_tags %}
 
-{% block title %}{% if module == "fatca" %}FATCA — Reporting Financial Institutions{% elif module == "dac8" %}DAC8 — Reporting Crypto-Asset Service Providers{% else %}CRS — Reporting Financial Institutions{% endif %}{% endblock %}
+{% block title %}{% if module == "fatca" %}FATCA — Reporting Financial Institutions{% elif module == "dac8" %}DAC8 — Reporting Crypto-Asset Service Providers{% elif module == "dac6" %}DAC6 — Reporting Intermediaries{% else %}CRS — Reporting Financial Institutions{% endif %}{% endblock %}
 
 {% block content %}
 
 {% comment %}RA54, 8 Dec 2026 - one list for CRS and FATCA; opened from FATCA (module "fatca", /fatca/fis/) it says FATCA and every link comes back to FATCA.{% endcomment %}
-<h2 class="page-title-h2">{% if module == "fatca" %}FATCA REPORTING FINANCIAL INSTITUTIONS{% elif module == "dac8" %}DAC8 (CARF) REPORTING CRYPTO-ASSET SERVICE PROVIDERS{% else %}CRS REPORTING FINANCIAL INSTITUTIONS{% endif %}</h2>
+<h2 class="page-title-h2">{% if module == "fatca" %}FATCA REPORTING FINANCIAL INSTITUTIONS{% elif module == "dac8" %}DAC8 (CARF) REPORTING CRYPTO-ASSET SERVICE PROVIDERS{% elif module == "dac6" %}DAC6 REPORTING INTERMEDIARIES{% else %}CRS REPORTING FINANCIAL INSTITUTIONS{% endif %}</h2>
 <br/>
 
 
@@ -22,7 +22,7 @@
         data-toggle="modal" data-target="#crs_reporting_fisHelpModal" aria-label="Help">
     <i class="fas fa-question-circle"></i> Help
   </button>
-  <a href="{% if module == "fatca" %}{% url 'fatca:index' %}{% elif module == "dac8" %}{% url 'dac8:index' %}{% else %}{% url 'crs:index' %}{% endif %}" class="btn action-back" role="button" aria-label="Back">
+  <a href="{% if module == "fatca" %}{% url 'fatca:index' %}{% elif module == "dac8" %}{% url 'dac8:index' %}{% elif module == "dac6" %}{% url 'dac6:index' %}{% else %}{% url 'crs:index' %}{% endif %}" class="btn action-back" role="button" aria-label="Back">
     <i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span>
   </a>
 </div>
