@@ -21,16 +21,19 @@
 
 <!-- Tab Navigation -->
 <div class="admin-tabs">
-  <div class="admin-tab personal-tab{% if tab|default:'personal' == 'personal' %} active{% endif %}" id="tab-personal"
+  <div class="admin-tab personal-tab{% if tab|default:'personal' == 'personal' or not perms_map.crs %} active{% endif %}" id="tab-personal"
        onclick="switchTab('personal')">
     <i class="fas fa-user"></i>
     <span>PERSONAL</span>
   </div>
+  {# RA67 - the Compliance tab only for those with the Compliance right #}
+  {% if perms_map.crs %}
   <div class="admin-tab compliance-tab{% if tab == 'compliance' %} active{% endif %}" id="tab-compliance"
        onclick="switchTab('compliance')">
     <i class="fas fa-landmark"></i>
     <span>COMPLIANCE</span>
   </div>
+  {% endif %}
   {% comment %}
     THE FUTURE TAB, OFF SINCE 29 SEP 2026, AT DEMETRI'S ASK.
     It never had a panel behind it - the container below holds
@@ -54,7 +57,7 @@
 <div class="tab-content-container">
 
   <!-- Personal Panel -->
-  <div id="personal-panel" class="tab-panel personal-panel{% if tab|default:'personal' == 'personal' %} active{% endif %}">
+  <div id="personal-panel" class="tab-panel personal-panel{% if tab|default:'personal' == 'personal' or not perms_map.crs %} active{% endif %}">
     <div class="admin-grid">
 
       {% if perms_map.passports %}
@@ -106,7 +109,7 @@
   <!-- Compliance Panel - PR-1, 8 Oct 2026. CRS Reporting moved here
        from the Personal panel, markup and permission gate unchanged;
        it is the same tile on a different panel. -->
-  <div id="compliance-panel" class="tab-panel compliance-panel{% if tab == 'compliance' %} active{% endif %}">
+  <div id="compliance-panel" class="tab-panel compliance-panel{% if tab == 'compliance' and perms_map.crs %} active{% endif %}">
     <div class="admin-grid">
 
       {% if perms_map.crs %}
@@ -154,11 +157,12 @@ function switchTab(tab) {
     // removals in it, TB-1 retired the cross-classes by deleting the
     // lines, and `active` was never taken off a tab again. See
     // apply_tab_switch_fix.py for the whole account.
-    document.getElementById('tab-personal').classList.remove('active');
-    document.getElementById('tab-compliance').classList.remove('active');
-
-    document.getElementById('personal-panel').classList.remove('active');
-    document.getElementById('compliance-panel').classList.remove('active');
+    // RA67 - the Compliance tab may not be there (no Compliance right).
+    ['tab-personal', 'tab-compliance', 'personal-panel', 'compliance-panel'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) { el.classList.remove('active'); }
+    });
+    if (tab === 'compliance' && !document.getElementById('tab-compliance')) { tab = 'personal'; }
 
     if (tab === 'personal') {
         document.getElementById('tab-personal').classList.add('active');

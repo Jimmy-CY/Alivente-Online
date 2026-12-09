@@ -82,7 +82,8 @@ MODULES = [
     ('celebrations', 'Celebrations', 'personal', 'Personal',
      ['celebrations']),
     ('wellness', 'Wellness', 'personal', 'Personal', ['wellness']),
-    ('crs', 'CRS Reporting', 'personal', 'Compliance', ['crs']),
+    # RA67 - the whole Compliance module, one right: CRS, FATCA, DAC6, DAC8.
+    ('crs', 'Compliance', 'personal', 'Compliance', ['crs', 'fatca', 'dac6', 'dac8']),
     # ---- Property Operations
     ('properties', 'Properties', 'ops', '',
      ['properties', 'property', 'prop_rep', 'property_report', 'assets',

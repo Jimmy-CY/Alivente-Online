@@ -36,7 +36,10 @@ MODULE_PERMISSIONS = [
     {'codename': 'can_access_passports',      'edit_codename': 'can_edit_passports',      'label': 'Passports / Documents', 'icon': 'fa-passport'},
     {'codename': 'can_access_recipes',        'edit_codename': 'can_edit_recipes',        'label': 'Recipes',               'icon': 'fa-utensils'},
     {'codename': 'can_access_celebrations',   'edit_codename': 'can_edit_celebrations',   'label': 'Celebrations',          'icon': 'fa-birthday-cake'},
-    {'codename': 'can_access_crs',            'edit_codename': 'can_edit_crs',            'label': 'CRS Reporting',         'icon': 'fa-landmark'},
+    # RA67, 9 Dec 2026 - the one Compliance right (Demetri): the same pair
+    # has always opened CRS, FATCA, DAC6 and DAC8 and the Compliance tab;
+    # only the label said CRS.
+    {'codename': 'can_access_crs',            'edit_codename': 'can_edit_crs',            'label': 'Compliance (CRS, FATCA, DAC6, DAC8)', 'icon': 'fa-landmark'},
     # WL-1, 30 Oct 2026 - Wellness. NO EDIT TIER: everything in it is the
     # person's own, so seeing it and changing it are the same right. And
     # access is never access to anyone else's - every query is filtered
