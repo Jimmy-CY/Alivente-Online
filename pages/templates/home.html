@@ -826,7 +826,7 @@ Home
         case 'declined':
           return { title: 'Declined Renewals (' + (summary.declinedRenewals || 0) + ')', icon: 'fas fa-times-circle', content: buildDeclinedContent(data.declinedRenewals || []) };
         case 'overdue':
-          return { title: 'Overdue Invoices (' + (summary.overdueInvoices || 0) + ')', icon: 'fas fa-exclamation-triangle', content: buildOverdueContent(data.overdueInvoices || []) };
+          return { title: 'Overdue Rental Invoices (' + (summary.overdueInvoices || 0) + ')', icon: 'fas fa-exclamation-triangle', content: buildOverdueContent(data.overdueInvoices || []) };
         case 'invoices_approval':
           return { title: 'Invoices Waiting for Approval (' + (summary.invoicesWaitingApproval || 0) + ')', icon: 'fas fa-file-invoice', content: buildInvoiceApprovalContent(data.invoicesWaitingApproval || []) };
         case 'approval':

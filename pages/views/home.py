@@ -52,8 +52,8 @@ _TODAY_CANDIDATES = [
         {
             'key': 'overdueInvoices',
             'category': 'overdue',
-            'label': 'Overdue Invoice',
-            'label_plural': 'Overdue Invoices',
+            'label': 'Overdue Rental Invoice',
+            'label_plural': 'Overdue Rental Invoices',
             'icon': 'fas fa-exclamation-triangle',
             'severity': 'urgent',
             'permission': 'invoices',

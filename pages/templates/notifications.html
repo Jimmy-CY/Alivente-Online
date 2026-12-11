@@ -318,24 +318,7 @@ class SimpleNotificationDashboard {
                         <div class="indicator-value">${s.declinedRenewals || 0}</div>
                     </div>
 
-                    <div class="indicator-card ${s.overdueInvoices === 0 ? 'success' : 'urgent'}" data-category="overdue">
-                        <div class="indicator-icon">
-                            <i class="fas fa-exclamation-triangle" style="color: ${s.overdueInvoices === 0 ? 'var(--alv-good)' : 'var(--alv-bad)'};"></i>
-                        </div>
-                        <div class="indicator-label">Overdue Invoices</div>
-                        <div class="indicator-value">${s.overdueInvoices || 0}</div>
-                    </div>
-
-                    {# NB-1, 26 Oct 2026 - physical invoices waiting for approval, #}
-                    {# his request: the daily e-mail lists them, and now this.     #}
-                    <div class="indicator-card ${(s.invoicesWaitingApproval || 0) === 0 ? 'success' : 'warning'}" data-category="invoices_approval">
-                        <div class="indicator-icon">
-                            <i class="fas fa-file-invoice" style="color: ${(s.invoicesWaitingApproval || 0) === 0 ? 'var(--alv-good)' : 'var(--alv-warn)'};"></i>
-                        </div>
-                        <div class="indicator-label">Invoices Waiting for Approval</div>
-                        <div class="indicator-value">${s.invoicesWaitingApproval || 0}</div>
-                    </div>
-
+                    {# RA71 - his order: Leases Needing Action up here, Overdue Rental Invoices down below #}
                     {# ES-9, 26 Oct 2026 - LEASES NEEDING ACTION, his eighth box:     #}
                     {# signed and awaiting approval, or declined / expired and not  #}
                     {# yet dealt with. Superuser only, like the rest of Lease       #}
@@ -357,6 +340,24 @@ class SimpleNotificationDashboard {
                         <div class="indicator-value">&mdash;</div>
                     </div>
                     {% endif %}
+
+                    {# NB-1, 26 Oct 2026 - physical invoices waiting for approval, #}
+                    {# his request: the daily e-mail lists them, and now this.     #}
+                    <div class="indicator-card ${(s.invoicesWaitingApproval || 0) === 0 ? 'success' : 'warning'}" data-category="invoices_approval">
+                        <div class="indicator-icon">
+                            <i class="fas fa-file-invoice" style="color: ${(s.invoicesWaitingApproval || 0) === 0 ? 'var(--alv-good)' : 'var(--alv-warn)'};"></i>
+                        </div>
+                        <div class="indicator-label">Invoices Waiting for Approval</div>
+                        <div class="indicator-value">${s.invoicesWaitingApproval || 0}</div>
+                    </div>
+
+                    <div class="indicator-card ${s.overdueInvoices === 0 ? 'success' : 'urgent'}" data-category="overdue">
+                        <div class="indicator-icon">
+                            <i class="fas fa-exclamation-triangle" style="color: ${s.overdueInvoices === 0 ? 'var(--alv-good)' : 'var(--alv-bad)'};"></i>
+                        </div>
+                        <div class="indicator-label">Overdue Rental Invoices</div>
+                        <div class="indicator-value">${s.overdueInvoices || 0}</div>
+                    </div>
 
                     <div class="indicator-card ${s.expensesWaitingApproval === 0 ? 'success' : 'warning'}" data-category="approval">
                         <div class="indicator-icon">
@@ -440,7 +441,7 @@ class SimpleNotificationDashboard {
                 };
             case 'overdue':
                 return {
-                    title: `Overdue Invoices (${data.summary?.overdueInvoices || 0})`,
+                    title: `Overdue Rental Invoices (${data.summary?.overdueInvoices || 0})`,
                     icon: 'fas fa-exclamation-triangle',
                     content: this.buildOverdueContent()
                 };
