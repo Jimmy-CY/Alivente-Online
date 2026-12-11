@@ -288,10 +288,14 @@
         </div>
         <div class="col-md-3">
           <div class="form-group">
-            <label for="tenant_levies"><strong>Levies</strong> <i class="fas fa-lock" style="font-size:11px; opacity:.6;" title="This value is set on the property"></i></label>
+            {# RA70 - the hover on the whole field, and the reason in words under it #}
+            <div class="alv-locked-wrap" title="This value is set on the property (Properties &rarr; Edit &rarr; Monthly Levy)">
+            <label for="tenant_levies"><strong>Levies</strong> <i class="fas fa-lock" style="font-size:11px; opacity:.6;"></i></label>
             <input type="number" class="form-control alv-locked" id="tenant_levies" name="tenant_levies"
                    value="{{ form_data.tenant_levies|default:'0' }}" readonly tabindex="-1"
                    title="This value is set on the property (Properties &rarr; Edit &rarr; Monthly Levy)">
+            <small class="form-text">Set on the property (Properties &rarr; Edit).</small>
+            </div>
           </div>
         </div>
         <div class="col-md-3">
@@ -823,7 +827,8 @@ $(document).ready(function() {
 
 <style>
   /* RA69 - the levy, set on the property */
-  input.alv-locked { background: var(--alv-surface-2, #eef1f3) !important; color: var(--alv-ink-soft); cursor: not-allowed; }
+  input.alv-locked { background: var(--alv-surface-2, #eef1f3) !important; color: var(--alv-ink-soft); cursor: not-allowed; pointer-events: none; }
+  .alv-locked-wrap { cursor: not-allowed; }
 </style>
 <script>
 // RA69, 11 Dec 2026 - THE LEVY IS THE PROPERTY'S. Read-only here: it shows
