@@ -778,7 +778,7 @@
         // letter sorts where a reader expects rather than after z.
         // RA73 - IN FIVE GROUPS FIRST, then alphabetical inside each.
         // Same order as the Notifications Dashboard: Leases, Invoices,
-        // Expenses, then Issues and Staff & Access. A type not named
+        // Expenses, then Issues and Access. A type not named
         // here still appears - under "Other", at the end - so card
         // seventeen is never lost; it just asks to be given a group.
         var GROUPS = [
@@ -790,12 +790,15 @@
             ['expenses', 'Expenses', 'fa-receipt',
              ['expense_approved', 'expense_mismatch',
               'expense_needs_approval', 'expense_paid']],
+            // RA74 - his move: the two Friday Status Reports belong with
+            // Issues, which leaves Password Reset alone, so its group is
+            // plain "Access".
             ['issues',   'Issues', 'fa-comments',
-             ['issue_comments_daily', 'issue_comment_urgent']],
-            ['staff',    'Staff & Access', 'fa-user-shield',
-             ['friday_status_report_staff',
-              'friday_status_report_supervisor',
-              'password_reset_requested']],
+             ['issue_comments_daily', 'issue_comment_urgent',
+              'friday_status_report_staff',
+              'friday_status_report_supervisor']],
+            ['access',   'Access', 'fa-user-shield',
+             ['password_reset_requested']],
         ];
         function typeOf(card) {
             var t = card.querySelector('input[name="notification_type"]');
