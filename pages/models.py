@@ -658,6 +658,14 @@ class props(models.Model):
     prop_property_tax = models.CharField(max_length=255, blank=True)
     prop_sewerage = models.CharField(max_length=255, blank=True)
     prop_insurance = models.CharField(max_length=255, blank=True)
+    # THE LEVY - RA69, 11 Dec 2026 (Demetri). The building's monthly common
+    # charges, set HERE and copied to the property's leases: a tenant's
+    # Levies is read-only and follows this. Changing it updates the leases
+    # that haven't ended; past leases keep theirs, so past revenue, budgets
+    # and invoices never move. Whole euros, as tenant_levies.
+    prop_levies = models.IntegerField(
+        blank=True, null=True, verbose_name="Monthly Levy",
+        help_text="Monthly levy (common charges) in whole euros. Copied to current and future leases.")
     prop_include_in_occupancy = models.BooleanField(
         default=True,
         verbose_name="Include in Occupancy",

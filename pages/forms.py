@@ -34,7 +34,9 @@ class PropForm(forms.ModelForm):
             "prop_refuse",
             "prop_property_tax",
             "prop_sewerage",
-            "prop_insurance"
+            "prop_insurance",
+            # RA69 - the levy; the leases follow it.
+            "prop_levies",
         ]
 
 class PettyForm(forms.ModelForm):
@@ -147,6 +149,18 @@ class TenantForm(forms.ModelForm):
             self.add_error('tenant_2_email',
                            'Second Tenant Email Address is required when '
                            'there is a second tenant.')
+        # RA69, 11 Dec 2026 - THE LEVY IS THE PROPERTY'S. Whatever was
+        # posted, a lease that hasn't ended takes the property's levy (0 when
+        # the property has none yet); a lease that has ended keeps the levy
+        # it had, so past revenue and invoices never move.
+        import datetime as _dt
+        prop = data.get('prop')
+        end = data.get('tenant_lease_end_date')
+        ended = bool(end and end < _dt.date.today())
+        if ended and self.instance and self.instance.pk:
+            data['tenant_levies'] = self.instance.tenant_levies
+        elif prop is not None:
+            data['tenant_levies'] = prop.prop_levies or 0
         return data
 
 class SupplierForm(forms.ModelForm):

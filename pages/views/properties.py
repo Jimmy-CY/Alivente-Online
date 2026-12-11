@@ -40,7 +40,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
-from django.db.models import Count, Max, Min, Prefetch, Sum
+from django.db.models import Count, Max, Min, Prefetch, Q, Sum
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.csrf import csrf_exempt
@@ -688,8 +688,19 @@ def properties_edit_commit(request, prop_id):
                         'existing_names': list(existing_names)
                     })
 
+            # RA69 - the levy is the property's: when it changes, the leases
+            # that haven't ended take it; past leases keep theirs.
+            _old_levy = props.objects.filter(pk=prop.pk).values_list('prop_levies', flat=True).first()
             form.save()
             messages.success(request, "Property Edited Successfully")
+            _new_levy = form.cleaned_data.get('prop_levies')
+            if _new_levy != _old_levy:
+                _n = tenant.objects.filter(prop=prop).filter(
+                    Q(tenant_lease_end_date__gte=date.today()) | Q(tenant_lease_end_date__isnull=True)
+                ).update(tenant_levies=_new_levy or 0)
+                if _n:
+                    messages.info(request, "Levy of \u20ac%s applied to %d current/future lease%s."
+                                  % (_new_levy or 0, _n, "" if _n == 1 else "s"))
             results = props.objects.all().order_by('prop_country','prop_name')
             return redirect('properties')  # Better to redirect after POST
 
@@ -719,6 +730,7 @@ def property_report(request, prop_id):
         'prop_available_for_rent', 'prop_title_deed',
         'prop_title_deed_status', 'prop_electricity', 'prop_water',
         'prop_refuse', 'prop_property_tax', 'prop_sewerage', 'prop_insurance',
+        'prop_levies',         # RA69
         'prop_owned_from',     # OF-3, 28 Oct 2026 - deferred = a 2nd query
     ), pk=prop_id)
 

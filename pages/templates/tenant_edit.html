@@ -393,10 +393,10 @@
               <option disabled>Select Property</option>
               {% for results in props %}
                 {% if results.prop_id == tresults.prop_id %}
-                  <option selected value="{{results.prop_id}}" data-country="{{ results.prop_country|lower }}">{{results.prop_name}}</option>
+                  <option selected value="{{results.prop_id}}" data-country="{{ results.prop_country|lower }}" data-levy="{{ results.prop_levies|default_if_none:0 }}">{{results.prop_name}}</option>
                 {% else %}
                   {% if results.prop_available_for_rent == "Yes" %}
-                    <option value="{{results.prop_id}}" data-country="{{ results.prop_country|lower }}">{{results.prop_name}}</option>
+                    <option value="{{results.prop_id}}" data-country="{{ results.prop_country|lower }}" data-levy="{{ results.prop_levies|default_if_none:0 }}">{{results.prop_name}}</option>
                   {% endif %}
                 {% endif %}
               {% endfor %}
@@ -457,8 +457,11 @@
         </div>
         <div class="col-md-3">
           <div class="form-group">
-            <label for="tenant_levies"><strong>Levies</strong> <span class="alv-req">*</span></label>
-            <input type="number" class="form-control" id="tenant_levies" name="tenant_levies" placeholder="Monthly Levy Amount" value="{{tresults.tenant_levies}}" required>
+            {% with ended=tresults.tenant_lease_end_date %}
+            <label for="tenant_levies"><strong>Levies</strong> <i class="fas fa-lock" style="font-size:11px; opacity:.6;" title="{% if ended and ended < today %}This lease has ended - it keeps the levy it had{% else %}This value is set on the property{% endif %}"></i></label>
+            <input type="number" class="form-control alv-locked" id="tenant_levies" name="tenant_levies" value="{{ tresults.tenant_levies|default_if_none:0 }}" readonly tabindex="-1"
+                   {% if ended and ended < today %}data-ended="1" title="This lease has ended - it keeps the levy it had"{% else %}title="This value is set on the property (Properties &rarr; Edit &rarr; Monthly Levy)"{% endif %}>
+            {% endwith %}
           </div>
         </div>
         <div class="col-md-3">
@@ -869,6 +872,27 @@
     paint(named());
   });
   paint(named());
+})();
+</script>
+
+<style>
+  /* RA69 - the levy, set on the property */
+  input.alv-locked { background: var(--alv-surface-2, #eef1f3) !important; color: var(--alv-ink-soft); cursor: not-allowed; }
+</style>
+<script>
+// RA69, 11 Dec 2026 - THE LEVY IS THE PROPERTY'S. Read-only here: it shows
+// the selected property's Monthly Levy (0 when it has none yet), and the
+// server takes the property's value on save whatever is posted. A lease
+// that has ended keeps the levy it had.
+(function () {
+  var sel = document.getElementById('prop'), lev = document.getElementById('tenant_levies');
+  if (!sel || !lev || lev.dataset.ended === '1') { return; }
+  function fill() {
+    var o = sel.options[sel.selectedIndex];
+    if (o && o.dataset.levy !== undefined) { lev.value = o.dataset.levy || '0'; }
+  }
+  sel.addEventListener('change', fill);
+  fill();
 })();
 </script>
 

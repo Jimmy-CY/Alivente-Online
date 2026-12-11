@@ -274,7 +274,10 @@ def tenant_add(request):
 def tenant_edit(request, tenant_id):
     tresults = tenant.objects.filter(pk=tenant_id)
     results = props.objects.all().order_by('prop_country', 'prop_name')
-    return render(request, "tenant_edit.html", {"props": results, "tenant": tresults})
+    # RA69 - 'today' tells the page whether the lease has ended (its levy
+    # then stays as it was rather than following the property).
+    return render(request, "tenant_edit.html", {"props": results, "tenant": tresults,
+                                                "today": date.today()})
 
 
 @login_required
@@ -629,7 +632,8 @@ def duplicate_tenant_view(request, tenant_id):
         new_tenant.tenant_renewal = original_tenant.tenant_renewal
         new_tenant.tenant_renewal_period = original_tenant.tenant_renewal_period
         new_tenant.tenant_rent = original_tenant.tenant_rent
-        new_tenant.tenant_levies = original_tenant.tenant_levies
+        # RA69 - a renewal is a future lease: it takes the property's levy.
+        new_tenant.tenant_levies = (original_tenant.prop.prop_levies or 0) if original_tenant.prop_id else original_tenant.tenant_levies
         new_tenant.tenant_payment_terms = original_tenant.tenant_payment_terms
 
         # Carry the physical-invoice flags across to the renewal
