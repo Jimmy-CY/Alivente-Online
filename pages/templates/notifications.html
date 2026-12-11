@@ -98,6 +98,17 @@
     text-align: center;
 }
 
+/* RA72 - THE THREE SECTIONS. Leases spans the top (four boxes); Invoices and
+   Expenses share the row under it, two boxes each, so every box keeps the
+   size it had. A phone stacks them. */
+.alv-dash-groups {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 24px;
+}
+.alv-dash-group:first-child { grid-column: 1 / -1; }
+.indicator-cards.indicator-cards--two { grid-template-columns: repeat(2, 1fr); }
+
 .indicator-cards {
     display: grid;
     /* NB-1, 26 Oct 2026 - SEVEN: Invoices Waiting for Approval joined.
@@ -260,9 +271,13 @@
        owns the card, the labels and the first cell. */
 }
 
+@media screen and (max-width: 768px) {
+    .alv-dash-groups { grid-template-columns: 1fr; }
+}
+
 @media screen and (max-width: 576px) {
-    .indicator-cards {
-        grid-template-columns: 1fr;
+    .indicator-cards, .indicator-cards.indicator-cards--two {
+        grid-template-columns: repeat(2, 1fr);   /* RA72 - two across in every section on a phone */
     }
 }
 </style>
@@ -290,7 +305,12 @@ class SimpleNotificationDashboard {
                     <h5 class="mb-0">PROPERTY MANAGEMENT STATUS SUMMARY</h5>
                 </div>
                 
-                <div class="indicator-cards">
+                {# RA72 - three sections, his idea: Leases across the top, then Invoices #}
+                {# and Expenses side by side. Headings are base's .form-section-title.   #}
+                <div class="alv-dash-groups">
+                <div class="alv-dash-group">
+                    <h3 class="form-section-title"><i class="fas fa-file-contract"></i> Leases</h3>
+                    <div class="indicator-cards">
                     {# HK-3, 28 Oct 2026 - his eye: the two newest boxes were the   #}
                     {# standard and these six were not. All eight icons now take   #}
                     {# the house tokens their own card borders already use.        #}
@@ -341,6 +361,11 @@ class SimpleNotificationDashboard {
                     </div>
                     {% endif %}
 
+                    </div>
+                </div>
+                <div class="alv-dash-group">
+                    <h3 class="form-section-title"><i class="fas fa-file-invoice-dollar"></i> Invoices</h3>
+                    <div class="indicator-cards indicator-cards--two">
                     {# NB-1, 26 Oct 2026 - physical invoices waiting for approval, #}
                     {# his request: the daily e-mail lists them, and now this.     #}
                     <div class="indicator-card ${(s.invoicesWaitingApproval || 0) === 0 ? 'success' : 'warning'}" data-category="invoices_approval">
@@ -359,6 +384,11 @@ class SimpleNotificationDashboard {
                         <div class="indicator-value">${s.overdueInvoices || 0}</div>
                     </div>
 
+                    </div>
+                </div>
+                <div class="alv-dash-group">
+                    <h3 class="form-section-title"><i class="fas fa-receipt"></i> Expenses</h3>
+                    <div class="indicator-cards indicator-cards--two">
                     <div class="indicator-card ${s.expensesWaitingApproval === 0 ? 'success' : 'warning'}" data-category="approval">
                         <div class="indicator-icon">
                             <i class="fas fa-clipboard-check" style="color: ${s.expensesWaitingApproval === 0 ? 'var(--alv-good)' : 'var(--alv-warn)'};"></i>
@@ -374,6 +404,8 @@ class SimpleNotificationDashboard {
                         <div class="indicator-label">Expenses Waiting for Payment</div>
                         <div class="indicator-value">${s.expensesWaitingPayment || 0}</div>
                     </div>
+                    </div>
+                </div>
                 </div>
             </div>
         `;
