@@ -32,7 +32,9 @@
       </button>
     </form>
 
-    <div class="alv-stats">
+    {# RA76 - his layout: three across in two rows, centred. Lease position #}
+    {# first (let, occupancy, WALT), money second (monthly, annual, deposits). #}
+    <div class="alv-stats is-3up rr-stats">
       <div class="alv-stat">
         <div class="alv-stat-value">{{ summary.let }} of {{ summary.count }}</div>
         <div class="alv-stat-label">properties let{% if summary.seasonal %} &middot; +{{ summary.seasonal }} seasonal{% endif %}</div>
@@ -40,6 +42,10 @@
       <div class="alv-stat {% if summary.occupancy < 100 %}alv-stat-attn{% else %}alv-stat-good{% endif %}">
         <div class="alv-stat-value">{{ summary.occupancy }}%</div>
         <div class="alv-stat-label">occupancy</div>
+      </div>
+      <div class="alv-stat">
+        <div class="alv-stat-value">{% if summary.walt is not None %}{{ summary.walt }} yrs{% else %}&ndash;{% endif %}</div>
+        <div class="alv-stat-label" title="Weighted average unexpired lease term, weighted by rent">WALT</div>
       </div>
       <div class="alv-stat">
         <div class="alv-stat-value">&euro;{{ summary.monthly|add_thousand_separator }}</div>
@@ -52,10 +58,6 @@
       <div class="alv-stat">
         <div class="alv-stat-value">&euro;{{ summary.deposits|add_thousand_separator }}</div>
         <div class="alv-stat-label">deposits held</div>
-      </div>
-      <div class="alv-stat">
-        <div class="alv-stat-value">{% if summary.walt is not None %}{{ summary.walt }} yrs{% else %}&ndash;{% endif %}</div>
-        <div class="alv-stat-label" title="Weighted average unexpired lease term, weighted by rent">WALT</div>
       </div>
     </div>
 
@@ -96,7 +98,7 @@
             <div class="rr-bar" aria-hidden="true">{% for t in ticks %}<span class="rr-tick" style="left:{{ t.left }}%"></span>{% endfor %}</div>
             <div class="rr-secured-text rr-next-unsigned">not lease-based</div>
           </td>
-          <td data-label="Rent" class="num">{% if r.season_rev %}<span class="rr-next-unsigned" title="This year's revenue for the property from the Revenue table - not in the totals">(&euro;{{ r.season_rev|add_thousand_separator }}/yr)</span>{% endif %}</td>
+          <td data-label="Rent" class="num">{% if r.season_rev %}<span class="rr-next-unsigned" title="The property's revenue for {{ r.season_year }}, as on the P&amp;L - not in the totals">(&euro;{{ r.season_rev|add_thousand_separator }} in {{ r.season_year }})</span>{% endif %}</td>
           <td colspan="3"></td>
           {% elif r.vacant %}
           <td data-label="Tenant"><span class="alv-pill alv-pill-neutral"><i class="fas fa-home"></i> Vacant</span>
@@ -165,7 +167,7 @@
       A lease is on the roll when it has started on or before the date and not ended before it.
       A next lease counts once its lease agreement is uploaded; until then it is shown as not yet signed and changes no figure.
       Months secured runs on through a signed next lease (less any gap between them); 3 or fewer is flagged. The next lease's rent is not in the totals; a vacant property's incoming rent is shown in brackets.
-      A seasonal (short-stay) property shows its yearly revenue from the Revenue table in brackets, and is left out of properties let, occupancy, WALT and the totals. WALT is weighted by rent{% if summary.extended %} and runs on through {{ summary.extended }} signed next lease{{ summary.extended|pluralize }}{% endif %}{% if summary.open_ended %}; {{ summary.open_ended }} lease{{ summary.open_ended|pluralize }} with no end date {{ summary.open_ended|pluralize:"is,are" }} left out of it{% endif %}.
+      A seasonal (short-stay) property shows its revenue for the year, as on the P&amp;L, in brackets, and is left out of properties let, occupancy, WALT and the totals. WALT is weighted by rent{% if summary.extended %} and runs on through {{ summary.extended }} signed next lease{{ summary.extended|pluralize }}{% endif %}{% if summary.open_ended %}; {{ summary.open_ended }} lease{{ summary.open_ended|pluralize }} with no end date {{ summary.open_ended|pluralize:"is,are" }} left out of it{% endif %}.
     </p>
   </div>
 </div>
@@ -175,6 +177,7 @@
    band and subtotal rows. Table, stats, pills and report head are base's. */
 .report-container { display: flex; justify-content: center; width: 100%; padding: 20px 0; }
 .report-content { width: 100%; max-width: 1400px; }
+.rr-stats { --alv-stats-cols: 3; max-width: 860px; margin-left: auto; margin-right: auto; }
 .rr-asat { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; flex-wrap: wrap; }
 .rr-asat label { margin: 0; font-weight: 600; color: var(--alv-ink-soft); }
 .rr-asat input { width: auto; }

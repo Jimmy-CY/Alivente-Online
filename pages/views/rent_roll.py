@@ -31,8 +31,9 @@ not a tenancy - so with no lease in force it is shown as Seasonal, with the
 year's revenue from the Revenue table in brackets. It is left out of
 properties let, occupancy (as the property's own Include in Occupancy flag
 already says), WALT and the rent totals, which are lease income.
-A property is seasonal when it has no lease in force and either has Include
-in Occupancy unticked or has revenue rows of its own (not lease rent/levy).
+A property is seasonal - the P&L's rule - when it has never had a tenancy and
+has Revenue-table rows, or has Include in Occupancy unticked; its figure is
+the P&L's own annual revenue for the year of the date.
 
 SAME TENANT has no link to read - a renewal is a duplicated tenancy - so it
 is decided by who the tenant is: the same ID / passport number, the same
@@ -41,10 +42,12 @@ company registration number, or failing both the same name.
 from datetime import date
 
 from django.contrib.auth.decorators import login_required, permission_required
+from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import render
 
-from ..models import props, tenant, revenue as Revenue
+from ..models import (props, tenant, revenue as Revenue,
+                      property_annual_lease_revenue)
 
 __all__ = ['rent_roll']
 
@@ -107,8 +110,26 @@ def rent_roll(request):
         except ValueError:
             pass
 
+    # RA76 - his catch, "I don't see Ionion": a short-stay villa is not
+    # marked Available for Rent (it has no tenancy to offer), so the filter
+    # above dropped it. An active property is on the roll when it is
+    # available for rent OR it is seasonal - Include in Occupancy unticked,
+    # or revenue rows of its own in the Revenue table.
+    #
+    # SEASONAL IS THE P&L's RULE - his "but it is in my P&L". The P&L
+    # (models.lease_revenue_rows) treats a property with NO tenancy ever as
+    # seasonal and takes its income from the Revenue table as it stands -
+    # Ionion's "Rental" line included, though that line type carries the
+    # lease 'rent' role. The first cut of this screen skipped role rows and
+    # so missed Ionion twice: off the list, and nothing to show.
+    leased_ids = set(tenant.objects.values_list('prop_id', flat=True))
+    seasonal_ids = set(Revenue.objects.filter(
+        prop__prop_status='Active').exclude(prop_id__in=leased_ids)
+        .values_list('prop_id', flat=True))
     properties = list(props.objects.filter(
-        prop_status='Active', prop_available_for_rent='Yes'
+        Q(prop_available_for_rent='Yes') | Q(prop_include_in_occupancy=False)
+        | Q(prop_id__in=seasonal_ids),
+        prop_status='Active',
     ).order_by('prop_country', 'prop_name'))
 
     leases = tenant.objects.filter(
@@ -126,17 +147,14 @@ def rent_roll(request):
         if have is None or (_signed(t) and not _signed(have)):
             upcoming[t.prop_id] = t
 
-    # Seasonal income per property: the Revenue table's own rows (not the
-    # lease rent / levy roles), summed over the twelve months.
+    # Seasonal income: the P&L's own annual figure for the year of the
+    # date (property_annual_lease_revenue - the revenue table as it stands
+    # for a no-lease property), so the two screens never disagree.
     seasonal_rev = {}
-    for rv in Revenue.objects.filter(prop__in=properties).select_related(
-            'revenue_line_types'):
-        if getattr(rv.revenue_line_types, 'lease_role', '') or '':
-            continue
-        total = sum(float(getattr(rv, 'revenue_' + m, 0) or 0) for m in (
-            'jan', 'feb', 'mar', 'apr', 'may', 'jun',
-            'jul', 'aug', 'sep', 'oct', 'nov', 'dec'))
-        seasonal_rev[rv.prop_id] = seasonal_rev.get(rv.prop_id, 0) + total
+    for p in properties:
+        if p.prop_id in seasonal_ids or not p.prop_include_in_occupancy:
+            seasonal_rev[p.prop_id] = float(
+                property_annual_lease_revenue(p, as_at.year) or 0)
 
     in_force = {}
     last_end = {}
@@ -234,8 +252,8 @@ def rent_roll(request):
                 open_ended += 1
             else:
                 walt_num += secured * rent; walt_rent += rent
-        elif (not p.prop_include_in_occupancy) or seasonal_rev.get(p.prop_id):
-            row.update({'seasonal': True,
+        elif p.prop_id in seasonal_ids or not p.prop_include_in_occupancy:
+            row.update({'seasonal': True, 'season_year': as_at.year,
                         'season_rev': round(seasonal_rev.get(p.prop_id, 0))})
             g['seasonal'] += 1
         else:
