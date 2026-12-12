@@ -1,0 +1,225 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load custom_filters %}
+
+{% block title %}Rent Roll{% endblock %}
+
+{% block content %}
+{# RA75, 12 Dec 2026 - the Rent Roll. His pick from "what reports would #}
+{# add value": every rentable property as at a date, in one table.      #}
+<div class="report-container">
+  <div class="report-content">
+    <div class="alv-report-head">
+      <div class="alv-report-titles">
+        <div class="alv-report-brand">ALIVENTE ONLINE</div>
+        <h2 class="alv-report-title">RENT ROLL</h2>
+        <h3 class="alv-report-sub">As at {{ as_at|date:"j F Y" }}</h3>
+      </div>
+      <a href="{% url 'tenant' %}" class="btn back-button" role="button">
+        <i class="fas fa-arrow-left"></i> Back
+      </a>
+    </div>
+
+    <form method="get" class="rr-asat">
+      <label for="rr-date">As at</label>
+      <input type="date" id="rr-date" name="date" class="form-control"
+             value="{{ as_at|date:'Y-m-d' }}" onchange="this.form.submit()">
+      <a href="?date={{ as_at|date:'Y-m-d' }}&amp;format=xlsx" class="btn action-secondary rr-first-action">
+        <i class="fas fa-file-excel"></i> Excel
+      </a>
+      <button type="button" class="btn action-secondary" onclick="window.print()">
+        <i class="fas fa-print"></i> Print
+      </button>
+    </form>
+
+    <div class="alv-stats">
+      <div class="alv-stat">
+        <div class="alv-stat-value">{{ summary.let }} of {{ summary.count }}</div>
+        <div class="alv-stat-label">properties let{% if summary.seasonal %} &middot; +{{ summary.seasonal }} seasonal{% endif %}</div>
+      </div>
+      <div class="alv-stat {% if summary.occupancy < 100 %}alv-stat-attn{% else %}alv-stat-good{% endif %}">
+        <div class="alv-stat-value">{{ summary.occupancy }}%</div>
+        <div class="alv-stat-label">occupancy</div>
+      </div>
+      <div class="alv-stat">
+        <div class="alv-stat-value">&euro;{{ summary.monthly|add_thousand_separator }}</div>
+        <div class="alv-stat-label">monthly rent</div>
+      </div>
+      <div class="alv-stat">
+        <div class="alv-stat-value">&euro;{{ summary.annual|add_thousand_separator }}</div>
+        <div class="alv-stat-label">annual rent</div>
+      </div>
+      <div class="alv-stat">
+        <div class="alv-stat-value">&euro;{{ summary.deposits|add_thousand_separator }}</div>
+        <div class="alv-stat-label">deposits held</div>
+      </div>
+      <div class="alv-stat">
+        <div class="alv-stat-value">{% if summary.walt is not None %}{{ summary.walt }} yrs{% else %}&ndash;{% endif %}</div>
+        <div class="alv-stat-label" title="Weighted average unexpired lease term, weighted by rent">WALT</div>
+      </div>
+    </div>
+
+    <div class="rr-legend">
+      <span class="k-current">Current lease</span>
+      <span class="k-next">Signed next lease (renewal or new tenant)</span>
+      <span class="k-unsigned">Next lease, not yet signed</span>
+      <span class="k-gap">Not secured</span>
+    </div>
+    <div class="table-container">
+    <table class="table alv-table rr-table">
+      <thead>
+        <tr>
+          <th>Property</th>
+          <th>Tenant</th>
+          <th class="col-center">Lease</th>
+          <th class="rr-secured" title="Months of rent under signed leases: this lease, and the next one when its agreement is uploaded">Secured <span class="rr-head-scale">(next {{ horizon }} months)</span></th>
+          <th class="num">Rent</th>
+          <th class="num">Levy</th>
+          <th class="num">Deposit</th>
+          <th class="num" title="Monthly rent per square metre of floor area">&euro;/m&sup2;</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for g in groups %}
+        {% if many_countries %}
+        <tr class="rr-group"><td colspan="8">{{ g.country }} <span class="rr-group-count">{{ g.let }} of {{ g.count }} let{% if g.seasonal %} &middot; {{ g.seasonal }} seasonal{% endif %}</span></td></tr>
+        {% endif %}
+        {% for r in g.rows %}
+        <tr{% if r.vacant %} class="rr-vacant"{% endif %}>
+          <td>{{ r.prop.prop_name }}</td>
+          {% if r.seasonal %}
+          {# RA75 - his Ionion case: short-stay guests, no lease. #}
+          <td data-label="Tenant"><span class="alv-pill alv-pill-info"><i class="fas fa-umbrella-beach"></i> Seasonal</span>
+            <div class="rr-sub">short-stay guests, no lease</div></td>
+          <td data-label="Lease" class="col-center rr-next-unsigned">No lease</td>
+          <td data-label="Secured" class="rr-secured">
+            <div class="rr-bar" aria-hidden="true">{% for t in ticks %}<span class="rr-tick" style="left:{{ t.left }}%"></span>{% endfor %}</div>
+            <div class="rr-secured-text rr-next-unsigned">not lease-based</div>
+          </td>
+          <td data-label="Rent" class="num">{% if r.season_rev %}<span class="rr-next-unsigned" title="This year's revenue for the property from the Revenue table - not in the totals">(&euro;{{ r.season_rev|add_thousand_separator }}/yr)</span>{% endif %}</td>
+          <td colspan="3"></td>
+          {% elif r.vacant %}
+          <td data-label="Tenant"><span class="alv-pill alv-pill-neutral"><i class="fas fa-home"></i> Vacant</span>
+            {% if r.vacant_until %}<div class="rr-sub">until {{ r.vacant_until|date:"d/m/y" }}{% if r.since %} &middot; empty since {{ r.since|date:"d/m/y" }}{% endif %}</div>
+            <div class="rr-next-newtenant">New tenant: {{ r.next.name }}</div>
+            {% elif r.since %}<div class="rr-sub">since {{ r.since|date:"d/m/y" }}</div>{% endif %}</td>
+          <td data-label="Lease" class="col-center rr-lease">{% if r.next %}<span class="{% if r.next.signed %}rr-next-newtenant{% else %}rr-next-unsigned{% endif %}">{{ r.next.start|date:"d/m/y" }} &ndash; {% if r.next.end %}{{ r.next.end|date:"d/m/y" }}{% else %}open{% endif %}</span>{% endif %}</td>
+          <td data-label="Secured" class="rr-secured">
+            <div class="rr-bar" aria-hidden="true">
+              {% for t in ticks %}<span class="rr-tick" style="left:{{ t.left }}%"></span>{% endfor %}
+              {% for b in r.bar %}<span class="rr-seg rr-seg-{{ b.kind }}{% if b.open %} rr-seg-open{% endif %}" style="left:{{ b.left }}%;width:{{ b.width }}%" title="{{ b.title }}"></span>{% endfor %}
+            </div>
+            <div class="rr-secured-text">
+              {% if r.vacant_until %}<strong>{% if r.secured is not None %}{{ r.secured }} mo{% else %}open-ended{% endif %}</strong> <span class="rr-next-newtenant">&middot; new tenant from {{ r.vacant_until|date:"d/m/y" }}</span> <span class="rr-next-unsigned">({{ r.gap }} mo empty first)</span>
+              {% elif r.next %}<span class="rr-next-unsigned">new tenant from {{ r.next.start|date:"d/m/y" }} (not signed)</span>
+              {% else %}<span class="rr-next-unsigned">nothing secured</span>{% endif %}
+            </div>
+          </td>
+          <td data-label="Rent" class="num">{% if r.next %}<span class="{% if r.next.signed %}rr-next-newtenant{% else %}rr-next-unsigned{% endif %}" title="From {{ r.next.start|date:'d/m/y' }} - not in the totals">(&euro;{{ r.next.rent|add_thousand_separator }})</span>{% endif %}</td>
+          <td colspan="3"></td>
+          {% else %}
+          <td data-label="Tenant">{{ r.name }}</td>
+          <td data-label="Lease" class="col-center rr-lease">{{ r.start|date:"d/m/y" }} &ndash; {% if r.end %}{{ r.end|date:"d/m/y" }}{% else %}open{% endif %}</td>
+          <td data-label="Secured" class="rr-secured">
+            <div class="rr-bar" aria-hidden="true">
+              {% for t in ticks %}<span class="rr-tick" style="left:{{ t.left }}%"></span>{% endfor %}
+              {% for b in r.bar %}<span class="rr-seg rr-seg-{{ b.kind }}{% if b.open %} rr-seg-open{% endif %}" style="left:{{ b.left }}%;width:{{ b.width }}%" title="{{ b.title }}"></span>{% endfor %}
+            </div>
+            <div class="rr-secured-text">
+              {% if r.secured is not None %}{% if r.ending_soon %}<span class="alv-pill alv-pill-attn">{{ r.secured }} mo</span>{% else %}<strong>{{ r.secured }} mo</strong>{% endif %}{% else %}open-ended{% endif %}
+              {% if r.next %}<span class="rr-next rr-next-{% if not r.next.signed %}unsigned{% elif r.next.renewal %}renewal{% else %}newtenant{% endif %}">
+                &middot; {% if r.next.renewal %}renewal{% else %}new tenant{% endif %} from {{ r.next.start|date:"d/m/y" }}{% if not r.next.signed %} (not signed){% endif %}</span>{% endif %}
+            </div>
+          </td>
+          <td data-label="Rent" class="num">&euro;{{ r.rent|add_thousand_separator }}</td>
+          <td data-label="Levy" class="num">&euro;{{ r.levy|add_thousand_separator }}</td>
+          <td data-label="Deposit" class="num">&euro;{{ r.deposit|add_thousand_separator }}</td>
+          <td data-label="&euro;/m&sup2;" class="num">{% if r.per_m2 is not None %}&euro;{{ r.per_m2|floatformat:1 }}{% else %}&ndash;{% endif %}</td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+        {% if many_countries %}
+        <tr class="rr-subtotal">
+          <td colspan="4">{{ g.country }} total</td>
+          <td class="num">&euro;{{ g.rent|add_thousand_separator }}</td>
+          <td class="num">&euro;{{ g.levy|add_thousand_separator }}</td>
+          <td class="num">&euro;{{ g.deposit|add_thousand_separator }}</td>
+          <td></td>
+        </tr>
+        {% endif %}
+      {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="4"><strong>TOTAL</strong></td>
+          <td class="num"><strong>&euro;{{ totals.rent|add_thousand_separator }}</strong></td>
+          <td class="num"><strong>&euro;{{ totals.levy|add_thousand_separator }}</strong></td>
+          <td class="num"><strong>&euro;{{ totals.deposit|add_thousand_separator }}</strong></td>
+          <td></td>
+        </tr>
+      </tfoot>
+    </table>
+    </div>
+
+    <p class="form-text rr-note">
+      A lease is on the roll when it has started on or before the date and not ended before it.
+      A next lease counts once its lease agreement is uploaded; until then it is shown as not yet signed and changes no figure.
+      Months secured runs on through a signed next lease (less any gap between them); 3 or fewer is flagged. The next lease's rent is not in the totals; a vacant property's incoming rent is shown in brackets.
+      A seasonal (short-stay) property shows its yearly revenue from the Revenue table in brackets, and is left out of properties let, occupancy, WALT and the totals. WALT is weighted by rent{% if summary.extended %} and runs on through {{ summary.extended }} signed next lease{{ summary.extended|pluralize }}{% endif %}{% if summary.open_ended %}; {{ summary.open_ended }} lease{{ summary.open_ended|pluralize }} with no end date {{ summary.open_ended|pluralize:"is,are" }} left out of it{% endif %}.
+    </p>
+  </div>
+</div>
+
+<style>
+/* RA75 - only what the house has no class for: the as-at bar, the country
+   band and subtotal rows. Table, stats, pills and report head are base's. */
+.report-container { display: flex; justify-content: center; width: 100%; padding: 20px 0; }
+.report-content { width: 100%; max-width: 1400px; }
+.rr-asat { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; flex-wrap: wrap; }
+.rr-asat label { margin: 0; font-weight: 600; color: var(--alv-ink-soft); }
+.rr-asat input { width: auto; }
+.rr-asat .rr-first-action { margin-left: auto; }
+.rr-table tr.rr-group td {
+    background: var(--alv-surface-2, #eef1f3);
+    color: var(--alv-accent); font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.04em; font-size: 0.85rem;
+}
+.rr-group-count { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--alv-ink-soft); margin-left: 8px; }
+.rr-table tr.rr-subtotal td { font-weight: 600; border-top: 1px solid var(--alv-line, #dde3e7); }
+.rr-lease { white-space: nowrap; }
+/* THE SECURED-TERM BAR - the next 36 months from the date. Solid teal is
+   the lease running now; a renewal by the same tenant carries on in the
+   same teal; a new tenant is a deeper teal with a notch at the handover;
+   a lease not yet signed is hatched grey and counts for nothing. A gap is
+   just the track showing through. Year marks are the thin ticks. */
+.rr-secured { width: 220px; min-width: 170px; }
+.rr-head-scale { text-transform: none; font-weight: 400; letter-spacing: 0; }
+.rr-bar { position: relative; height: 10px; border-radius: 5px; background: var(--alv-surface-2, #eef1f3); overflow: hidden; margin-top: 4px; }
+.rr-tick { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--alv-paper, #fff); z-index: 2; }
+.rr-seg { position: absolute; top: 0; bottom: 0; }
+.rr-seg-current  { background: var(--alv-accent); }
+.rr-seg-renewal  { background: var(--alv-accent); opacity: 0.6; }
+.rr-seg-newtenant{ background: var(--alv-accent); opacity: 0.6; border-left: 2px solid var(--alv-paper, #fff); }
+.rr-seg-unsigned { background: repeating-linear-gradient(45deg, var(--alv-line, #cfd6db) 0 4px, transparent 4px 8px); }
+.rr-seg-open { border-radius: 0; }
+.rr-secured-text { font-size: 0.82rem; margin-top: 5px; line-height: 1.35; }
+.rr-next-renewal, .rr-next-newtenant { color: var(--alv-accent); }
+.rr-next-unsigned { color: var(--alv-ink-soft); }
+.rr-legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 0.82rem; color: var(--alv-ink-soft); margin: 0 0 10px; }
+.rr-legend span::before { content: ''; display: inline-block; width: 22px; height: 8px; border-radius: 4px; margin-right: 6px; vertical-align: middle; }
+.rr-legend .k-current::before { background: var(--alv-accent); }
+.rr-legend .k-next::before { background: var(--alv-accent); opacity: 0.6; }
+.rr-legend .k-unsigned::before { background: repeating-linear-gradient(45deg, var(--alv-line, #cfd6db) 0 4px, transparent 4px 8px); border: 1px solid var(--alv-line, #cfd6db); }
+.rr-legend .k-gap::before { background: var(--alv-surface-2, #eef1f3); }
+.rr-sub { font-size: 0.75rem; color: var(--alv-ink-soft); }
+.rr-since, .rr-note { color: var(--alv-ink-soft); }
+.rr-note { margin-top: 14px; }
+@media (max-width: 768px) {
+    .report-container { padding: 10px; }
+    .report-content { width: 100%; padding: 16px; }
+}
+@media print {
+    .rr-asat, .back-button { display: none !important; }
+}
+</style>
+{% endblock %}

@@ -289,6 +289,7 @@ urlpatterns = [
     # LS-1, 27 Oct 2026 - the read-only Lease Signing Status report.
     path('tenant-lease-signing/', views.lease_signing_status,
          name='lease_signing_status'),
+    path('rent-roll/', views.rent_roll, name='rent_roll'),  # RA75
     path('tenant-payment-days/', views.tenant_payment_days_view,
          name='tenant_payment_days'),
     path('tenant/duplicate/<int:tenant_id>/', views.duplicate_tenant_view, name='duplicate_tenant'),

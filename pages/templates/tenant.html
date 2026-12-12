@@ -39,6 +39,10 @@ Tenants
           <i class="fas fa-chevron-down ui-menu-caret"></i>
         </button>
         <div class="ui-menu-panel" data-menu-panel role="menu" hidden>
+          {# RA75 - the Rent Roll, first: the report other people ask for. #}
+          <a href="{% url 'rent_roll' %}" class="ui-menu-item" role="menuitem">
+            <i class="fas fa-list-alt"></i> Rent Roll
+          </a>
           <a href="{% url 'lease_timeline' %}" class="ui-menu-item" role="menuitem">
             <i class="fas fa-calendar-alt"></i> Lease Timeline
           </a>
@@ -67,6 +71,10 @@ Tenants
           <button type="button" class="action-more-item" role="menuitem" data-toggle="modal" data-target="#tenantHelpModal">
             <i class="fas fa-question-circle"></i> Help
           </button>
+          {# RA75 - the Rent Roll, first: the report other people ask for. #}
+          <a href="{% url 'rent_roll' %}" class="action-more-item" role="menuitem">
+            <i class="fas fa-list-alt"></i> Rent Roll
+          </a>
           <a href="{% url 'lease_timeline' %}" class="action-more-item" role="menuitem">
             <i class="fas fa-calendar-alt"></i> Lease Timeline
           </a>

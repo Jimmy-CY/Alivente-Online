@@ -90,7 +90,7 @@ MODULES = [
       'maintenance', 'ajax/category', 'ajax/subcategory']),
     ('tenants', 'Tenants', 'ops', '',
      ['tenant', 'tenant-payment-days', 'lease-timeline',
-      'lease_renewal_report']),
+      'lease_renewal_report', 'rent-roll']),
     ('suppliers', 'Suppliers', 'ops', '',
      ['suppliers', 'supplier_report', 'ajax/supplier']),
     ('issues', 'Issues', 'ops', '',

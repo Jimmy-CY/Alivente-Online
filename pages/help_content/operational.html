@@ -748,7 +748,7 @@
       <li><strong>Delete</strong> a tenant (superuser only, with a strong confirmation prompt)</li>
       <li><strong>View</strong> a full Tenant Details Report as a print-friendly summary</li>
       <li><strong>View</strong> the scanned lease agreement PDF inline in a popup</li>
-      <li><strong>Jump</strong> to related screens: Lease Timeline, Open Invoices, Lease Renewals, Payment Behaviour, Lease Signing Status</li>
+      <li><strong>Jump</strong> to related screens: Rent Roll, Lease Timeline, Open Invoices, Lease Renewals, Payment Behaviour, Lease Signing Status</li>
     </ul>
 
     <div class="alert alert-warning" style="border-left:4px solid #ffc107;">
@@ -932,6 +932,22 @@
           <li><span style="color:#dc3545;">&#9632;</span> <strong>Red</strong> &mdash; Expired (Still Marked Active) &mdash; a data-quality alert</li>
         </ul>
         <p class="mb-0" style="font-size:13px; margin-top:8px;">A red "today" line runs vertically through the calendar. Controls: Previous/Next Month, Zoom In/Out, Fit All, and a <em>Show Inactive Leases</em> toggle.</p>
+      </div>
+    </div>
+
+    <!-- RA75, 12 Dec 2026 - the Rent Roll. -->
+    <div class="card mb-3" style="border-left:4px solid #0e7c8b;">
+      <div class="card-body">
+        <h6 style="color:#0e7c8b;"><i class="fas fa-list-alt"></i> <strong>Rent Roll</strong> <small class="text-muted">(Reports &rarr; Rent Roll)</small></h6>
+        <p class="mb-1">Every rentable property <strong>as at a date</strong> (today unless you pick another) in one table, grouped by country: tenant, lease dates, rent, levy, deposit and rent per m&sup2;. It is the page a bank, valuer, buyer or the accountant asks for first. <strong>Excel</strong> downloads the same roll with payment terms, floor area and the next lease in full; <strong>Print</strong> gives a clean page.</p>
+        <ul class="mb-0" style="font-size:13px;">
+          <li><strong>The six boxes</strong> &mdash; properties let, occupancy, monthly and annual rent, deposits held, and <strong>WALT</strong>: the average time left on the leases, weighted by rent &mdash; how long the income is secured for.</li>
+          <li><strong>Secured</strong> &mdash; a bar across the next 36 months. Dark teal is the lease running now; lighter teal is a <strong>signed next lease</strong>, joined straight on for a renewal by the same tenant, with a notch for a new tenant; hatched grey is a next lease <strong>not yet signed</strong>; the empty track is not secured. The months under the bar run on through a signed next lease, less any gap. 3 months or fewer is amber.</li>
+          <li><strong>Signed</strong> means the new tenancy has its lease agreement uploaded (a completed e-signing files it there). Until then it is shown, but changes no figure.</li>
+          <li><strong>Renewal or new tenant</strong> is decided by who the tenant is: the same ID / passport number, the same company registration number, or failing both the same name.</li>
+          <li><strong>Vacant</strong> properties stay on the list with the date the last lease ended. A vacant property with a signed incoming lease shows the new tenant, its dates and its rent in brackets &mdash; not in today's totals, because nobody is paying yet.</li>
+          <li><strong>Seasonal</strong> properties (short-stay guests, no lease) show the year's revenue from the Revenue table in brackets, and are left out of properties let, occupancy, WALT and the totals, which are lease income.</li>
+        </ul>
       </div>
     </div>
 

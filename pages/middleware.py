@@ -976,6 +976,7 @@ class ModuleAccessMiddleware(MiddlewareMixin):
             ('generate-lease-agreement', 'auth.can_access_tenants'),
             ('get-property-tenant-data', 'auth.can_access_tenants'),
             ('open_invoices_report', 'auth.can_access_tenants'),
+            ('rent-roll', 'auth.can_access_tenants'),  # RA75
 
             # ---------- SUPPLIERS ----------
             ('suppliers', 'auth.can_access_suppliers'),
