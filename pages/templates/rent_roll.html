@@ -56,6 +56,7 @@
       <div class="alv-stat">
         <div class="alv-stat-value">{% if summary.walt is not None %}{{ summary.walt }} yrs{% else %}&ndash;{% endif %}</div>
         <div class="alv-stat-label" title="Weighted average unexpired lease term, weighted by rent">WALT</div>
+        <div class="rr-stat-extra rr-stat-plain">weighted average lease term</div>
       </div>
       <div class="alv-stat">
         <div class="alv-stat-value">&euro;{{ summary.monthly|add_thousand_separator }}</div>
