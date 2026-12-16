@@ -62,6 +62,7 @@ _GROUP_ORDER = [
     'Financial Management',
     'Administration',
     'Personal',
+    'Compliance',      # RA79 - its own menu item since RA68; Help follows the menu
     'Notifications',
     'My Profile',
 ]

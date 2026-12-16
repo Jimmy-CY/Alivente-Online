@@ -151,6 +151,7 @@ def help_page(request):
         'Financial Management': 'fa-chart-line',
         'Administration':       'fa-cogs',
         'Personal':             'fa-user-circle',
+        'Compliance':           'fa-landmark',   # RA79 - the menu's icon
         'Notifications':        'fa-bell',
         'My Profile':           'fa-user',
     }
@@ -182,6 +183,9 @@ def help_page(request):
         group['orphan_subsections'] = orphan_subs
         group['total_count'] = total
         group['icon'] = group_icons.get(group['name'], 'fa-folder')
+        # RA79 - how many topics sit inside each parent card, for its badge
+        for m in group['direct_modules']:
+            m['nested_count'] = sum(len(s['modules']) for s in m['nested_subs'])
 
     context = {
         'grouped': grouped,
