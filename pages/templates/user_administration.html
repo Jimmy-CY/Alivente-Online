@@ -58,6 +58,12 @@
     font-style: italic;
 }
 
+/* RA81 - where the person last was, under the time. */
+.user-last-where {
+    font-size: 12px;
+    color: var(--alv-ink-soft);
+}
+
 /* ============================================================
    MOBILE RESPONSIVE — max-width: 768px
    ============================================================ */
@@ -162,12 +168,13 @@
         <table class="table alv-table users-table">
             <thead>
                 <tr>
-                    <th style="text-align: left; width: 30%">User</th>
-                    <th style="width: 12%">Role</th>
-                    <th style="width: 12%">Status</th>
-                    <th style="width: 16%">Last Login</th>
-                    <th style="width: 14%">Date Joined</th>
-                    <th class="desktop-action-cell cell-actions" style="width: 16%">Actions</th>
+                    <th style="text-align: left; width: 25%">User</th>
+                    <th style="width: 11%">Role</th>
+                    <th style="width: 9%">Status</th>
+                    <th style="width: 13%">Last Sign-in</th>
+                    <th style="width: 16%" title="The last time they opened anything - on a phone app too, where they stay signed in for 30 days">Last Used</th>
+                    <th style="width: 11%">Date Joined</th>
+                    <th class="desktop-action-cell cell-actions" style="width: 15%">Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -212,11 +219,19 @@
                             {% if user.is_active %}Active{% else %}Disabled{% endif %}
                         </span>
                     </td>
-                    <td data-label="Last Login">
+                    <td data-label="Last Sign-in">
                         {% if user.last_login %}
                             {{ user.last_login|date:"d M Y H:i" }}
                         {% else %}
                             <span class="text-muted">Never</span>
+                        {% endif %}
+                    </td>
+                    {# RA81, 19 Dec 2026 - Demetri: "Erene didn't log in since 4th December, but she used the system on the 18th". The phone apps keep a sign-in for 30 days, so the last page opened is shown beside the last sign-in. #}
+                    <td data-label="Last Used" data-last-used>
+                        {% if user.last_used_at %}
+                            {{ user.last_used_at|date:"d M Y H:i" }}<div class="user-last-where">{{ user.last_used_where }}</div>
+                        {% else %}
+                            <span class="text-muted">Not yet</span>
                         {% endif %}
                     </td>
                     <td data-label="Date Joined">{{ user.date_joined|date:"d M Y" }}</td>

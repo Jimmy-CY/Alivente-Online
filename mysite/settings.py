@@ -64,6 +64,8 @@ INSTALLED_APPS = [
     "wellness",
     # TR-1, 15 Nov 2026 - Travel: its own app, like Wellness.
     "travel",
+    # RA81, 19 Dec 2026 - Study Planner, under Personal, like Travel.
+    "study",
     # RA18, 23 Nov 2026 - Property Acquisitions: its own app, like CRS -
     # inside the house standard, under Property Operations.
     "acquisitions.apps.AcquisitionsConfig",

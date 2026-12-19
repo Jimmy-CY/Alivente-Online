@@ -96,6 +96,8 @@ def personal_page(request):
         'wellness':     request.user.has_perm('auth.can_access_wellness'),
         # TR-1, 15 Nov 2026 - the fifth tile.
         'travel':       request.user.has_perm('auth.can_access_travel'),
+        # RA81, 19 Dec 2026 - the sixth tile, beside Wellness.
+        'study':        request.user.has_perm('auth.can_access_study_planner'),
     }
     return render(request, "personal.html", {
         'perms_map': perms_map,

@@ -48,6 +48,10 @@ MODULE_PERMISSIONS = [
     # TR-1, 15 Nov 2026 - Travel. No edit tier, like Wellness: a trip is
     # its owner's, and shared ones are shared to change as well as see.
     {'codename': 'can_access_travel',         'edit_codename': None,                      'label': 'Travel',                'icon': 'fa-plane'},
+    # RA81, 19 Dec 2026 - Study Planner (R18). No edit tier, like Wellness:
+    # everything in it is the person's own, and every query is filtered by
+    # the login, superusers included.
+    {'codename': 'can_access_study_planner',  'edit_codename': None,                      'label': 'Study Planner',         'icon': 'fa-graduation-cap'},
     # RA18, 23 Nov 2026 - Property Acquisitions, under Property Operations.
     # AN EDIT TIER, like the other business modules: Demetri wants to be
     # able to give someone view-only access to the search and its results.

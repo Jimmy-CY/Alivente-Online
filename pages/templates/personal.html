@@ -86,11 +86,20 @@
 
       {% if perms_map.wellness %}
       <!-- Wellness - WL-1, 30 Oct 2026. Its own app at /wellness/.
-           TR-1, 15 Nov 2026: across the bottom, full width - the grid
-           stays even with five tiles. -->
-      <a href="{% url 'wellness:today' %}" class="admin-btn btn-personal admin-btn-wide">
+           RA81, 19 Dec 2026: a normal tile again, with the Study Planner
+           beside it (R2). Whichever tile is last and alone on its row
+           takes the full width (the rule below). -->
+      <a href="{% url 'wellness:today' %}" class="admin-btn btn-personal">
         <i class="fas fa-spa"></i>
         <h6>Wellness</h6>
+      </a>
+      {% endif %}
+
+      {% if perms_map.study %}
+      <!-- Study Planner - RA81, 19 Dec 2026. Its own app at /study/. -->
+      <a href="{% url 'study:home' %}" class="admin-btn btn-personal">
+        <i class="fas fa-graduation-cap"></i>
+        <h6>Study Planner</h6>
       </a>
       {% endif %}
 
@@ -154,6 +163,9 @@
   /* Coming-soon tile is non-interactive */
   /* TR-1, 15 Nov 2026 - Wellness across the bottom of the Personal grid. */
   .admin-grid .admin-btn-wide { grid-column: 1 / -1; }
+  /* RA81, 19 Dec 2026 - an odd tile out at the end spans the row, however
+     many tiles a person has (six for Demetri, three for Erene). */
+  .admin-grid > .admin-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .admin-btn.coming-soon {
     opacity: 0.5;
     cursor: default;

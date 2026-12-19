@@ -1,0 +1,254 @@
+{% extends 'base.html' %}
+{% load help_modal_tags %}
+{% block title %}Settings - Study Planner{% endblock %}
+{# STUDY PLANNER - RA81, 19 Dec 2026. When study can be planned, how the planner works, reminders, days off, types and courses. #}
+{% block content %}
+{% include 'study/_style.html' %}
+<h2 class="page-title-h2">STUDY PLANNER</h2>
+<h4 class="page-subtitle-h4">SETTINGS</h4>
+<div class="page-action-buttons">
+    <button type="submit" form="sp-settings-form" class="btn action-primary"><i class="fas fa-save"></i> Save settings</button>
+    <button type="button" class="btn action-secondary" data-toggle="modal" data-target="#study_plannerHelpModal" title="How the Study Planner works"><i class="fas fa-question-circle"></i> Help</button>
+    <a href="{% url 'personal_page' %}" class="btn action-back" aria-label="Back to Personal"><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
+</div>
+
+<div class="sp-wrap">
+<form id="sp-settings-form" method="post" action="{% url 'study:save_settings' %}">
+    {% csrf_token %}
+    <input type="hidden" name="time_zone" value="{{ prof.time_zone }}" data-sp-tz>
+
+    <section class="form-card" id="sp-week">
+        <h5 class="form-section-title"><i class="fas fa-calendar-week"></i> When can study be planned?</h5>
+        <p class="sp-lead">For each day: the <strong>window</strong> study sessions can go in, and the <strong>study time</strong> &ndash; the most to plan that day, or <strong>Whole</strong> for the full window. Lectures, exams and other fixed items can be at any time; the planner works around them and they don&rsquo;t count against the study time.</p>
+        <div class="sp-week" role="table" aria-label="Study windows by day">
+            <div class="sp-week-row sp-week-head" role="row">
+                <span role="columnheader">Day</span>
+                <span role="columnheader">Plan study</span>
+                <span role="columnheader">From</span>
+                <span role="columnheader">To</span>
+                <span role="columnheader">Study time</span>
+            </div>
+            {% for d in week %}
+            <div class="sp-week-row{% if not d.is_on %} is-off{% endif %}" role="row" data-sp-day="{{ d.weekday }}">
+                <span class="sp-day-name" role="cell">{{ d.name }}</span>
+                <span role="cell" class="sp-day-on">
+                    <input type="hidden" name="on_{{ d.weekday }}" value="0">
+                    <label class="sp-switch" for="on_{{ d.weekday }}"><input type="checkbox" id="on_{{ d.weekday }}" name="on_{{ d.weekday }}" value="1"{% if d.is_on %} checked{% endif %} data-sp-on><span class="sp-switch-track" aria-hidden="true"></span><span class="alv-visually-hidden">Plan study on {{ d.name }}</span></label>
+                </span>
+                <span role="cell" class="sp-day-from"><label for="start_{{ d.weekday }}" class="sp-phone-label"><strong>From</strong></label><input type="time" step="900" id="start_{{ d.weekday }}" name="start_{{ d.weekday }}" class="form-control" value="{{ d.window_start|time:'H:i' }}" aria-label="{{ d.name }} from"></span>
+                <span role="cell" class="sp-day-to"><label for="end_{{ d.weekday }}" class="sp-phone-label"><strong>To</strong></label><input type="time" step="900" id="end_{{ d.weekday }}" name="end_{{ d.weekday }}" class="form-control" value="{{ d.window_end|time:'H:i' }}" aria-label="{{ d.name }} to"></span>
+                <span role="cell" class="sp-day-cap"><label for="cap_{{ d.weekday }}" class="sp-phone-label"><strong>Study time</strong></label><select id="cap_{{ d.weekday }}" name="cap_{{ d.weekday }}" class="form-control" aria-label="{{ d.name }} study time">
+                    <option value="whole"{% if d.study_minutes is None %} selected{% endif %}>Whole</option>
+                    {% for m, label in study_time_choices %}<option value="{{ m }}"{% if d.study_minutes == m %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select></span>
+            </div>
+            {% endfor %}
+        </div>
+        <p class="form-text sp-total" data-sp-total>Up to <strong>{{ week_total_hm }}</strong> of study a week can be planned.</p>
+    </section>
+
+    <section class="form-card" id="sp-planning">
+        <h5 class="form-section-title"><i class="fas fa-sliders-h"></i> How the planner works</h5>
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="sp-break"><strong>Break between activities</strong></label>
+                <select id="sp-break" name="break_between" class="form-control">
+                    {% for m in break_choices %}<option value="{{ m }}"{% if prof.break_between_min == m %} selected{% endif %}>{% if m %}{{ m }} min{% else %}None{% endif %}</option>{% endfor %}
+                </select>
+                <small class="form-text">Kept free before and after every lecture, session or other item.</small>
+            </div>
+            <div class="form-group">
+                <label for="sp-shortest"><strong>Shortest session</strong></label>
+                <select id="sp-shortest" name="shortest" class="form-control">
+                    {% for m in shortest_choices %}<option value="{{ m }}"{% if prof.shortest_session_min == m %} selected{% endif %}>{{ m }} min</option>{% endfor %}
+                </select>
+                <small class="form-text">Gaps shorter than this stay free rather than being filled with scraps of work.</small>
+            </div>
+            <div class="form-group">
+                <label for="sp-long"><strong>Break in long tasks</strong></label>
+                <div class="sp-inline">
+                    <select id="sp-long" name="long_break" class="form-control" aria-label="Length of the break">
+                        {% for m in break_choices %}<option value="{{ m }}"{% if prof.long_break_min == m %} selected{% endif %}>{% if m %}{{ m }} min{% else %}None{% endif %}</option>{% endfor %}
+                    </select>
+                    <span>after every</span>
+                    <select id="sp-every" name="long_every" class="form-control" aria-label="Work between breaks">
+                        {% for m in every_choices %}<option value="{{ m }}"{% if prof.long_break_every_min == m %} selected{% endif %}>{% if m >= 60 and m|divisibleby:60 %}{% widthratio m 60 1 %} h{% else %}{{ m }} min{% endif %}</option>{% endfor %}
+                    </select>
+                </div>
+                <small class="form-text" data-sp-example>Breaks count as time used: 4 h of work takes {{ example_4h }}.</small>
+            </div>
+            <div class="form-group">
+                <label for="sp-early"><strong>Aim to finish early</strong></label>
+                <select id="sp-early" name="early" class="form-control">
+                    {% for n in early_choices %}<option value="{{ n }}"{% if prof.finish_early_days == n %} selected{% endif %}>{% if n == 0 %}On the due date{% elif n == 1 %}1 day before{% else %}{{ n }} days before{% endif %}</option>{% endfor %}
+                </select>
+                <small class="form-text">If a task cannot be finished early, the planner tries the due date itself before it warns you.</small>
+            </div>
+        </div>
+    </section>
+
+    <section class="form-card" id="sp-reminders">
+        <h5 class="form-section-title"><i class="fas fa-bell"></i> Reminders and extras</h5>
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="sp-remind"><strong>Remind me before each item</strong></label>
+                <select id="sp-remind" name="remind" class="form-control">
+                    {% for m in remind_choices %}<option value="{{ m }}"{% if prof.remind_before_min == m %} selected{% endif %}>{% if m %}{{ m }} min before{% else %}No reminder{% endif %}</option>{% endfor %}
+                </select>
+                <small class="form-text">Reminders go to your phone once the phone app arrives.</small>
+            </div>
+            <div class="sp-checks">
+                <span class="sp-check-row">
+                    <input type="hidden" name="sound" value="0">
+                    <label class="sp-switch" for="sp-sound"><input type="checkbox" id="sp-sound" name="sound" value="1"{% if prof.sound_on %} checked{% endif %}><span class="sp-switch-track" aria-hidden="true"></span><strong>Celebration sound</strong></label>
+                </span>
+                <span class="sp-check-row">
+                    <input type="hidden" name="sunday_email" value="0">
+                    <label class="sp-switch" for="sp-sunday"><input type="checkbox" id="sp-sunday" name="sunday_email" value="1"{% if prof.sunday_email_on %} checked{% endif %}><span class="sp-switch-track" aria-hidden="true"></span><strong>Sunday-evening summary email</strong></label>
+                </span>
+                <small class="form-text">Times follow the time zone of the device you use: now <strong data-sp-tz-shown>{{ prof.time_zone }}</strong>.</small>
+            </div>
+        </div>
+    </section>
+</form>
+
+<section class="form-card" id="sp-days-off">
+    <h5 class="form-section-title"><i class="fas fa-umbrella-beach"></i> Days off</h5>
+    <p class="sp-lead">Single dates with no study planned, on top of the days switched off above.</p>
+    {% if days_off %}
+    <ul class="sp-list">
+        {% for off in days_off %}
+        <li><span><strong>{{ off.date|date:"D j M Y" }}</strong>{% if off.note %} &middot; {{ off.note }}{% endif %}</span>
+            <form method="post" action="{% url 'study:day_off_delete' off.pk %}">{% csrf_token %}<button type="submit" class="icon-action-btn icon-delete" title="Remove this day off" aria-label="Remove day off {{ off.date|date:'j M Y' }}"><i class="fas fa-trash-alt"></i></button></form></li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <div class="alv-empty"><p class="alv-empty-title">No days off coming up</p><p class="alv-empty-hint">Add a date below, such as a trip home.</p></div>
+    {% endif %}
+    <form method="post" action="{% url 'study:day_off_add' %}" class="sp-add-row">
+        {% csrf_token %}
+        <div class="form-group"><label for="sp-off-date"><strong>Date</strong> <span class="alv-req" aria-hidden="true"></span></label><input type="date" id="sp-off-date" name="date" class="form-control" required></div>
+        <div class="form-group sp-grow"><label for="sp-off-note"><strong>Note</strong></label><input id="sp-off-note" name="note" class="form-control" maxlength="80" placeholder="Optional, e.g. Home for the weekend"></div>
+        <button type="submit" class="btn action-secondary"><i class="fas fa-plus"></i> Add day off</button>
+    </form>
+</section>
+
+<section class="form-card" id="sp-types">
+    <h5 class="form-section-title"><i class="fas fa-tags"></i> Types</h5>
+    <p class="sp-lead">The type you pick when adding something decides what it is. <strong>Fixed</strong> items have their own date and time (lectures, exams, gym). <strong>Plannable</strong> ones have a time needed and a complete-by date, and the planner finds the time. Changing a type&rsquo;s kind affects new items only. Starting types can be hidden but not deleted.</p>
+    <div class="table-container">
+    <table class="alv-table sp-types">
+        <thead><tr><th>Name</th><th>Kind</th><th>Colour</th><th>Icon</th><th>Deadline</th><th>Shown</th><th><span class="alv-visually-hidden">Actions</span></th></tr></thead>
+        <tbody>
+        {% for t in types %}
+        <tr{% if t.hidden %} class="is-hidden"{% endif %} data-sp-type="{{ t.pk }}">
+            <td data-label="Name"><span class="sp-type-name"><i class="fas {{ t.icon }} sp-ink-{{ t.colour }}" aria-hidden="true"></i><input name="name" form="sp-type-{{ t.pk }}" class="form-control" maxlength="40" value="{{ t.name }}" aria-label="Name"></span>{% if t.is_builtin %}<small class="form-text">Starting type</small>{% endif %}</td>
+            <td data-label="Kind"><select name="kind" form="sp-type-{{ t.pk }}" class="form-control" aria-label="Kind of {{ t.name }}">{% for k, label in kinds %}<option value="{{ k }}"{% if t.kind == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></td>
+            <td data-label="Colour"><select name="colour" form="sp-type-{{ t.pk }}" class="form-control sp-colour sp-c-{{ t.colour }}" aria-label="Colour of {{ t.name }}" data-sp-colour>{% for c, cname in colours %}<option value="{{ c }}"{% if t.colour == c %} selected{% endif %}>{{ cname }}</option>{% endfor %}</select></td>
+            <td data-label="Icon"><select name="icon" form="sp-type-{{ t.pk }}" class="form-control" aria-label="Icon of {{ t.name }}">{% for code, label in icons %}<option value="{{ code }}"{% if t.icon == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></td>
+            <td data-label="Deadline"><label class="sp-tick"><input type="checkbox" name="has_deadline" value="1" form="sp-type-{{ t.pk }}"{% if t.has_deadline %} checked{% endif %}><span class="alv-visually-hidden">Shows as a deadline with a countdown</span></label></td>
+            <td data-label="Shown"><label class="sp-tick"><input type="checkbox" name="shown" value="1" form="sp-type-{{ t.pk }}"{% if not t.hidden %} checked{% endif %}><span class="alv-visually-hidden">Shown when adding</span></label></td>
+            <td data-label="" class="sp-row-actions">
+                <form id="sp-type-{{ t.pk }}" method="post" action="{% url 'study:type_save' t.pk %}">{% csrf_token %}<button type="submit" class="btn action-secondary sp-small-btn">Save</button></form>
+                {% if not t.is_builtin %}<form method="post" action="{% url 'study:type_delete' t.pk %}" onsubmit="return confirm('Delete the type {{ t.name|escapejs }}?');">{% csrf_token %}<button type="submit" class="icon-action-btn icon-delete" title="Delete this type" aria-label="Delete {{ t.name }}"><i class="fas fa-trash-alt"></i></button></form>{% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    <form method="post" action="{% url 'study:type_add' %}" class="sp-add-row">
+        {% csrf_token %}
+        <div class="form-group sp-grow"><label for="sp-new-type"><strong>New type</strong> <span class="alv-req" aria-hidden="true"></span></label><input id="sp-new-type" name="name" class="form-control" maxlength="40" required placeholder="e.g. Lab, Tutorial, Reading"></div>
+        <div class="form-group"><label for="sp-new-kind"><strong>Kind</strong></label><select id="sp-new-kind" name="kind" class="form-control">{% for k, label in kinds %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></div>
+        <div class="form-group"><label for="sp-new-colour"><strong>Colour</strong></label><select id="sp-new-colour" name="colour" class="form-control sp-colour sp-c-5" data-sp-colour>{% for c, cname in colours %}<option value="{{ c }}"{% if c == 5 %} selected{% endif %}>{{ cname }}</option>{% endfor %}</select></div>
+        <div class="form-group"><label for="sp-new-icon"><strong>Icon</strong></label><select id="sp-new-icon" name="icon" class="form-control">{% for code, label in icons %}<option value="{{ code }}"{% if code == 'fa-star' %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <input type="hidden" name="shown" value="1">
+        <button type="submit" class="btn action-secondary"><i class="fas fa-plus"></i> Add type</button>
+    </form>
+</section>
+
+<section class="form-card" id="sp-courses">
+    <h5 class="form-section-title"><i class="fas fa-book-open"></i> Courses</h5>
+    <p class="sp-lead">Optional. Give an item a course to filter the calendar by it.</p>
+    {% if courses %}
+    <ul class="sp-list">
+        {% for c in courses %}
+        <li>
+            <form method="post" action="{% url 'study:course_save' c.pk %}" class="sp-course-row">{% csrf_token %}
+                <select name="colour" class="form-control sp-colour sp-c-{{ c.colour }}" aria-label="Colour of {{ c.name }}" data-sp-colour>{% for n, cname in colours %}<option value="{{ n }}"{% if c.colour == n %} selected{% endif %}>{{ cname }}</option>{% endfor %}</select>
+                <input name="name" class="form-control" maxlength="80" value="{{ c.name }}" aria-label="Course name">
+                <button type="submit" class="btn action-secondary sp-small-btn">Save</button>
+            </form>
+            <form method="post" action="{% url 'study:course_delete' c.pk %}" onsubmit="return confirm('Delete the course {{ c.name|escapejs }}? Its items stay, without a course.');">{% csrf_token %}<button type="submit" class="icon-action-btn icon-delete" title="Delete this course" aria-label="Delete {{ c.name }}"><i class="fas fa-trash-alt"></i></button></form>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <div class="alv-empty"><p class="alv-empty-title">No courses yet</p><p class="alv-empty-hint">Add your modules, such as Oncology 201.</p></div>
+    {% endif %}
+    <form method="post" action="{% url 'study:course_add' %}" class="sp-add-row">
+        {% csrf_token %}
+        <div class="form-group sp-grow"><label for="sp-new-course"><strong>New course</strong> <span class="alv-req" aria-hidden="true"></span></label><input id="sp-new-course" name="name" class="form-control" maxlength="80" required placeholder="e.g. Oncology 201"></div>
+        <div class="form-group"><label for="sp-course-colour"><strong>Colour</strong></label><select id="sp-course-colour" name="colour" class="form-control sp-colour sp-c-1" data-sp-colour>{% for n, cname in colours %}<option value="{{ n }}">{{ cname }}</option>{% endfor %}</select></div>
+        <button type="submit" class="btn action-secondary"><i class="fas fa-plus"></i> Add course</button>
+    </form>
+</section>
+</div>
+
+<script>
+(function () {
+  // R37 - the device's own time zone goes with the next Save.
+  try {
+    var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    var f = document.querySelector('[data-sp-tz]');
+    if (tz && f) { f.value = tz; }
+    var shown = document.querySelector('[data-sp-tz-shown]');
+    if (tz && shown) { shown.textContent = tz; }
+  } catch (e) { /* older browser: the saved zone stays */ }
+
+  // A day switched off greys its times.
+  document.querySelectorAll('[data-sp-on]').forEach(function (box) {
+    box.addEventListener('change', function () {
+      var row = box.closest('[data-sp-day]');
+      if (row) { row.classList.toggle('is-off', !box.checked); }
+      total();
+    });
+  });
+
+  // Colour menus show their colour.
+  document.querySelectorAll('[data-sp-colour]').forEach(function (sel) {
+    sel.addEventListener('change', function () {
+      sel.className = sel.className.replace(/\bsp-c-\d\b/, 'sp-c-' + sel.value);
+    });
+  });
+
+  // The weekly total and the break example follow the choices as they change.
+  function mins(t) { var p = (t || '').split(':'); return p.length < 2 ? 0 : (+p[0]) * 60 + (+p[1]); }
+  function hm(m) { var h = Math.floor(m / 60), r = m % 60; return h ? (h + ' h' + (r ? ' ' + (r < 10 ? '0' : '') + r : '')) : (r + ' min'); }
+  function total() {
+    var sum = 0;
+    document.querySelectorAll('[data-sp-day]').forEach(function (row) {
+      var d = row.getAttribute('data-sp-day');
+      if (!document.getElementById('on_' + d).checked) { return; }
+      var w = mins(document.getElementById('end_' + d).value) - mins(document.getElementById('start_' + d).value);
+      var cap = document.getElementById('cap_' + d).value;
+      if (w <= 0) { return; }
+      sum += cap === 'whole' ? w : Math.min(w, +cap);
+    });
+    var el = document.querySelector('[data-sp-total]');
+    if (el) { el.innerHTML = 'Up to <strong>' + hm(sum) + '</strong> of study a week can be planned.'; }
+  }
+  function example() {
+    var brk = +document.getElementById('sp-long').value, every = +document.getElementById('sp-every').value;
+    var work = 240, breaks = brk ? Math.max(0, Math.ceil(work / every) - 1) : 0;
+    var el = document.querySelector('[data-sp-example]');
+    if (el) { el.textContent = 'Breaks count as time used: 4 h of work takes ' + hm(work + breaks * brk) + '.'; }
+  }
+  document.querySelectorAll('#sp-week input, #sp-week select').forEach(function (c) { c.addEventListener('change', total); });
+  ['sp-long', 'sp-every'].forEach(function (id) { document.getElementById(id).addEventListener('change', example); });
+  total(); example();
+})();
+</script>
+{% render_help_modal "study_planner" %}
+{% endblock %}

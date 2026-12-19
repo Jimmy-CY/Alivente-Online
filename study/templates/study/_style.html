@@ -1,0 +1,78 @@
+{# STUDY PLANNER - RA81, 19 Dec 2026. Its own styles, on the house tokens only. #}
+<style>
+.sp-wrap { max-width: 980px; margin: 0 auto; }
+.sp-lead { color: var(--alv-ink-soft); font-size: 0.92rem; margin: 0 0 14px; max-width: 760px; }
+
+/* The week: a grid of rows on the computer, a card per day on a phone. */
+.sp-week { display: flex; flex-direction: column; }
+.sp-week-row { display: grid; grid-template-columns: 1.2fr 0.9fr 1fr 1fr 1.1fr; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--alv-line-soft); }
+.sp-week-head { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--alv-ink-soft); border-bottom: 1px solid var(--alv-line); }
+.sp-day-name { font-weight: 700; color: var(--alv-ink); }
+.sp-week-row.is-off .sp-day-from, .sp-week-row.is-off .sp-day-to, .sp-week-row.is-off .sp-day-cap { opacity: .45; }
+.sp-phone-label { display: none; }
+.sp-total { margin-top: 12px; }
+
+/* A switch, built on a real checkbox so it posts and reads like one. */
+.sp-switch { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; margin: 0; }
+.sp-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.sp-switch-track { position: relative; flex: none; width: 46px; height: 26px; border-radius: 13px; background: var(--alv-line); transition: background .15s; }
+.sp-switch-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--alv-paper); box-shadow: 0 1px 2px rgba(0, 0, 0, .2); transition: transform .15s; }
+.sp-switch input:checked + .sp-switch-track { background: var(--alv-accent); }
+.sp-switch input:checked + .sp-switch-track::after { transform: translateX(20px); }
+.sp-switch input:focus-visible + .sp-switch-track { outline: 2px solid var(--alv-accent); outline-offset: 2px; }
+.sp-checks { display: flex; flex-direction: column; gap: 2px; }
+
+.sp-inline { display: flex; align-items: center; gap: 10px; }
+.sp-inline .form-control { flex: 1; min-width: 0; }
+.sp-inline span { color: var(--alv-ink-soft); white-space: nowrap; }
+
+/* Add rows and lists. */
+.sp-add-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--alv-line-soft); }
+.sp-add-row .form-group { margin: 0; min-width: 140px; }
+.sp-add-row .sp-grow { flex: 1; min-width: 200px; }
+.sp-list { list-style: none; margin: 0; padding: 0; }
+.sp-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--alv-line-soft); }
+.sp-course-row { display: flex; align-items: center; gap: 10px; flex: 1; }
+.sp-course-row .form-control:first-child { max-width: 130px; }
+.sp-small-btn { min-height: 36px; padding: 4px 14px; }
+.sp-row-actions { white-space: nowrap; }
+.sp-row-actions form { display: inline-block; vertical-align: middle; margin: 0 2px; }
+
+/* Types. */
+.sp-types select.form-control { min-width: 118px; }
+.sp-types td[data-label="Kind"] select.form-control { min-width: 132px; }
+.sp-type-name { display: flex; align-items: center; gap: 8px; }
+.sp-type-name .form-control { min-width: 130px; }
+.sp-types tr.is-hidden td { opacity: .6; }
+.sp-tick { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: 0; cursor: pointer; }
+.sp-tick input { width: 18px; height: 18px; accent-color: var(--alv-accent); }
+
+/* The eight item colours are the house chart series. */
+.sp-colour { padding-left: 34px; background-repeat: no-repeat; }
+.sp-c-1 { box-shadow: inset 22px 0 0 -6px var(--alv-series-1); }
+.sp-c-2 { box-shadow: inset 22px 0 0 -6px var(--alv-series-2); }
+.sp-c-3 { box-shadow: inset 22px 0 0 -6px var(--alv-series-3); }
+.sp-c-4 { box-shadow: inset 22px 0 0 -6px var(--alv-series-4); }
+.sp-c-5 { box-shadow: inset 22px 0 0 -6px var(--alv-series-5); }
+.sp-c-6 { box-shadow: inset 22px 0 0 -6px var(--alv-series-6); }
+.sp-c-7 { box-shadow: inset 22px 0 0 -6px var(--alv-series-7); }
+.sp-c-8 { box-shadow: inset 22px 0 0 -6px var(--alv-series-8); }
+.sp-ink-1 { color: var(--alv-series-1); } .sp-ink-2 { color: var(--alv-series-2); }
+.sp-ink-3 { color: var(--alv-series-3); } .sp-ink-4 { color: var(--alv-series-4); }
+.sp-ink-5 { color: var(--alv-series-5); } .sp-ink-6 { color: var(--alv-series-6); }
+.sp-ink-7 { color: var(--alv-series-7); } .sp-ink-8 { color: var(--alv-series-8); }
+
+@media screen and (max-width: 768px) {
+    .sp-week-head { display: none; }
+    .sp-week-row { grid-template-columns: 1fr auto; grid-template-areas: "name on" "from to" "cap cap"; gap: 8px 12px; padding: 12px 0; }
+    .sp-day-name { grid-area: name; }
+    .sp-day-on { grid-area: on; }
+    .sp-day-from { grid-area: from; }
+    .sp-day-to { grid-area: to; }
+    .sp-day-cap { grid-area: cap; }
+    .sp-phone-label { display: block; font-size: 0.8rem; margin: 0 0 2px; color: var(--alv-ink-soft); }
+    .sp-add-row .form-group, .sp-add-row .sp-grow { min-width: 100%; }
+    .sp-add-row .btn { width: 100%; }
+    .sp-inline { flex-wrap: wrap; }
+}
+</style>

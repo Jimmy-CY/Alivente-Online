@@ -1268,6 +1268,37 @@
   </article>
 </section>
 
+<!-- RA81, 19 Dec 2026 - Study Planner, stage 1: the module, its permission and Settings. -->
+<section data-module-slug="study_planner"
+         data-module-group="Personal"
+         data-module-permission="can_access_study_planner"
+         data-module-name="Study Planner"
+         data-module-icon="fa-graduation-cap"
+         data-module-category="Personal"
+         data-module-subtitle="Your lectures, exams and deadlines, and the time planned for your assignments">
+
+  <article data-tab-slug="sp-overview"
+           data-tab-name="Overview"
+           data-tab-icon="fa-info-circle">
+    <h6><i class="fas fa-graduation-cap"></i> Study Planner</h6>
+    <p>Open <strong>Personal &rarr; Study Planner</strong> (beside Wellness). Each person has their own planner and sees only their own; it needs the <strong>Study Planner</strong> right in User Administration.</p>
+    <p>It holds two kinds of thing. <strong>Fixed</strong> items have a date and time of their own &ndash; lectures, seminars, exams, the gym &ndash; and can be at any hour. <strong>Plannable</strong> items &ndash; assignments, projects, assessments &ndash; have the time they need and a complete-by date, and the planner finds the time for them around everything fixed. Which kind something is comes from its <strong>type</strong>.</p>
+    <p>The planner is being built in stages. <strong>Now:</strong> Settings &ndash; when study can be planned, how the planner works, days off, types and courses. <strong>Next:</strong> the calendar (month, week and day) with lectures and deadlines, then tasks and <strong>Plan my week</strong>, ticking off sessions, the phone app with reminders, and celebrations.</p>
+  </article>
+
+  <article data-tab-slug="sp-settings"
+           data-tab-name="Settings"
+           data-tab-icon="fa-sliders-h">
+    <h6><i class="fas fa-calendar-week"></i> When can study be planned?</h6>
+    <p>For each day of the week: switch <strong>Plan study</strong> on or off, set the <strong>window</strong> (for example Monday 16:00&ndash;20:00, Tuesday 15:00&ndash;22:00) and the <strong>study time</strong> &ndash; the most to plan that day, or <strong>Whole</strong> for the full window. Study sessions only ever go inside the window. Fixed items are not held to it: a 09:00 lecture on a day whose window starts at 16:00 is fine, and fixed items never count against the study time. The total under the table shows the most study a week can hold.</p>
+    <h6><i class="fas fa-sliders-h"></i> How the planner works</h6>
+    <p><strong>Break between activities</strong> is kept free before and after every item. <strong>Break in long tasks</strong> is a rest inside a long piece of work (30 minutes after every hour to start with) and counts as time used: 4 h of work then takes 5 h 30. <strong>Shortest session</strong>: gaps shorter than this stay free. <strong>Aim to finish early</strong>: how many days before the due date the planner aims to finish; if that cannot be done it tries the due date itself before warning you.</p>
+    <h6><i class="fas fa-bell"></i> Reminders, days off, types and courses</h6>
+    <p>Choose how long before each item to be reminded, whether celebrations make a sound, and whether a summary email comes on Sunday evenings (off to start with). Times follow the time zone of the device in use, saved with the settings. <strong>Days off</strong> are single dates with nothing planned.</p>
+    <p><strong>Types</strong> start as Lecture, Seminar, Exam and Exercise (fixed) and Assignment, Project and Assessment (plannable). Rename them, change their colour or icon, switch a type between fixed and plannable, tick <strong>Deadline</strong> for one that shows as a deadline with a countdown, or untick <strong>Shown</strong> to hide it. Switching a type&rsquo;s kind changes new items only. Add types of your own; they can be deleted while nothing uses them. <strong>Courses</strong> are optional and let you filter the calendar.</p>
+  </article>
+</section>
+
 <!-- HK-2, 27 Oct 2026 - as above: the Recipes permission, not the deleted can_access_personal. -->
 <section data-module-slug="recipe_management"
          data-module-group="Personal"
@@ -2809,8 +2840,15 @@
 
     <div class="card mb-2" style="border-left:4px solid #667eea;">
       <div class="card-body" style="padding:12px 15px;">
-        <h6 style="margin:0 0 5px 0;"><strong>Last Login</strong></h6>
-        <p class="mb-0" style="font-size:13px;">Date and time of the user's most recent login. Shows <em>Never</em> in grey if they've never signed in.</p>
+        <h6 style="margin:0 0 5px 0;"><strong>Last Sign-in</strong></h6>
+        <p class="mb-0" style="font-size:13px;">Date and time the user last signed in with their password or passkey. Shows <em>Never</em> in grey if they've never signed in.</p>
+      </div>
+    </div>
+
+    <div class="card mb-2" style="border-left:4px solid #667eea;">
+      <div class="card-body" style="padding:12px 15px;">
+        <h6 style="margin:0 0 5px 0;"><strong>Last Used</strong></h6>
+        <p class="mb-0" style="font-size:13px;">The last time the user opened anything, and where (for example <em>18 Dec 2026 13:25 &middot; Wellness</em>), from the <strong>Activity</strong> log. It is often later than Last Sign-in: Wellness and Travel keep a phone signed in for 30 days, so someone can use them every day without signing in again. Shows <em>Not yet</em> if nothing has been opened in the last 12 months.</p>
       </div>
     </div>
 
@@ -2891,7 +2929,7 @@
     <div class="card mb-2" style="border-left:4px solid #0e7c8b;">
       <div class="card-body" style="padding:12px 15px;">
         <h6 style="margin:0 0 5px 0; color:#0e7c8b;"><i class="fas fa-key"></i> <strong>Permissions</strong> <small class="text-muted">(teal)</small></h6>
-        <p class="mb-1" style="font-size:13px;">Opens the Permissions screen, where you tick which modules the user can open and, for most of them, whether they can also change things (view only, or view and edit). <strong>Property Operations:</strong> Properties, Tenants, Suppliers, Issues, Projects, <strong>Acquisitions</strong> (the property search) and Dashboard. <strong>Financial Management:</strong> Invoices, Receipts, Expenses, Petty Cash and Financials. <strong>Administration.</strong> <strong>Personal:</strong> Passports / Documents, Recipes, Celebrations, Wellness and Travel. <strong>Compliance (CRS, FATCA, DAC6, DAC8):</strong> one right for the whole Compliance menu item &mdash; all four modules and their shared Reporting FI list; with edit, the user can also add, change and delete. Dashboard, Administration, Wellness and Travel have no separate edit right.</p>
+        <p class="mb-1" style="font-size:13px;">Opens the Permissions screen, where you tick which modules the user can open and, for most of them, whether they can also change things (view only, or view and edit). <strong>Property Operations:</strong> Properties, Tenants, Suppliers, Issues, Projects, <strong>Acquisitions</strong> (the property search) and Dashboard. <strong>Financial Management:</strong> Invoices, Receipts, Expenses, Petty Cash and Financials. <strong>Administration.</strong> <strong>Personal:</strong> Passports / Documents, Recipes, Celebrations, Wellness, Travel and Study Planner. <strong>Compliance (CRS, FATCA, DAC6, DAC8):</strong> one right for the whole Compliance menu item &mdash; all four modules and their shared Reporting FI list; with edit, the user can also add, change and delete. Dashboard, Administration, Wellness, Travel and Study Planner have no separate edit right.</p>
         <p class="mb-0" style="font-size:13px;"><strong>Superusers automatically get all 12</strong> &mdash; the checkboxes are read-only for Superuser accounts.</p>
       </div>
     </div>
@@ -2931,7 +2969,7 @@
       <li><strong>Disable rather than delete</strong> &mdash; if someone leaves the team, disable their account. You can always re-enable later if they come back. Delete only when you're certain you'll never need their historical activity.</li>
       <li><strong>Default new users to "User"</strong> &mdash; grant least privilege. Add only the modules they need via Permissions. Promote to Superuser only when justified.</li>
       <li><strong>Be sparing with Superuser</strong> &mdash; this role bypasses the Permissions screen entirely. The fewer Superusers, the safer your system.</li>
-      <li><strong>Watch for "Never" Last Login</strong> &mdash; an account that has never logged in is either a failed setup, a forgotten invitation, or a placeholder. Confirm it's intentional or chase the person to log in.</li>
+      <li><strong>Watch for "Never" Last Sign-in</strong> &mdash; an account that has never logged in is either a failed setup, a forgotten invitation, or a placeholder. Confirm it's intentional or chase the person to log in.</li>
       <li><strong>Email is important</strong> &mdash; it's where notifications go. Always set a real email when creating a user. "No email" accounts won't receive any system alerts.</li>
       <li><strong>Don't bother editing Superuser permissions</strong> &mdash; they're ignored. The Permissions screen for Superusers is read-only.</li>
       <li><strong>Use the avatar as a quick visual cue</strong> &mdash; users with profile photos appear immediately recognisable. Encourage your team to upload one in My Profile.</li>
@@ -2956,7 +2994,7 @@
       <li><strong>Sign-ins</strong> &mdash; signed in, signed out and wrong passwords, with the device and IP address. <strong>Five wrong passwords in a row</strong> for one sign-in send you an email. A sign-in is a password or passkey login: Wellness and Travel on a phone keep someone signed in for 30 days, so their visits can appear under <strong>Pages and time</strong> with no sign-in.</li>
     </ul>
     <div class="alert alert-info" style="border-left:4px solid #0e7c8b;">
-      <i class="fas fa-user-shield"></i> <strong>Personal stays private.</strong> For Passports / Documents, Travel, Recipes, Celebrations, Wellness, Household Members and Compliance only the module and the time are kept &mdash; never the pages or anything saved. Everyone is told on the sign-in page: <em>Sign-ins, use of each area and changes to business records are logged. What you save in Personal is never recorded.</em> Everything is deleted after 12 months.
+      <i class="fas fa-user-shield"></i> <strong>Personal stays private.</strong> For Passports / Documents, Travel, Recipes, Celebrations, Wellness, Study Planner, Household Members and Compliance only the module and the time are kept &mdash; never the pages or anything saved. Everyone is told on the sign-in page: <em>Sign-ins, use of each area and changes to business records are logged. What you save in Personal is never recorded.</em> Everything is deleted after 12 months.
     </div>
   </article>
 

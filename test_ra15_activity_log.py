@@ -164,7 +164,8 @@ for path, want in (
     ok(A.module_of(path) == want, '  %s -> %s' % (path, want or 'none'),
        A.module_of(path))
 ok(A.PERSONAL == {'passports', 'travel', 'recipes', 'celebrations',
-                  'wellness', 'household', 'crs'},
+                  'wellness', 'household', 'crs',
+                  'study'},           # RA81, 19 Dec 2026 - Study Planner
    'PERSONAL (usage only): Passports, Travel, Recipes, Celebrations, '
    'Wellness, Household Members, CRS Reporting')
 p30 = A.period('30', '', dt.date(2026, 11, 23))

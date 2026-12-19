@@ -95,6 +95,21 @@ def user_administration(request):
     # intentional - do not collapse it.
     users = User.objects.select_related('profile').order_by('username')
 
+    # RA81, 19 Dec 2026 - LAST USED: the last page each person opened, from
+    # the activity log, and in which module. Last Login only moves on a
+    # password or passkey sign-in, and Wellness and Travel keep a phone
+    # signed in for 30 days - so a person using them daily showed a sign-in
+    # weeks old (Demetri, 19 Dec, on Erene: 4 Dec signed in, 18 Dec used).
+    # One indexed lookup per user (activity_hit has user+at).
+    from pages import activity as act
+    from pages.models import ActivityHit
+    users = list(users)
+    for u in users:
+        hit = (ActivityHit.objects.filter(user=u)
+               .order_by('-at').values('at', 'module').first())
+        u.last_used_at = hit['at'] if hit else None
+        u.last_used_where = act.label(hit['module']) if hit else ''
+
     context = {
         'users': users,
     }

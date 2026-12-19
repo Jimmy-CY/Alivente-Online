@@ -899,6 +899,9 @@ class ModuleAccessMiddleware(MiddlewareMixin):
             # ---------- TRAVEL (TR-1, 15 Nov 2026) ----------
             ('travel', 'auth.can_access_travel'),
 
+            # ---------- STUDY PLANNER (RA81, 19 Dec 2026) ----------
+            ('study', 'auth.can_access_study_planner'),
+
             # ---------- ACQUISITIONS (RA18, 23 Nov 2026) ----------
             # No trailing slash, for Wellness's reason.
             ('acquisitions', 'auth.can_access_acquisitions'),

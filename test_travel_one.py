@@ -117,9 +117,10 @@ ok("{% url 'travel:trips' %}" in pe and '{% if perms_map.travel %}' in pe,
    'PERSONAL: a Travel tile, for those who have it')
 ok(pe.index('perms_map.passports') < pe.index('perms_map.travel') <
    pe.index('perms_map.recipes') and
-   'admin-btn btn-personal admin-btn-wide' in pe and
-   '.admin-grid .admin-btn-wide { grid-column: 1 / -1; }' in pe,
-   '  beside Passports; Wellness across the bottom')
+   # RA81, 19 Dec 2026 - Wellness is a normal tile again, the Study
+   # Planner beside it; whichever tile is last and alone spans the row.
+   '.admin-grid > .admin-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }' in pe,
+   '  beside Passports; an odd last tile across the bottom')
 ok(read(J(ROOT, 'pages', 'templates', 'base.html')).count(
     'or perms.auth.can_access_travel or perms.auth.can_access_wellness %}')
    == 2, 'both menus show Personal for it')

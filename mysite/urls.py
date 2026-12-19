@@ -89,6 +89,8 @@ urlpatterns = [
     path("wellness/", include("wellness.urls")),
     # TR-1, 15 Nov 2026 - Travel, under Personal.
     path("travel/", include("travel.urls")),
+    # RA81, 19 Dec 2026 - Study Planner, under Personal.
+    path("study/", include("study.urls")),
     # PK-1, 30 Oct 2026 - passkeys. Under login/ (public, like the
     # password form) and my-profile/ (login only), so the middleware's
     # existing rules already cover them.
