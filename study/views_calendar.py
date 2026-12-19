@@ -70,6 +70,7 @@ def _nav(request, view, day, course, prev, nxt, title):
         'courses': Course.objects.filter(user=request.user),
         'add_url': _link('study:add', d=day.isoformat()),
         'unplanned_count': len(unplanned(request.user)),
+        'overdue_count': _overdue_count(request),
         # RA83 - Back from a day or a week goes to the month it is in;
         # only the month goes back to Personal (Demetri, 19 Dec).
         'back_url': (reverse('personal_page') if view == 'month' else
@@ -77,6 +78,12 @@ def _nav(request, view, day, course, prev, nxt, title):
         'back_label': 'Back to Personal' if view == 'month'
         else 'Back to the month',
     }
+
+
+def _overdue_count(request):
+    from .views_check import overdue_sessions
+    prof = StudyProfile.for_user(request.user)
+    return overdue_sessions(request.user, C.zone(prof.time_zone)).count()
 
 
 def _coming_up(request, tz, today, course, n=6):
@@ -147,9 +154,16 @@ def home(request):
     return redirect('study:month')
 
 
+def _check_first(request, tz):
+    from .views_check import check_due
+    return check_due(request, tz)
+
+
 @study_view
 def today(request):
     prof, tz, today_, course = _ctx(request)
+    if _check_first(request, tz):
+        return redirect('study:check')
     return _day_page(request, prof, tz, today_, today_, course, is_today=True)
 
 
@@ -226,6 +240,8 @@ def week(request):
 @study_view
 def month(request):
     prof, tz, today_, course = _ctx(request)
+    if _check_first(request, tz):
+        return redirect('study:check')
     d = _date(request.GET.get('d'), today_)
     first = d.replace(day=1)
     last = d.replace(day=pycal.monthrange(d.year, d.month)[1])

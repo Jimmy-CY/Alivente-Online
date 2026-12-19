@@ -1,0 +1,127 @@
+<script>
+/* RA85, 19 Dec 2026 - drag and drop on the week (R27). Hold and drag a
+   lecture or a planned session to another day or time (quarter hours).
+   Before anything moves the server says what would happen - overlaps, the
+   study window, the due date, sessions pushed out - and you choose; a
+   repeating item asks "just this one" or "this and all following". A
+   session you move is kept where you put it. A plain click still opens. */
+(function () {
+  var px = {{ hour_px }};
+  var url = '{% url "study:move" %}';
+  var tokenEl = document.querySelector('input[name=csrfmiddlewaretoken]');
+  var token = tokenEl ? tokenEl.value : '';
+  var drag = null, ghost = null, panel = null, lastEl = null;
+
+  function colAt(x, y) {
+    var els = document.elementsFromPoint(x, y);
+    for (var i = 0; i < els.length; i++) {
+      var c = els[i].closest('[data-sp-slot]');
+      if (c) { return c; }
+    }
+    return null;
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function place(e) {
+    var col = colAt(e.clientX, e.clientY);
+    if (!col) { return null; }
+    var r = col.getBoundingClientRect();
+    var mins = Math.round(((e.clientY - r.top - drag.grab) / px) * 4) * 15;
+    mins = Math.max(0, mins);
+    var first = +col.getAttribute('data-first-hour');
+    var h = first + Math.floor(mins / 60), m = mins % 60;
+    if (h > 23) { h = 23; m = 45; }
+    return {col: col, top: mins * px / 60, day: col.getAttribute('data-sp-slot'), time: pad(h) + ':' + pad(m)};
+  }
+  function showGhost(p) {
+    if (!ghost) { ghost = document.createElement('div'); ghost.className = 'sp-drop-ghost'; }
+    if (ghost.parentNode !== p.col) { p.col.appendChild(ghost); }
+    ghost.style.top = p.top + 'px';
+    ghost.style.height = Math.max(18, drag.min * px / 60) + 'px';
+    ghost.textContent = p.time;
+  }
+  function clear() {
+    if (ghost && ghost.parentNode) { ghost.parentNode.removeChild(ghost); }
+    if (lastEl) { lastEl.classList.remove('is-dragging'); }
+  }
+  function closePanel() { if (panel) { panel.remove(); panel = null; } }
+  function send(body, done) {
+    fetch(url, {method: 'POST', credentials: 'same-origin',
+                headers: {'Content-Type': 'application/json', 'X-CSRFToken': token},
+                body: JSON.stringify(body)})
+      .then(function (r) { return r.json(); }).then(done)
+      .catch(function () { closePanel(); clear(); window.location.reload(); });
+  }
+  function ask(el, p) {
+    var body = {kind: el.getAttribute('data-kind'), id: el.getAttribute('data-id'),
+                o: el.getAttribute('data-o') || '', start: p.day + 'T' + p.time};
+    send(body, function (res) {
+      if (res.error) { clear(); return; }
+      closePanel();
+      panel = document.createElement('div');
+      panel.className = 'sp-move-panel'; panel.setAttribute('role', 'dialog');
+      var h = document.createElement('h6');
+      h.textContent = 'Move ' + res.title + ' to ' + res.when + '?';
+      panel.appendChild(h);
+      if (res.warnings.length) {
+        var ul = document.createElement('ul');
+        res.warnings.forEach(function (w) { var li = document.createElement('li'); li.textContent = w; ul.appendChild(li); });
+        panel.appendChild(ul);
+      }
+      var row = document.createElement('div'); row.className = 'sp-move-btns';
+      function btn(label, cls, fn) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + cls; b.textContent = label;
+        b.addEventListener('click', fn); row.appendChild(b); return b;
+      }
+      function go(scope) {
+        body.commit = 1; if (scope) { body.scope = scope; }
+        send(body, function (r2) { window.location = r2.go || window.location.href; });
+      }
+      if (res.repeats) {
+        btn('Just this one', 'action-primary', function () { go('one'); }).focus();
+        btn('This and all following', 'action-secondary', function () { go('following'); });
+      } else {
+        btn(res.warnings.length ? 'Move anyway' : 'Move', 'action-primary', function () { go(); }).focus();
+      }
+      btn('Cancel', 'action-secondary', function () { closePanel(); clear(); });
+      panel.appendChild(row);
+      document.body.appendChild(panel);
+    });
+  }
+
+  document.querySelectorAll('[data-drag]').forEach(function (el) {
+    // A link is draggable by the browser itself; that would take over.
+    el.setAttribute('draggable', 'false');
+    el.addEventListener('dragstart', function (e) { e.preventDefault(); });
+    el.addEventListener('pointerdown', function (e) {
+      if (e.button && e.button !== 0) { return; }
+      if (e.pointerType === 'mouse') { e.preventDefault(); }
+      var r = el.getBoundingClientRect();
+      drag = {el: el, x: e.clientX, y: e.clientY, grab: e.clientY - r.top,
+              min: +el.getAttribute('data-min') || 60, on: false,
+              touch: e.pointerType === 'touch', t0: Date.now(), id: e.pointerId};
+    });
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!drag) { return; }
+    var far = Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 6;
+    if (!drag.on) {
+      if (!far) { return; }
+      // On a phone, a quick swipe scrolls; hold first to drag.
+      if (drag.touch && Date.now() - drag.t0 < 350) { drag = null; return; }
+      drag.on = true; lastEl = drag.el; drag.el.classList.add('is-dragging');
+      try { drag.el.setPointerCapture(drag.id); } catch (err) { /* ignore */ }
+    }
+    e.preventDefault();
+    var p = place(e);
+    if (p) { drag.last = p; showGhost(p); }
+  });
+  document.addEventListener('pointerup', function (e) {
+    if (!drag) { return; }
+    var d = drag; drag = null;
+    if (!d.on) { return; }                       // a click: let it open
+    d.el.addEventListener('click', function stop(ev) { ev.preventDefault(); d.el.removeEventListener('click', stop, true); }, true);
+    if (d.last) { ask(d.el, d.last); } else { clear(); }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closePanel(); clear(); } });
+})();
+</script>

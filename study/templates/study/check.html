@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% load help_modal_tags %}
+{% block title %}How did it go? - Study Planner{% endblock %}
+{# STUDY PLANNER - RA85, 19 Dec 2026. Sessions from earlier days not ticked: Done, Done in less time, or Not done - plan it again (R26, R38). A missed day is met gently (Q45). #}
+{% block content %}
+{% include 'study/_style.html' %}
+<h2 class="page-title-h2">STUDY PLANNER</h2>
+<h4 class="page-subtitle-h4">HOW DID IT GO?</h4>
+<form method="post">
+{% csrf_token %}
+<div class="page-action-buttons">
+    <button type="submit" class="btn action-primary"{% if not rows %} disabled{% endif %}><i class="fas fa-check"></i> Save</button>
+    <a href="{% url 'study:today' %}" class="btn action-secondary">Ask me later</a>
+    <a href="{% url 'study:home' %}" class="btn action-back" aria-label="Back to the calendar"><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
+</div>
+<div class="sp-wrap">
+{% if rows %}
+<p class="sp-lead">Fresh start today. {% if rows|length == 1 %}One session from earlier wasn&rsquo;t ticked{% else %}{{ rows|length }} sessions from earlier weren&rsquo;t ticked{% endif %} &ndash; how did {% if rows|length == 1 %}it{% else %}they{% endif %} go? Anything not done goes back to be planned again, and you&rsquo;ll see the new plan before anything changes.</p>
+{% for s in rows %}
+<section class="form-card sp-check-card">
+    <h5 class="form-section-title"><span class="sp-dot sp-bg-{{ s.task.type.colour }}" aria-hidden="true"></span> {{ s.task.title }}</h5>
+    <p class="sp-muted">{{ s.local|date:'l j F' }}, {{ s.local|time:'H:i' }}&ndash;{{ s.clock_end|time:'H:i' }} &middot; {{ s.minutes }} min of work</p>
+    <div class="sp-check-choices" role="radiogroup" aria-label="{{ s.task.title }}">
+        <label class="sp-type-chip"><input type="radio" name="s{{ s.pk }}" value="done" checked><span><i class="fas fa-check" aria-hidden="true"></i> Done</span></label>
+        <label class="sp-type-chip"><input type="radio" name="s{{ s.pk }}" value="short" data-sp-short="{{ s.pk }}"><span><i class="fas fa-hourglass-half" aria-hidden="true"></i> Done in less time</span></label>
+        <label class="sp-type-chip"><input type="radio" name="s{{ s.pk }}" value="missed"><span><i class="fas fa-redo" aria-hidden="true"></i> Not done &ndash; plan it again</span></label>
+    </div>
+    <div class="form-group sp-took" id="took-{{ s.pk }}" hidden><label for="m{{ s.pk }}"><strong>It took (minutes)</strong></label><input type="number" min="5" max="{{ s.minutes|add:'-5' }}" step="5" id="m{{ s.pk }}" name="m{{ s.pk }}" class="form-control sp-count"></div>
+</section>
+{% endfor %}
+{% else %}
+<div class="alv-empty"><p class="alv-empty-title">All caught up</p><p class="alv-empty-hint">Every session before today is ticked.</p></div>
+{% endif %}
+</div>
+</form>
+<script>
+(function () {
+  document.querySelectorAll('.sp-check-card').forEach(function (card) {
+    var short = card.querySelector('[data-sp-short]');
+    var box = short && document.getElementById('took-' + short.getAttribute('data-sp-short'));
+    card.querySelectorAll('input[type=radio]').forEach(function (r) {
+      r.addEventListener('change', function () { if (box) { box.hidden = !short.checked; } });
+    });
+  });
+})();
+</script>
+{% render_help_modal "study_planner" %}
+{% endblock %}

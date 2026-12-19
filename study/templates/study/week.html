@@ -6,7 +6,7 @@
 {% include 'study/_style.html' %}
 {% include 'study/_nav.html' %}
 
-<p class="sp-week-sum">{% if count %}{{ count }} item{{ count|pluralize }} &middot; {{ busy }}{% else %}Nothing this week yet{% endif %} <span class="sp-legend"><span class="sp-band-key" aria-hidden="true"></span> study window</span></p>
+<p class="sp-week-sum">{% csrf_token %}{% if count %}{{ count }} item{{ count|pluralize }} &middot; {{ busy }}{% else %}Nothing this week yet{% endif %} <span class="sp-legend"><span class="sp-band-key" aria-hidden="true"></span> study window</span></p>
 <div class="sp-week-grid" style="--sp-hour: {{ hour_px }}px">
     <div class="sp-wg-head">
         <span class="sp-wg-gutter"></span>
@@ -23,7 +23,7 @@
             {% for h in hours %}<span class="sp-wg-line" style="top: {% widthratio forloop.counter0 1 hour_px %}px" aria-hidden="true"></span>{% endfor %}
             {% if c.band %}<span class="sp-wg-band" style="top: {{ c.band.top }}px; height: {{ c.band.height }}px" aria-hidden="true"></span>{% endif %}
             {% for b in c.blocks %}{% with o=b.occ back='week' %}
-            <a href="{% include 'study/_occ_link.html' %}" class="sp-block sp-c-{{ o.type.colour }}{% if o.is_deadline %} is-deadline{% endif %}{% if o.kind == 'session' %} is-session{% if o.done %} is-done{% endif %}{% endif %}" style="top: {{ b.top }}px; height: {{ b.height }}px; left: calc({{ b.left|floatformat:'2u' }}% + 2px); width: calc({{ b.width|floatformat:'2u' }}% - 4px)" title="{{ o.start|time:'H:i' }}–{{ o.end|time:'H:i' }} {{ o.title }}{% if o.location %} · {{ o.location }}{% endif %}">
+            <a href="{% include 'study/_occ_link.html' %}"{% if o.kind == 'fixed' %} data-drag data-kind="fixed" data-id="{{ o.pk }}" data-o="{% if o.repeats %}{{ o.key }}{% endif %}"{% elif o.kind == 'session' and not o.done %} data-drag data-kind="session" data-id="{{ o.session.pk }}"{% endif %} data-min="{{ o.minutes }}" class="sp-block sp-c-{{ o.type.colour }}{% if o.is_deadline %} is-deadline{% endif %}{% if o.kind == 'session' %} is-session{% if o.done %} is-done{% endif %}{% endif %}" style="top: {{ b.top }}px; height: {{ b.height }}px; left: calc({{ b.left|floatformat:'2u' }}% + 2px); width: calc({{ b.width|floatformat:'2u' }}% - 4px)" title="{{ o.start|time:'H:i' }}–{{ o.end|time:'H:i' }} {{ o.title }}{% if o.location %} · {{ o.location }}{% endif %}">
                 <strong>{% if o.kind == 'session' and o.done %}<i class="fas fa-check" aria-hidden="true"></i> {% endif %}{{ o.title }}</strong><span>{{ o.start|time:'H:i' }}{% if o.label %} &middot; {{ o.label }}{% endif %}{% if o.location %} &middot; {{ o.location }}{% endif %}</span>
             </a>
             {% endwith %}{% endfor %}
@@ -32,5 +32,6 @@
     </div>
 </div>
 {% include 'study/_slot_js.html' %}
+{% include 'study/_drag_js.html' %}
 {% render_help_modal "study_planner" %}
 {% endblock %}

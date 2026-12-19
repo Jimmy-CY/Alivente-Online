@@ -1,7 +1,8 @@
 """study/urls.py - RA81, 19 Dec 2026. Mounted at /study/."""
 from django.urls import path
 
-from . import views, views_calendar as cal, views_tasks as tk
+from . import views, views_calendar as cal, views_check as ck
+from . import views_tasks as tk
 
 app_name = 'study'
 
@@ -26,6 +27,9 @@ urlpatterns = [
     path('session/<int:pk>/remove/', tk.session_remove,
          name='session_remove'),
     path('session/<int:pk>/tick/', tk.session_tick, name='session_tick'),
+    # RA85, 19 Dec 2026 - yesterday's check, and drag and drop.
+    path('check/', ck.check, name='check'),
+    path('move/', ck.move, name='move'),
     path('plan/', tk.plan, name='plan'),
     path('plan/make/', tk.plan_make, name='plan_make'),
     path('plan/accept/', tk.plan_accept, name='plan_accept'),

@@ -269,3 +269,15 @@
 .sp-sess-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 6px; }
 @media screen and (max-width: 768px) { .sp-change { padding-left: 0; } }
 </style>
+<style>
+/* ---------- RA85, 19 Dec 2026 - the check, and drag and drop ---------- */
+.sp-check-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.sp-took { margin: 10px 0 0; max-width: 220px; }
+.sp-block.is-dragging { opacity: .85; box-shadow: 0 6px 18px rgba(0, 0, 0, .18); z-index: 5; cursor: grabbing; }
+.sp-block[data-drag] { cursor: grab; touch-action: none; }
+.sp-drop-ghost { position: absolute; left: 2px; right: 2px; border: 2px dashed var(--alv-accent); border-radius: 6px; background: var(--alv-accent-soft); pointer-events: none; z-index: 4; font-size: 0.7rem; font-weight: 700; color: var(--alv-accent-ink); padding: 2px 4px; }
+.sp-move-panel { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 1060; width: min(560px, calc(100% - 24px)); background: var(--alv-paper); border: 1px solid var(--alv-line); border-radius: 14px; box-shadow: 0 12px 40px rgba(0, 0, 0, .22); padding: 16px 18px; }
+.sp-move-panel h6 { margin: 0 0 6px; font-weight: 700; color: var(--alv-ink); }
+.sp-move-panel ul { margin: 6px 0 10px; padding-left: 18px; color: var(--alv-warn-ink); font-size: 0.9rem; }
+.sp-move-panel .sp-move-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+</style>
