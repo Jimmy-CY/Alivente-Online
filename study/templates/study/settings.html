@@ -9,7 +9,7 @@
 <div class="page-action-buttons">
     <button type="submit" form="sp-settings-form" class="btn action-primary"><i class="fas fa-save"></i> Save settings</button>
     <button type="button" class="btn action-secondary" data-toggle="modal" data-target="#study_plannerHelpModal" title="How the Study Planner works"><i class="fas fa-question-circle"></i> Help</button>
-    <a href="{% url 'personal_page' %}" class="btn action-back" aria-label="Back to Personal"><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
+    <a href="{% url 'study:home' %}" class="btn action-back" aria-label="Back to the calendar"><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
 </div>
 
 <div class="sp-wrap">
@@ -113,53 +113,57 @@
 </form>
 
 <section class="form-card" id="sp-days-off">
-    <h5 class="form-section-title"><i class="fas fa-umbrella-beach"></i> Days off</h5>
-    <p class="sp-lead">Single dates with no study planned, on top of the days switched off above.</p>
+    <h5 class="form-section-title"><i class="fas fa-umbrella-beach"></i> Days off and holidays</h5>
+    <p class="sp-lead">A day, or a run of days such as Christmas, with no study planned &ndash; on top of the weekdays switched off above. Lectures and other fixed items on those days still show.</p>
     {% if days_off %}
     <ul class="sp-list">
         {% for off in days_off %}
-        <li><span><strong>{{ off.date|date:"D j M Y" }}</strong>{% if off.note %} &middot; {{ off.note }}{% endif %}</span>
+        <li><span><strong>{{ off.date|date:"D j M Y" }}{% if off.end_date %} &ndash; {{ off.end_date|date:"D j M Y" }}{% endif %}</strong>{% if off.end_date %} <span class="sp-muted">({{ off.days }} days)</span>{% endif %}{% if off.note %} &middot; {{ off.note }}{% endif %}</span>
             <form method="post" action="{% url 'study:day_off_delete' off.pk %}">{% csrf_token %}<button type="submit" class="icon-action-btn icon-delete" title="Remove this day off" aria-label="Remove day off {{ off.date|date:'j M Y' }}"><i class="fas fa-trash-alt"></i></button></form></li>
         {% endfor %}
     </ul>
     {% else %}
-    <div class="alv-empty"><p class="alv-empty-title">No days off coming up</p><p class="alv-empty-hint">Add a date below, such as a trip home.</p></div>
+    <div class="alv-empty"><p class="alv-empty-title">No days off coming up</p><p class="alv-empty-hint">Add a day or a range below, such as Christmas.</p></div>
     {% endif %}
     <form method="post" action="{% url 'study:day_off_add' %}" class="sp-add-row">
         {% csrf_token %}
-        <div class="form-group"><label for="sp-off-date"><strong>Date</strong> <span class="alv-req" aria-hidden="true"></span></label><input type="date" id="sp-off-date" name="date" class="form-control" required></div>
-        <div class="form-group sp-grow"><label for="sp-off-note"><strong>Note</strong></label><input id="sp-off-note" name="note" class="form-control" maxlength="80" placeholder="Optional, e.g. Home for the weekend"></div>
-        <button type="submit" class="btn action-secondary"><i class="fas fa-plus"></i> Add day off</button>
+        <div class="form-group"><label for="sp-off-date"><strong>From</strong> <span class="alv-req">*</span></label><input type="date" id="sp-off-date" name="date" class="form-control" required></div>
+        <div class="form-group"><label for="sp-off-end"><strong>To</strong></label><input type="date" id="sp-off-end" name="end_date" class="form-control" aria-describedby="sp-off-end-help"></div>
+        <div class="form-group sp-grow"><label for="sp-off-note"><strong>Note</strong></label><input id="sp-off-note" name="note" class="form-control" maxlength="80" placeholder="Optional, e.g. Christmas at home"></div>
+        <button type="submit" class="btn action-secondary"><i class="fas fa-plus"></i> Add time off</button>
+        <small id="sp-off-end-help" class="form-text sp-off-help">Leave To empty for a single day.</small>
     </form>
 </section>
 
 <section class="form-card" id="sp-types">
     <h5 class="form-section-title"><i class="fas fa-tags"></i> Types</h5>
-    <p class="sp-lead">The type you pick when adding something decides what it is. <strong>Fixed</strong> items have their own date and time (lectures, exams, gym). <strong>Plannable</strong> ones have a time needed and a complete-by date, and the planner finds the time. Changing a type&rsquo;s kind affects new items only. Starting types can be hidden but not deleted.</p>
+    <p class="sp-lead">The type you pick when adding something decides what it is. <strong>Fixed</strong> items have their own date and time (lectures, exams, gym). <strong>Plannable</strong> ones have a time needed and a complete-by date, and the planner finds the time. Changing a type&rsquo;s kind affects new items only. Every type can be renamed, changed or deleted; one already in use can be hidden (untick Shown) instead of deleted.</p>
     <div class="table-container">
     <table class="alv-table sp-types">
-        <thead><tr><th>Name</th><th>Kind</th><th>Colour</th><th>Icon</th><th>Deadline</th><th>Shown</th><th><span class="alv-visually-hidden">Actions</span></th></tr></thead>
+        <thead><tr><th>Name</th><th>Kind</th><th>Colour</th><th>Icon</th><th>Deadline</th><th>Shown</th><th><span class="alv-visually-hidden">Delete</span></th></tr></thead>
         <tbody>
         {% for t in types %}
         <tr{% if t.hidden %} class="is-hidden"{% endif %} data-sp-type="{{ t.pk }}">
-            <td data-label="Name"><span class="sp-type-name"><i class="fas {{ t.icon }} sp-ink-{{ t.colour }}" aria-hidden="true"></i><input name="name" form="sp-type-{{ t.pk }}" class="form-control" maxlength="40" value="{{ t.name }}" aria-label="Name"></span>{% if t.is_builtin %}<small class="form-text">Starting type</small>{% endif %}</td>
-            <td data-label="Kind"><select name="kind" form="sp-type-{{ t.pk }}" class="form-control" aria-label="Kind of {{ t.name }}">{% for k, label in kinds %}<option value="{{ k }}"{% if t.kind == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></td>
-            <td data-label="Colour"><select name="colour" form="sp-type-{{ t.pk }}" class="form-control sp-colour sp-c-{{ t.colour }}" aria-label="Colour of {{ t.name }}" data-sp-colour>{% for c, cname in colours %}<option value="{{ c }}"{% if t.colour == c %} selected{% endif %}>{{ cname }}</option>{% endfor %}</select></td>
-            <td data-label="Icon"><select name="icon" form="sp-type-{{ t.pk }}" class="form-control" aria-label="Icon of {{ t.name }}">{% for code, label in icons %}<option value="{{ code }}"{% if t.icon == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></td>
-            <td data-label="Deadline"><label class="sp-tick"><input type="checkbox" name="has_deadline" value="1" form="sp-type-{{ t.pk }}"{% if t.has_deadline %} checked{% endif %}><span class="alv-visually-hidden">Shows as a deadline with a countdown</span></label></td>
-            <td data-label="Shown"><label class="sp-tick"><input type="checkbox" name="shown" value="1" form="sp-type-{{ t.pk }}"{% if not t.hidden %} checked{% endif %}><span class="alv-visually-hidden">Shown when adding</span></label></td>
+            <td data-label="Name"><span class="sp-type-name"><i class="fas {{ t.icon }} sp-ink-{{ t.colour }}" aria-hidden="true"></i><input name="t{{ t.pk }}_name" form="sp-settings-form" class="form-control" maxlength="40" value="{{ t.name }}" aria-label="Name"></span></td>
+            <td data-label="Kind"><select name="t{{ t.pk }}_kind" form="sp-settings-form" class="form-control" aria-label="Kind of {{ t.name }}">{% for k, label in kinds %}<option value="{{ k }}"{% if t.kind == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></td>
+            <td data-label="Colour"><select name="t{{ t.pk }}_colour" form="sp-settings-form" class="form-control sp-colour sp-c-{{ t.colour }}" aria-label="Colour of {{ t.name }}" data-sp-colour>{% for c, cname in colours %}<option value="{{ c }}"{% if t.colour == c %} selected{% endif %}>{{ cname }}</option>{% endfor %}</select></td>
+            <td data-label="Icon"><select name="t{{ t.pk }}_icon" form="sp-settings-form" class="form-control" aria-label="Icon of {{ t.name }}">{% for code, label in icons %}<option value="{{ code }}"{% if t.icon == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></td>
+            <td data-label="Deadline"><label class="sp-tick"><input type="checkbox" name="t{{ t.pk }}_has_deadline" value="1" form="sp-settings-form"{% if t.has_deadline %} checked{% endif %}><span class="alv-visually-hidden">Shows as a deadline with a countdown</span></label></td>
+            <td data-label="Shown"><label class="sp-tick"><input type="checkbox" name="t{{ t.pk }}_shown" value="1" form="sp-settings-form"{% if not t.hidden %} checked{% endif %}><span class="alv-visually-hidden">Shown when adding</span></label></td>
             <td data-label="" class="sp-row-actions">
-                <form id="sp-type-{{ t.pk }}" method="post" action="{% url 'study:type_save' t.pk %}">{% csrf_token %}<button type="submit" class="btn action-secondary sp-small-btn">Save</button></form>
-                {% if not t.is_builtin %}<form method="post" action="{% url 'study:type_delete' t.pk %}" onsubmit="return confirm('Delete the type {{ t.name|escapejs }}?');">{% csrf_token %}<button type="submit" class="icon-action-btn icon-delete" title="Delete this type" aria-label="Delete {{ t.name }}"><i class="fas fa-trash-alt"></i></button></form>{% endif %}
+                <input type="hidden" name="t{{ t.pk }}_present" value="1" form="sp-settings-form">
+                <button type="submit" form="sp-type-del-{{ t.pk }}" class="icon-action-btn icon-delete" title="Delete this type" aria-label="Delete {{ t.name }}" onclick="return confirm('Delete the type {{ t.name|escapejs }}?');"><i class="fas fa-trash-alt"></i></button>
             </td>
         </tr>
         {% endfor %}
         </tbody>
     </table>
     </div>
+    {% for t in types %}<form id="sp-type-del-{{ t.pk }}" method="post" action="{% url 'study:type_delete' t.pk %}">{% csrf_token %}</form>{% endfor %}
+    <p class="form-text sp-save-note">Changes to the types are saved with <strong>Save settings</strong> at the top.</p>
     <form method="post" action="{% url 'study:type_add' %}" class="sp-add-row">
         {% csrf_token %}
-        <div class="form-group sp-grow"><label for="sp-new-type"><strong>New type</strong> <span class="alv-req" aria-hidden="true"></span></label><input id="sp-new-type" name="name" class="form-control" maxlength="40" required placeholder="e.g. Lab, Tutorial, Reading"></div>
+        <div class="form-group sp-grow"><label for="sp-new-type"><strong>New type</strong> <span class="alv-req">*</span></label><input id="sp-new-type" name="name" class="form-control" maxlength="40" required placeholder="e.g. Lab, Tutorial, Reading"></div>
         <div class="form-group"><label for="sp-new-kind"><strong>Kind</strong></label><select id="sp-new-kind" name="kind" class="form-control">{% for k, label in kinds %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></div>
         <div class="form-group"><label for="sp-new-colour"><strong>Colour</strong></label><select id="sp-new-colour" name="colour" class="form-control sp-colour sp-c-5" data-sp-colour>{% for c, cname in colours %}<option value="{{ c }}"{% if c == 5 %} selected{% endif %}>{{ cname }}</option>{% endfor %}</select></div>
         <div class="form-group"><label for="sp-new-icon"><strong>Icon</strong></label><select id="sp-new-icon" name="icon" class="form-control">{% for code, label in icons %}<option value="{{ code }}"{% if code == 'fa-star' %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
@@ -175,11 +179,11 @@
     <ul class="sp-list">
         {% for c in courses %}
         <li>
-            <form method="post" action="{% url 'study:course_save' c.pk %}" class="sp-course-row">{% csrf_token %}
-                <select name="colour" class="form-control sp-colour sp-c-{{ c.colour }}" aria-label="Colour of {{ c.name }}" data-sp-colour>{% for n, cname in colours %}<option value="{{ n }}"{% if c.colour == n %} selected{% endif %}>{{ cname }}</option>{% endfor %}</select>
-                <input name="name" class="form-control" maxlength="80" value="{{ c.name }}" aria-label="Course name">
-                <button type="submit" class="btn action-secondary sp-small-btn">Save</button>
-            </form>
+            <span class="sp-course-row">
+                <input type="hidden" name="c{{ c.pk }}_present" value="1" form="sp-settings-form">
+                <select name="c{{ c.pk }}_colour" form="sp-settings-form" class="form-control sp-colour sp-c-{{ c.colour }}" aria-label="Colour of {{ c.name }}" data-sp-colour>{% for n, cname in colours %}<option value="{{ n }}"{% if c.colour == n %} selected{% endif %}>{{ cname }}</option>{% endfor %}</select>
+                <input name="c{{ c.pk }}_name" form="sp-settings-form" class="form-control" maxlength="80" value="{{ c.name }}" aria-label="Course name">
+            </span>
             <form method="post" action="{% url 'study:course_delete' c.pk %}" onsubmit="return confirm('Delete the course {{ c.name|escapejs }}? Its items stay, without a course.');">{% csrf_token %}<button type="submit" class="icon-action-btn icon-delete" title="Delete this course" aria-label="Delete {{ c.name }}"><i class="fas fa-trash-alt"></i></button></form>
         </li>
         {% endfor %}
@@ -189,7 +193,7 @@
     {% endif %}
     <form method="post" action="{% url 'study:course_add' %}" class="sp-add-row">
         {% csrf_token %}
-        <div class="form-group sp-grow"><label for="sp-new-course"><strong>New course</strong> <span class="alv-req" aria-hidden="true"></span></label><input id="sp-new-course" name="name" class="form-control" maxlength="80" required placeholder="e.g. Oncology 201"></div>
+        <div class="form-group sp-grow"><label for="sp-new-course"><strong>New course</strong> <span class="alv-req">*</span></label><input id="sp-new-course" name="name" class="form-control" maxlength="80" required placeholder="e.g. Oncology 201"></div>
         <div class="form-group"><label for="sp-course-colour"><strong>Colour</strong></label><select id="sp-course-colour" name="colour" class="form-control sp-colour sp-c-1" data-sp-colour>{% for n, cname in colours %}<option value="{{ n }}">{{ cname }}</option>{% endfor %}</select></div>
         <button type="submit" class="btn action-secondary"><i class="fas fa-plus"></i> Add course</button>
     </form>

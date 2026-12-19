@@ -170,6 +170,28 @@ class SaveWeek(TestCase):
             profile=self.p, weekday=0).study_minutes)
 
 
+def _settings_post(client, **extra):
+    """Save settings as the page sends it: the week and the planner
+    settings, plus (RA82) any type or course rows given in extra."""
+    data = {'time_zone': 'Europe/London', 'break_between': '15',
+            'long_break': '30', 'long_every': '60', 'shortest': '30',
+            'early': '1', 'remind': '15', 'sound': '1', 'sunday_email': '0'}
+    for d in range(7):
+        data.update({'on_%d' % d: '1', 'start_%d' % d: '09:00',
+                     'end_%d' % d: '18:00', 'cap_%d' % d: 'whole'})
+    data.update(extra)
+    return client.post('/study/settings/save/', data, follow=True)
+
+
+def _type_row(t, **kw):
+    row = {'present': '1', 'name': t.name, 'kind': t.kind,
+           'colour': str(t.colour), 'icon': t.icon,
+           'has_deadline': '1' if t.has_deadline else '0', 'shown': '1'}
+    row.update(kw)
+    return {'t%d_%s' % (t.pk, k): v for k, v in row.items()
+            if v is not None}
+
+
 class TypesAndCourses(TestCase):
     def setUp(self):
         self.u = _user('erene')
@@ -177,11 +199,10 @@ class TypesAndCourses(TestCase):
         StudyProfile.for_user(self.u)
 
     def test_kind_switch_on_a_starting_type(self):
+        # RA82 - saved by Save settings, as Demetri pressed it.
         t = ActivityType.objects.get(user=self.u, builtin_code='assessment')
-        self.client.post('/study/settings/type/%d/' % t.pk, {
-            'name': 'In-class test', 'kind': 'fixed', 'colour': '7',
-            'icon': 'fa-clipboard-check', 'has_deadline': '1',
-            'shown': '1'})
+        _settings_post(self.client, **_type_row(
+            t, name='In-class test', kind='fixed', colour='7'))
         t.refresh_from_db()
         self.assertEqual((t.name, t.kind, t.colour), ('In-class test',
                                                       'fixed', 7))
@@ -191,16 +212,29 @@ class TypesAndCourses(TestCase):
         task = Task.objects.create(user=self.u, type=t, title='Essay',
                                    minutes_needed=120,
                                    complete_by=dt.date(2027, 1, 15))
-        r = self.client.post('/study/settings/type/%d/' % t.pk, {
-            'name': t.name, 'kind': 'fixed', 'colour': '3',
-            'icon': t.icon, 'shown': '1'}, follow=True)
+        r = _settings_post(self.client, **_type_row(t, kind='fixed'))
         self.assertContains(r, 'stay as they are')
         self.assertTrue(Task.objects.filter(pk=task.pk).exists())
 
-    def test_starting_type_cannot_be_deleted(self):
+    def test_starting_type_deleted_when_unused(self):
+        # RA82 - Demetri: starting types can be deleted too.
         t = ActivityType.objects.get(user=self.u, builtin_code='lecture')
         self.client.post('/study/settings/type/%d/delete/' % t.pk)
+        self.assertFalse(ActivityType.objects.filter(pk=t.pk).exists())
+
+    def test_type_in_use_not_deleted(self):
+        t = ActivityType.objects.get(user=self.u, builtin_code='assignment')
+        Task.objects.create(user=self.u, type=t, title='Essay',
+                            minutes_needed=60,
+                            complete_by=dt.date(2027, 1, 15))
+        self.client.post('/study/settings/type/%d/delete/' % t.pk)
         self.assertTrue(ActivityType.objects.filter(pk=t.pk).exists())
+
+    def test_last_type_kept(self):
+        types = list(ActivityType.objects.filter(user=self.u))
+        for t in types:
+            self.client.post('/study/settings/type/%d/delete/' % t.pk)
+        self.assertEqual(ActivityType.objects.filter(user=self.u).count(), 1)
 
     def test_own_type_added_and_deleted(self):
         self.client.post('/study/settings/type/add/', {
@@ -212,10 +246,31 @@ class TypesAndCourses(TestCase):
 
     def test_hide(self):
         t = ActivityType.objects.get(user=self.u, builtin_code='exercise')
-        self.client.post('/study/settings/type/%d/' % t.pk, {
-            'name': t.name, 'kind': t.kind, 'colour': '6', 'icon': t.icon})
+        _settings_post(self.client, **_type_row(t, shown=None))
         t.refresh_from_db()
         self.assertTrue(t.hidden)
+
+    def test_page_names_every_type_field_for_save_settings(self):
+        # RA82 - every field of a type row belongs to the Save settings
+        # form under its own name; one left unnamed would be saved as
+        # unticked and hide every type.
+        r = self.client.get('/study/settings/')
+        html = r.content.decode()
+        for t in ActivityType.objects.filter(user=self.u):
+            for f in ('present', 'name', 'kind', 'colour', 'icon',
+                      'has_deadline', 'shown'):
+                self.assertIn('name="t%d_%s"' % (t.pk, f), html,
+                              '%s %s' % (t.name, f))
+        self.assertNotIn('name="shown" value="1" form="sp-settings-form"',
+                         html)
+
+    def test_course_renamed_by_save_settings(self):
+        c = Course.objects.create(user=self.u, name='Onc', colour=1)
+        _settings_post(self.client, **{'c%d_present' % c.pk: '1',
+                                       'c%d_name' % c.pk: 'Oncology 201',
+                                       'c%d_colour' % c.pk: '4'})
+        c.refresh_from_db()
+        self.assertEqual((c.name, c.colour), ('Oncology 201', 4))
 
     def test_courses_and_days_off(self):
         self.client.post('/study/settings/course/add/',
@@ -245,8 +300,9 @@ class Isolation(TestCase):
         self.client.login(username='boss', password='pw-x-123')
         self.assertEqual(self.client.post(
             '/study/settings/course/%d/delete/' % c.pk).status_code, 404)
-        self.assertEqual(self.client.post(
-            '/study/settings/type/%d/' % t.pk, {'name': 'X'}).status_code, 404)
+        _settings_post(self.client, **_type_row(t, name='Hacked'))
+        t.refresh_from_db()
+        self.assertNotEqual(t.name, 'Hacked')
         self.assertEqual(self.client.post(
             '/study/settings/day-off/%d/delete/' % off.pk).status_code, 404)
         r = self.client.get('/study/settings/')

@@ -1,0 +1,18 @@
+<script>
+/* RA82 - R9: a click on an empty time opens Add with that day and time
+   (to the quarter hour), both still changeable on the form. */
+(function () {
+  var px = {{ hour_px }};
+  document.querySelectorAll('[data-sp-slot]').forEach(function (col) {
+    col.addEventListener('click', function (e) {
+      if (e.target.closest('a')) { return; }
+      var r = col.getBoundingClientRect();
+      var mins = Math.max(0, Math.floor(((e.clientY - r.top) / px) * 4) * 15);
+      var h = +col.getAttribute('data-first-hour') + Math.floor(mins / 60), m = mins % 60;
+      if (h > 23) { h = 23; m = 45; }
+      var t = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+      window.location = '{% url "study:add" %}?d=' + col.getAttribute('data-sp-slot') + '&t=' + t + '&back={{ view }}';
+    });
+  });
+})();
+</script>

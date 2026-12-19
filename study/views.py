@@ -5,8 +5,8 @@ fetched with get_object_or_404(..., user=request.user) (or through the
 person's own profile), so another person's row is a 404 - for a superuser
 too (R16).
 
-RA81 ships the foundation: the tile, the permission and Settings. The
-calendar arrives in RA82, so /study/ opens Settings until then.
+RA81 shipped the foundation: the tile, the permission and Settings. The
+calendar (RA82) is in views_calendar.py.
 """
 import datetime as dt
 import functools
@@ -106,12 +106,6 @@ def _take_time_zone(request, prof):
 
 
 @study_view
-def home(request):
-    """Until the calendar arrives (RA82), the module opens on Settings."""
-    return redirect('study:settings')
-
-
-@study_view
 def settings_page(request):
     prof = StudyProfile.for_user(request.user)
     types = ActivityType.objects.filter(user=request.user)
@@ -125,7 +119,8 @@ def settings_page(request):
         'example_4h': hm(with_breaks(240, prof)),
         'types': types,
         'courses': Course.objects.filter(user=request.user),
-        'days_off': prof.days_off.filter(date__gte=dt.date.today()),
+        'days_off': [o for o in prof.days_off.all()
+                     if o.last >= dt.date.today()],
         'study_time_choices': STUDY_TIME_CHOICES,
         'break_choices': BREAK_CHOICES,
         'every_choices': EVERY_CHOICES,
@@ -180,10 +175,39 @@ def save_settings(request):
     prof.sound_on = request.POST.get('sound') == '1'
     prof.sunday_email_on = request.POST.get('sunday_email') == '1'
     prof.save()
+    # RA82, 19 Dec 2026 - the Types and Courses tables are saved by the
+    # same Save settings (Demetri: "I change Assessment to Fixed, it saves
+    # and it still shows Plannable" - the top button had not covered them).
+    notes = []
+    for t in ActivityType.objects.filter(user=request.user):
+        pre = 't%d_' % t.pk
+        if request.POST.get(pre + 'present') != '1':
+            continue
+        old = (t.name, t.kind, t.colour, t.icon, t.has_deadline, t.hidden)
+        _type_fields(request, t, pre)
+        if (t.name, t.kind, t.colour, t.icon, t.has_deadline,
+                t.hidden) != old:
+            t.save()
+            if t.kind != old[1] and t.in_use():
+                notes.append('New %s items will be %s; the ones already '
+                             'entered stay as they are.' % (
+                                 t.name, 'plannable' if t.is_plannable
+                                 else 'fixed'))
+    for c in Course.objects.filter(user=request.user):
+        pre = 'c%d_' % c.pk
+        if request.POST.get(pre + 'present') != '1':
+            continue
+        name = (request.POST.get(pre + 'name') or '').strip()[:80]
+        if name and not Course.objects.filter(
+                user=request.user, name__iexact=name).exclude(
+                    pk=c.pk).exists():
+            c.name = name
+        c.colour = _colour(request.POST.get(pre + 'colour'), c.colour)
+        c.save()
     for p in problems:
         messages.error(request, p)
     if not problems:
-        messages.success(request, 'Settings saved.')
+        messages.success(request, ' '.join(['Settings saved.'] + notes))
     return redirect(_settings_url('sp-week'))
 
 
@@ -192,16 +216,27 @@ def save_settings(request):
 @require_POST
 @study_view
 def day_off_add(request):
+    """One day, or a range (From and To) such as Christmas."""
     prof = StudyProfile.for_user(request.user)
     try:
         d = dt.date.fromisoformat(request.POST.get('date', ''))
     except ValueError:
-        messages.error(request, 'Choose a date for the day off.')
+        messages.error(request, 'Choose the date the time off starts.')
         return redirect(_settings_url('sp-days-off'))
+    try:
+        e = dt.date.fromisoformat(request.POST.get('end_date', ''))
+    except ValueError:
+        e = None
+    if e is not None and e < d:
+        messages.error(request, 'The last day off must be on or after the '
+                       'first.')
+        return redirect(_settings_url('sp-days-off'))
+    if e == d:
+        e = None
     note = (request.POST.get('note') or '').strip()[:80]
     DayOff.objects.update_or_create(profile=prof, date=d,
-                                    defaults={'note': note})
-    messages.success(request, 'Day off added.')
+                                    defaults={'note': note, 'end_date': e})
+    messages.success(request, 'Time off added.' if e else 'Day off added.')
     return redirect(_settings_url('sp-days-off'))
 
 
@@ -216,19 +251,20 @@ def day_off_delete(request, pk):
 
 # ---------- types (R6, R7, R19, R40) ----------
 
-def _type_fields(request, t):
-    name = (request.POST.get('name') or '').strip()[:40]
+def _type_fields(request, t, prefix=''):
+    P = request.POST
+    name = (P.get(prefix + 'name') or '').strip()[:40]
     if name:
         t.name = name
-    kind = request.POST.get('kind')
+    kind = P.get(prefix + 'kind')
     if kind in (KIND_FIXED, KIND_PLAN):
         t.kind = kind
-    t.colour = _colour(request.POST.get('colour'), t.colour)
-    icon = request.POST.get('icon')
+    t.colour = _colour(P.get(prefix + 'colour'), t.colour)
+    icon = P.get(prefix + 'icon')
     if icon in dict(ICONS):
         t.icon = icon
-    t.has_deadline = request.POST.get('has_deadline') == '1'
-    t.hidden = request.POST.get('shown') != '1'
+    t.has_deadline = P.get(prefix + 'has_deadline') == '1'
+    t.hidden = P.get(prefix + 'shown') != '1'
     return bool(name) or bool(t.name)
 
 
@@ -250,33 +286,19 @@ def type_add(request):
 
 @require_POST
 @study_view
-def type_save(request, pk):
-    t = get_object_or_404(ActivityType, pk=pk, user=request.user)
-    old_kind = t.kind
-    _type_fields(request, t)
-    t.save()
-    msg = '%s saved.' % t.name
-    if t.kind != old_kind and t.in_use():
-        msg += (' New items of this type will be %s; the ones already '
-                'entered stay as they are.'
-                % ('plannable' if t.is_plannable else 'fixed'))
-    messages.success(request, msg)
-    return redirect(_settings_url('sp-types'))
-
-
-@require_POST
-@study_view
 def type_delete(request, pk):
     t = get_object_or_404(ActivityType, pk=pk, user=request.user)
-    if t.is_builtin:
-        messages.error(request, '%s is one of the starting types: hide it '
-                       'instead (untick Shown).' % t.name)
-    elif t.in_use():
+    # RA82, 19 Dec 2026 - Demetri: "the user should be able to delete or
+    # modify the Starting Types as well". Any type can go while nothing
+    # uses it; one in use is hidden instead, and the last type stays.
+    if t.in_use():
         messages.error(request, '%s is in use, so it cannot be deleted. '
                        'Hide it instead (untick Shown).' % t.name)
+    elif ActivityType.objects.filter(user=request.user).count() <= 1:
+        messages.error(request, 'Keep at least one type.')
     else:
         t.delete()
-        messages.success(request, 'Type deleted.')
+        messages.success(request, '%s deleted.' % t.name)
     return redirect(_settings_url('sp-types'))
 
 
@@ -294,20 +316,6 @@ def course_add(request):
         Course.objects.create(user=request.user, name=name,
                               colour=_colour(request.POST.get('colour')))
         messages.success(request, 'Course added.')
-    return redirect(_settings_url('sp-courses'))
-
-
-@require_POST
-@study_view
-def course_save(request, pk):
-    c = get_object_or_404(Course, pk=pk, user=request.user)
-    name = (request.POST.get('name') or '').strip()[:80]
-    if name and not Course.objects.filter(
-            user=request.user, name__iexact=name).exclude(pk=c.pk).exists():
-        c.name = name
-    c.colour = _colour(request.POST.get('colour'), c.colour)
-    c.save()
-    messages.success(request, 'Course saved.')
     return redirect(_settings_url('sp-courses'))
 
 

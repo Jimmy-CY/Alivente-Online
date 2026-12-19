@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+{% load help_modal_tags %}
+{% block title %}{% if is_new %}Add{% else %}Edit {{ item.title }}{% endif %} - Study Planner{% endblock %}
+{# STUDY PLANNER - RA82, 19 Dec 2026. Add or edit a fixed item: the type first (R8), then when, how long and whether it repeats (R10, R11). #}
+{% block content %}
+{% include 'study/_style.html' %}
+<h2 class="page-title-h2">STUDY PLANNER</h2>
+<h4 class="page-subtitle-h4">{% if is_new %}ADD{% else %}EDIT{% endif %}</h4>
+<form id="sp-item-form" method="post" action="{{ action }}">
+{% csrf_token %}
+<input type="hidden" name="back" value="{{ back }}">
+{% if occ %}<input type="hidden" name="o" value="{{ occ }}">{% endif %}
+<div class="page-action-buttons">
+    <button type="submit" class="btn action-primary"><i class="fas fa-save"></i> Save</button>
+    {% if not is_new %}<button type="submit" form="sp-del-form" class="btn action-secondary action-danger" data-sp-delete><i class="fas fa-trash-alt"></i> Delete</button>{% endif %}
+    <a href="{% url 'study:'|add:back %}?d={{ vals.date }}" class="btn action-back" aria-label="Back without saving"><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
+</div>
+
+<div class="sp-wrap">
+{% if is_repeating and occ %}
+<section class="form-card">
+    <h5 class="form-section-title"><i class="fas fa-redo"></i> This repeats. Change or delete&hellip;</h5>
+    <label class="alv-choice"><input type="radio" name="scope" value="one" checked> <strong>Just this one</strong> &ndash; {{ occ_label }} only; the others stay as they are.</label>
+    <label class="alv-choice"><input type="radio" name="scope" value="following"> <strong>This and all following</strong> &ndash; from this one on; earlier ones stay.</label>
+    <label class="alv-choice"><input type="radio" name="scope" value="all"> <strong>Every one</strong> &ndash; the whole series (it keeps its first date; a new time of day applies to all).</label>
+</section>
+{% endif %}
+
+<section class="form-card">
+    <h5 class="form-section-title"><i class="fas fa-tags"></i> What is it?</h5>
+    <div class="sp-type-chips" role="radiogroup" aria-label="Type">
+        {% for t in types %}
+        {% if t.kind == 'fixed' or not is_new and vals.type == t.pk|stringformat:'s' %}
+        <label class="sp-type-chip"><input type="radio" name="type" value="{{ t.pk }}"{% if vals.type == t.pk|stringformat:'s' %} checked{% endif %}><span><span class="sp-dot sp-bg-{{ t.colour }}" aria-hidden="true"></span><i class="fas {{ t.icon }}" aria-hidden="true"></i> {{ t.name }}</span></label>
+        {% else %}
+        <span class="sp-type-chip is-later" title="Plannable: arrives in the next update"><span><span class="sp-dot sp-bg-{{ t.colour }}" aria-hidden="true"></span><i class="fas {{ t.icon }}" aria-hidden="true"></i> {{ t.name }}</span></span>
+        {% endif %}
+        {% endfor %}
+    </div>
+    <small class="form-text">Fixed items have their own date and time. Plannable ones (greyed) &ndash; where the planner finds the time &ndash; arrive in the next update. Types are set in <a href="{% url 'study:settings' %}#sp-types">Settings</a>.</small>
+</section>
+
+<section class="form-card">
+    <h5 class="form-section-title"><i class="fas fa-clock"></i> When</h5>
+    <div class="form-grid">
+        <div class="form-group form-group-full"><label for="sp-title"><strong>Title</strong></label><input id="sp-title" name="title" class="form-control" maxlength="120" value="{{ vals.title }}" placeholder="e.g. Pathology lecture (the type's name if left empty)"></div>
+        <div class="form-group"><label for="sp-date"><strong>Date</strong> <span class="alv-req">*</span></label><input type="date" id="sp-date" name="date" class="form-control" value="{{ vals.date }}" required></div>
+        <div class="form-group"><label for="sp-time"><strong>Starts</strong> <span class="alv-req">*</span></label><input type="time" step="300" id="sp-time" name="time" class="form-control" value="{{ vals.time }}" required></div>
+        <div class="form-group"><label for="sp-dur"><strong>Duration</strong></label><select id="sp-dur" name="duration" class="form-control">{% for m, label in durations %}<option value="{{ m }}"{% if vals.duration == m|stringformat:'s' %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="form-group"><label for="sp-course"><strong>Course</strong></label><select id="sp-course" name="course" class="form-control"><option value="">None</option>{% for c in courses %}<option value="{{ c.pk }}"{% if vals.course == c.pk|stringformat:'s' %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>{% if not courses %}<small class="form-text">Add courses in <a href="{% url 'study:settings' %}#sp-courses">Settings</a>.</small>{% endif %}</div>
+    </div>
+    <small class="form-text">Times are in {{ tz_name }}, the time zone of the device you use.</small>
+</section>
+
+<section class="form-card">
+    <h5 class="form-section-title"><i class="fas fa-redo"></i> Repeat</h5>
+    <div class="form-grid">
+        <div class="form-group"><label for="sp-repeat"><strong>Repeats</strong></label><select id="sp-repeat" name="repeat" class="form-control" data-sp-repeat>{% for k, label in repeats %}<option value="{{ k }}"{% if vals.repeat == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        <div class="form-group" data-sp-show="weeks"><label for="sp-every"><strong>Every</strong></label><select id="sp-every" name="every" class="form-control">{% for n in every_choices %}<option value="{{ n }}"{% if vals.every == n|stringformat:'s' %} selected{% endif %}>{{ n }} weeks</option>{% endfor %}</select></div>
+        <div class="form-group form-group-full" data-sp-show="weekly weeks"><span class="sp-field-label"><strong>On</strong></span>
+            <div class="sp-weekdays">{% for i, d in short_days %}<label class="sp-wd"><input type="checkbox" name="repeat_days" value="{{ i }}"{% if i|stringformat:'s' in vals.repeat_days %} checked{% endif %}><span>{{ d }}</span></label>{% endfor %}</div></div>
+        <div class="form-group form-group-full" data-sp-show="daily weekly weeks monthly"><span class="sp-field-label"><strong>Ends</strong></span>
+            <div class="sp-ends">
+                <label><input type="radio" name="ends" value="never"{% if vals.ends == 'never' %} checked{% endif %}> Never</label>
+                <label><input type="radio" name="ends" value="on"{% if vals.ends == 'on' %} checked{% endif %}> On <input type="date" name="until" class="form-control" value="{{ vals.until }}" aria-label="Ends on"></label>
+                <label><input type="radio" name="ends" value="after"{% if vals.ends == 'after' %} checked{% endif %}> After <input type="number" min="1" max="500" name="count" class="form-control sp-count" value="{{ vals.count }}" aria-label="Number of times"> times</label>
+            </div>
+            <small class="form-text">For a term&rsquo;s lectures, end them on the last day of term.</small>
+        </div>
+    </div>
+</section>
+
+<section class="form-card">
+    <h5 class="form-section-title"><i class="fas fa-map-marker-alt"></i> Where and notes</h5>
+    <div class="form-grid">
+        <div class="form-group"><label for="sp-loc"><strong>Location</strong></label><input id="sp-loc" name="location" class="form-control" maxlength="120" value="{{ vals.location }}" placeholder="e.g. Room 2.14"></div>
+        <div class="form-group"><label for="sp-link"><strong>Link</strong></label><input id="sp-link" name="link" class="form-control" maxlength="400" value="{{ vals.link }}" placeholder="e.g. the Teams or Moodle page"></div>
+        <div class="form-group form-group-full"><label for="sp-notes"><strong>Notes</strong></label><textarea id="sp-notes" name="notes" class="form-control" rows="3">{{ vals.notes }}</textarea></div>
+        {% if not is_new and vals.link %}<div class="form-group form-group-full"><a href="{{ vals.link }}" target="_blank" rel="noopener"><i class="fas fa-external-link-alt"></i> Open the link</a></div>{% endif %}
+    </div>
+</section>
+</div>
+</form>
+{% if not is_new %}
+<form id="sp-del-form" method="post" action="{% url 'study:delete' item.pk %}">
+    {% csrf_token %}
+    <input type="hidden" name="back" value="{{ back }}">
+    {% if occ %}<input type="hidden" name="o" value="{{ occ }}">{% endif %}
+    <input type="hidden" name="scope" value="all" data-sp-del-scope>
+</form>
+{% endif %}
+<script>
+(function () {
+  var rep = document.querySelector('[data-sp-repeat]');
+  function show() {
+    document.querySelectorAll('[data-sp-show]').forEach(function (el) {
+      el.hidden = el.getAttribute('data-sp-show').split(' ').indexOf(rep.value) < 0;
+    });
+  }
+  rep.addEventListener('change', show); show();
+  var del = document.querySelector('[data-sp-delete]');
+  if (del) {
+    del.addEventListener('click', function (e) {
+      var pick = document.querySelector('input[name="scope"]:checked');
+      var scope = pick ? pick.value : 'all';
+      document.querySelector('[data-sp-del-scope]').value = scope;
+      var msg = scope === 'one' ? 'Delete just this one?' : scope === 'following' ? 'Delete this one and all after it?' : 'Delete this{% if is_repeating %} and every repeat of it{% endif %}?';
+      if (!confirm(msg)) { e.preventDefault(); }
+    });
+  }
+})();
+</script>
+{% render_help_modal "study_planner" %}
+{% endblock %}

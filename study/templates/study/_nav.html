@@ -1,0 +1,32 @@
+{# STUDY PLANNER - RA82, 19 Dec 2026. The calendar's header: one action bar, then the date navigation, the view switch and the course filter. #}
+<h2 class="page-title-h2">STUDY PLANNER</h2>
+<div class="page-action-buttons">
+    <a href="{{ add_url }}&amp;back={{ view }}" class="btn action-primary"><i class="fas fa-plus"></i> Add</a>
+    <a href="{% url 'study:settings' %}" class="btn action-secondary"><i class="fas fa-sliders-h"></i> Settings</a>
+    <button type="button" class="btn action-secondary" data-toggle="modal" data-target="#study_plannerHelpModal" title="How the Study Planner works"><i class="fas fa-question-circle"></i> Help</button>
+    <a href="{% url 'personal_page' %}" class="btn action-back" aria-label="Back to Personal"><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
+</div>
+<div class="sp-bar">
+    <div class="sp-bar-when">
+        <a href="{{ prev_url }}" class="sp-step" aria-label="Previous"><i class="fas fa-chevron-left" aria-hidden="true"></i></a>
+        <a href="{{ next_url }}" class="sp-step" aria-label="Next"><i class="fas fa-chevron-right" aria-hidden="true"></i></a>
+        <a href="{{ today_url }}" class="sp-today-btn">Today</a>
+        <h4 class="sp-bar-title">{{ title }}</h4>
+    </div>
+    <div class="sp-bar-tools">
+        <nav class="alv-seg sp-views" aria-label="Calendar view">
+            <a href="{% url 'study:today' %}{% if course %}?course={{ course }}{% endif %}"{% if view == 'day' and is_today %} aria-current="page"{% endif %}>Today</a>
+            {% for v, label, url in views %}<a href="{{ url }}"{% if view == v %}{% if v != 'day' or not is_today %} aria-current="page"{% endif %}{% endif %}>{{ label }}</a>{% endfor %}
+        </nav>
+        {% if courses %}
+        <form method="get" class="sp-course-filter">
+            {% if day %}<input type="hidden" name="d" value="{{ day|date:'Y-m-d' }}">{% endif %}
+            <label for="sp-course" class="alv-visually-hidden">Course</label>
+            <select id="sp-course" name="course" class="form-control" onchange="this.form.submit()">
+                <option value="">All courses</option>
+                {% for c in courses %}<option value="{{ c.pk }}"{% if course == c.pk|stringformat:'s' %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
+            </select>
+        </form>
+        {% endif %}
+    </div>
+</div>

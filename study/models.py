@@ -168,23 +168,46 @@ class DayAllowance(models.Model):
 
 
 class DayOff(models.Model):
-    """A single date with no study planned, beyond the weekday switches."""
+    """A date, or a run of dates (RA82: "block off a range of days, e.g.
+    Xmas" - Demetri, 19 Dec), with no study planned, beyond the weekday
+    switches. end_date empty = the one day."""
     profile = models.ForeignKey(StudyProfile, on_delete=models.CASCADE,
                                 related_name='days_off')
     date = models.DateField()
+    end_date = models.DateField(null=True, blank=True)
     note = models.CharField(max_length=80, blank=True)
 
     class Meta:
         unique_together = [('profile', 'date')]
         ordering = ['date']
 
+    @property
+    def last(self):
+        return self.end_date or self.date
+
+    @property
+    def days(self):
+        return (self.last - self.date).days + 1
+
+
+def days_off(profile, first, last):
+    """{date: note} for the dates in first..last that are days off."""
+    out = {}
+    for off in profile.days_off.filter(date__lte=last):
+        d = max(first, off.date)
+        while d <= min(last, off.last):
+            out[d] = off.note
+            d += dt.timedelta(days=1)
+    return out
+
 
 class ActivityType(models.Model):
     """R6, R7, R19, R40. Every person has their own copy of the starting
     types (builtin_code set) so renaming, recolouring, hiding or switching
     one between fixed and plannable is an ordinary edit of their own row.
-    A starting type can be hidden but never deleted; a type of their own
-    can be deleted while nothing uses it."""
+    Any type, a starting one too (Demetri, 19 Dec), can be deleted while
+    nothing uses it; one in use can be hidden. The last type stays.
+    builtin_code only says which starting type a row began as."""
     user = models.ForeignKey(USER, on_delete=models.CASCADE,
                              related_name='study_types')
     builtin_code = models.CharField(max_length=20, blank=True)

@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% load help_modal_tags %}
+{% block title %}Week {{ title }} - Study Planner{% endblock %}
+{# STUDY PLANNER - RA82, 19 Dec 2026. Seven days by the hour. The pale band is the day's study window; click an empty time to add something there (R9). #}
+{% block content %}
+{% include 'study/_style.html' %}
+{% include 'study/_nav.html' %}
+
+<p class="sp-week-sum">{% if count %}{{ count }} item{{ count|pluralize }} &middot; {{ busy }}{% else %}Nothing this week yet{% endif %} <span class="sp-legend"><span class="sp-band-key" aria-hidden="true"></span> study window</span></p>
+<div class="sp-week-grid" style="--sp-hour: {{ hour_px }}px">
+    <div class="sp-wg-head">
+        <span class="sp-wg-gutter"></span>
+        {% for c in cols %}
+        <a href="{% url 'study:day' %}?d={{ c.date|date:'Y-m-d' }}{% if course %}&amp;course={{ course }}{% endif %}" class="sp-wg-day{% if c.is_today %} is-today{% endif %}"><span>{{ c.short }}</span><strong>{{ c.date.day }}</strong>{% if c.off %}<small class="sp-wg-off" title="{{ c.off_note|default:'Day off' }}"><i class="fas fa-umbrella-beach" aria-hidden="true"></i> Off</small>{% endif %}</a>
+        {% endfor %}
+    </div>
+    <div class="sp-wg-body">
+        <div class="sp-wg-gutter sp-wg-hours" style="height: {{ grid_h }}px">
+            {% for h in hours %}<span style="top: {% widthratio forloop.counter0 1 hour_px %}px">{{ h|stringformat:'02d' }}:00</span>{% endfor %}
+        </div>
+        {% for c in cols %}
+        <div class="sp-wg-col{% if c.is_today %} is-today{% endif %}{% if c.off %} is-off{% endif %}" style="height: {{ grid_h }}px" data-sp-slot="{{ c.date|date:'Y-m-d' }}" data-first-hour="{{ first_hour }}">
+            {% for h in hours %}<span class="sp-wg-line" style="top: {% widthratio forloop.counter0 1 hour_px %}px" aria-hidden="true"></span>{% endfor %}
+            {% if c.band %}<span class="sp-wg-band" style="top: {{ c.band.top }}px; height: {{ c.band.height }}px" aria-hidden="true"></span>{% endif %}
+            {% for b in c.blocks %}{% with o=b.occ back='week' %}
+            <a href="{% include 'study/_occ_link.html' %}" class="sp-block sp-c-{{ o.type.colour }}{% if o.is_deadline %} is-deadline{% endif %}" style="top: {{ b.top }}px; height: {{ b.height }}px; left: calc({{ b.left|floatformat:'2u' }}% + 2px); width: calc({{ b.width|floatformat:'2u' }}% - 4px)" title="{{ o.start|time:'H:i' }}–{{ o.end|time:'H:i' }} {{ o.title }}{% if o.activity.location %} · {{ o.activity.location }}{% endif %}">
+                <strong>{{ o.title }}</strong><span>{{ o.start|time:'H:i' }}{% if o.activity.location %} &middot; {{ o.activity.location }}{% endif %}</span>
+            </a>
+            {% endwith %}{% endfor %}
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% include 'study/_slot_js.html' %}
+{% render_help_modal "study_planner" %}
+{% endblock %}
