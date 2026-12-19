@@ -16,11 +16,16 @@ from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
 from . import calendar as C
-from .models import (KIND_FIXED, REPEATS, Activity, ActivityType, Course,
-                     StudyProfile, days_off)
+from .models import (KIND_FIXED, KIND_PLAN, REPEATS, Activity,
+                     ActivityType, Course, StudyProfile, Task, days_off)
+from .planning import unplanned
 from .views import hm, study_view
 
 DURATIONS = list(range(15, 8 * 60 + 1, 15)) + [9 * 60, 10 * 60, 12 * 60]
+# RA83 - time a task needs: quarter hours to 4 h, half hours to 12 h, then
+# whole hours to 40 h.
+NEEDS = (list(range(15, 4 * 60 + 1, 15)) + list(range(270, 12 * 60 + 1, 30))
+         + list(range(13 * 60, 40 * 60 + 1, 60)))
 HOUR_PX = 48                       # the week and day grids
 DAY_START, DAY_END = 8, 20         # hours always shown on the grids
 SHORT_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -64,11 +69,18 @@ def _nav(request, view, day, course, prev, nxt, title):
                                    ('day', 'Day'))],
         'courses': Course.objects.filter(user=request.user),
         'add_url': _link('study:add', d=day.isoformat()),
+        'unplanned_count': len(unplanned(request.user)),
+        # RA83 - Back from a day or a week goes to the month it is in;
+        # only the month goes back to Personal (Demetri, 19 Dec).
+        'back_url': (reverse('personal_page') if view == 'month' else
+                     _link('study:month', d=day.isoformat(), course=course)),
+        'back_label': 'Back to Personal' if view == 'month'
+        else 'Back to the month',
     }
 
 
 def _coming_up(request, tz, today, course, n=6):
-    occs = C.occurrences(request.user, today, today + dt.timedelta(days=90),
+    occs = C.items(request.user, today, today + dt.timedelta(days=90),
                          tz, course or None)
     now = dt.datetime.now(tz)
     out = []
@@ -114,6 +126,8 @@ def _grid_day(occs, d, win, first_hour, last_hour):
 def _hour_range(occs, wins):
     first, last = DAY_START, DAY_END
     for o in occs:
+        if o.all_day:
+            continue
         first = min(first, o.start.hour)
         e = o.end
         last = max(last, e.hour + (1 if e.minute else 0)
@@ -148,7 +162,7 @@ def day(request):
 
 
 def _day_page(request, prof, tz, today_, d, course, is_today):
-    occs = C.occurrences(request.user, d, d, tz, course or None)
+    occs = C.items(request.user, d, d, tz, course or None)
     off = days_off(prof, d, d)
     win = None if d in off else _windows(prof).get(d.weekday())
     first, last = _hour_range(occs, [win])
@@ -177,7 +191,7 @@ def week(request):
     d = _date(request.GET.get('d'), today_)
     monday = d - dt.timedelta(days=d.weekday())
     sunday = monday + dt.timedelta(days=6)
-    occs = C.occurrences(request.user, monday, sunday, tz, course or None)
+    occs = C.items(request.user, monday, sunday, tz, course or None)
     days = C.by_day(occs, monday, sunday)
     wins = _windows(prof)
     off = days_off(prof, monday, sunday)
@@ -204,7 +218,7 @@ def week(request):
         'cols': cols, 'hours': list(range(first, last)), 'first_hour': first,
         'grid_h': (last - first) * HOUR_PX, 'hour_px': HOUR_PX,
         'today': today_, 'count': len(occs),
-        'busy': hm(sum(o.minutes for o in occs)),
+        'busy': hm(sum(o.minutes for o in occs if not o.all_day)),
     })
     return render(request, 'study/week.html', ctx)
 
@@ -217,7 +231,7 @@ def month(request):
     last = d.replace(day=pycal.monthrange(d.year, d.month)[1])
     g0 = first - dt.timedelta(days=first.weekday())
     g1 = last + dt.timedelta(days=6 - last.weekday())
-    occs = C.occurrences(request.user, g0, g1, tz, course or None)
+    occs = C.items(request.user, g0, g1, tz, course or None)
     days = C.by_day(occs, g0, g1)
     off = days_off(prof, g0, g1)
     weeks, cur = [], []
@@ -232,7 +246,8 @@ def month(request):
                     'items': [o for o in items if not o.is_deadline][:3],
                     'more': max(0, len([o for o in items
                                         if not o.is_deadline]) - 3),
-                    'url': _link('study:month', d=x.isoformat(),
+                    # RA83 - Demetri: a day clicked opens that day's view.
+                    'url': _link('study:day', d=x.isoformat(),
                                  course=course)})
         if len(cur) == 7:
             weeks.append(cur)
@@ -243,7 +258,7 @@ def month(request):
     ctx = _nav(request, 'month', d, course, pm, nm, d.strftime('%B %Y'))
     sel = days.get(d, [])
     # Below 768px the grid gives way to the next two weeks as a list.
-    upcoming = C.by_day(C.occurrences(request.user, today_,
+    upcoming = C.by_day(C.items(request.user, today_,
                                       today_ + dt.timedelta(days=13), tz,
                                       course or None),
                         today_, today_ + dt.timedelta(days=13))
@@ -275,10 +290,9 @@ def _parse(request, tz, base_type=None):
         t = base_type
     if t is None:
         errors.append('Choose what it is.')
-    elif t.kind != KIND_FIXED and (base_type is None or
-                                   base_type.pk != t.pk):
-        errors.append('%s is plannable: plannable tasks arrive in the next '
-                      'update.' % t.name)
+    elif t.kind != KIND_FIXED and base_type is not None and \
+            base_type.kind == KIND_FIXED and base_type.pk != t.pk:
+        errors.append('%s is plannable; a fixed item stays fixed.' % t.name)
     f['type'] = t
     f['title'] = (P.get('title') or '').strip()[:120] or (t.name if t else '')
     d = _date(P.get('date'), None)
@@ -342,9 +356,47 @@ def _parse(request, tz, base_type=None):
     return f, errors
 
 
+def parse_task(request, base_type=None):
+    """RA83 - the posted form for a plannable task: (fields, errors)."""
+    P = request.POST
+    errors, f = [], {}
+    try:
+        t = ActivityType.objects.get(pk=P.get('type'), user=request.user)
+    except (ActivityType.DoesNotExist, ValueError):
+        t = base_type
+    if t is None:
+        errors.append('Choose what it is.')
+    f['type'] = t
+    f['title'] = (P.get('title') or '').strip()[:120] or (t.name if t else '')
+    try:
+        f['minutes_needed'] = int(P.get('need'))
+        if f['minutes_needed'] not in NEEDS:
+            raise ValueError
+    except (TypeError, ValueError):
+        errors.append('Say how much time it needs.')
+    f['complete_by'] = _date(P.get('due'), None)
+    if f['complete_by'] is None:
+        errors.append('Give the date it must be done by.')
+    cid = P.get('course') or ''
+    f['course'] = Course.objects.filter(user=request.user,
+                                        pk=cid).first() if cid else None
+    f['important'] = P.get('important') == '1'
+    f['description'] = (P.get('description') or '').strip()[:4000]
+    return f, errors
+
+
+def need_note(prof, minutes=240):
+    from .planner import wall
+    return ('With your breaks, %s of work takes %s on the clock.'
+            % (hm(minutes), hm(wall(minutes, prof))))
+
+
 def _form_ctx(request, prof, tz, **kw):
     types = _form_types(request.user)
     ctx = {
+        'needs': [(m, hm(m)) for m in NEEDS],
+        'need_note': need_note(prof),
+        'edit_kind': '',
         'types': types,
         'courses': Course.objects.filter(user=request.user),
         'durations': [(m, hm(m)) for m in DURATIONS],
@@ -360,6 +412,9 @@ def _form_ctx(request, prof, tz, **kw):
 def _values_from_post(request):
     P = request.POST
     return {'type': P.get('type'), 'title': P.get('title', ''),
+            'need': P.get('need', '120'), 'due': P.get('due', ''),
+            'important': P.get('important') == '1',
+            'description': P.get('description', ''),
             'date': P.get('date', ''), 'time': P.get('time', ''),
             'duration': P.get('duration', '60'),
             'course': P.get('course', ''), 'location': P.get('location', ''),
@@ -374,6 +429,22 @@ def _values_from_post(request):
 def add(request):
     prof, tz, today_, course = _ctx(request)
     if request.method == 'POST':
+        t = ActivityType.objects.filter(user=request.user,
+                                        pk=request.POST.get('type') or 0
+                                        ).first()
+        if t is not None and t.kind == KIND_PLAN:
+            f, errors = parse_task(request)
+            if not errors:
+                task = Task.objects.create(user=request.user, **f)
+                messages.success(request, '%s added.' % task.title)
+                return redirect('study:task_ready', task.pk)
+            for e in errors:
+                messages.error(request, e)
+            vals = _values_from_post(request)
+            return render(request, 'study/item_form.html', _form_ctx(
+                request, prof, tz, vals=vals, is_new=True,
+                back=request.POST.get('back') or 'month',
+                action=reverse('study:add')))
         f, errors = _parse(request, tz)
         if not errors:
             a = Activity(user=request.user, **f)
@@ -397,7 +468,9 @@ def add(request):
                 'duration': '60', 'course': course, 'location': '',
                 'link': '', 'notes': '', 'repeat': 'none',
                 'repeat_days': [str(d.weekday())], 'every': '2',
-                'ends': 'never', 'until': '', 'count': ''}
+                'ends': 'never', 'until': '', 'count': '',
+                'need': '120', 'due': (d + dt.timedelta(days=7)).isoformat(),
+                'important': False, 'description': ''}
     return render(request, 'study/item_form.html', _form_ctx(
         request, prof, tz, vals=vals, is_new=True,
         back=request.GET.get('back') or request.POST.get('back') or 'month',
@@ -414,9 +487,10 @@ def _occ_key(a, request, tz):
             tzinfo=dt.timezone.utc)
     except ValueError:
         return None
-    # Only a real occurrence of this series.
+    # Only a real occurrence of this series (it may have been moved).
     day = when.astimezone(tz).date()
-    for o in C.occurrences_of(a, day, day, tz):
+    for o in C.occurrences_of(a, day - dt.timedelta(days=31),
+                              day + dt.timedelta(days=31), tz):
         if o.original == when:
             return when
     return None
@@ -457,17 +531,24 @@ def edit(request, pk):
         vals = _values_from_post(request)
     else:
         when = (original or a.start).astimezone(tz)
+        src = a
+        dur = a.duration_min
         if original:
-            for o in C.occurrences_of(a, when.date(), when.date(), tz):
+            day0 = original.astimezone(tz).date()
+            for o in C.occurrences_of(a, day0 - dt.timedelta(days=31),
+                                      day0 + dt.timedelta(days=31), tz):
                 if o.original == original:
                     when = o.start
+                    dur = o.minutes
+                    if o.changed:
+                        src = o.exc      # this week's own details (RA83)
         days = [x for x in a.repeat_days.split(',') if x != '']
-        vals = {'type': str(a.type_id), 'title': a.title,
+        vals = {'type': str(src.type_id or a.type_id), 'title': src.title,
                 'date': when.date().isoformat(),
                 'time': when.strftime('%H:%M'),
-                'duration': str(a.duration_min),
-                'course': str(a.course_id or ''), 'location': a.location,
-                'link': a.link, 'notes': a.notes, 'repeat': a.repeat,
+                'duration': str(dur),
+                'course': str(src.course_id or ''), 'location': src.location,
+                'link': src.link, 'notes': src.notes, 'repeat': a.repeat,
                 'repeat_days': days or [str(when.weekday())],
                 'every': str(a.repeat_interval if a.repeat == 'weeks'
                              else 2),
@@ -477,6 +558,8 @@ def edit(request, pk):
                 else '', 'count': str(a.repeat_count or '')}
     return render(request, 'study/item_form.html', _form_ctx(
         request, prof, tz, vals=vals, is_new=False, item=a,
+        edit_kind=KIND_FIXED,
+        delete_action=reverse('study:delete', args=[a.pk]),
         is_repeating=repeats,
         occ_label=(original.astimezone(tz).strftime('%a ') +
                    str(original.astimezone(tz).day) +

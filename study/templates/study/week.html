@@ -11,7 +11,7 @@
     <div class="sp-wg-head">
         <span class="sp-wg-gutter"></span>
         {% for c in cols %}
-        <a href="{% url 'study:day' %}?d={{ c.date|date:'Y-m-d' }}{% if course %}&amp;course={{ course }}{% endif %}" class="sp-wg-day{% if c.is_today %} is-today{% endif %}"><span>{{ c.short }}</span><strong>{{ c.date.day }}</strong>{% if c.off %}<small class="sp-wg-off" title="{{ c.off_note|default:'Day off' }}"><i class="fas fa-umbrella-beach" aria-hidden="true"></i> Off</small>{% endif %}</a>
+        <a href="{% url 'study:day' %}?d={{ c.date|date:'Y-m-d' }}{% if course %}&amp;course={{ course }}{% endif %}" class="sp-wg-day{% if c.is_today %} is-today{% endif %}"><span>{{ c.short }}</span><strong>{{ c.date.day }}</strong>{% for o in c.deadlines %}{% if o.all_day %}<small class="sp-wg-due" title="{{ o.title }}">{{ o.title }}</small>{% endif %}{% endfor %}{% if c.off %}<small class="sp-wg-off" title="{{ c.off_note|default:'Day off' }}"><i class="fas fa-umbrella-beach" aria-hidden="true"></i> Off</small>{% endif %}</a>
         {% endfor %}
     </div>
     <div class="sp-wg-body">
@@ -23,8 +23,8 @@
             {% for h in hours %}<span class="sp-wg-line" style="top: {% widthratio forloop.counter0 1 hour_px %}px" aria-hidden="true"></span>{% endfor %}
             {% if c.band %}<span class="sp-wg-band" style="top: {{ c.band.top }}px; height: {{ c.band.height }}px" aria-hidden="true"></span>{% endif %}
             {% for b in c.blocks %}{% with o=b.occ back='week' %}
-            <a href="{% include 'study/_occ_link.html' %}" class="sp-block sp-c-{{ o.type.colour }}{% if o.is_deadline %} is-deadline{% endif %}" style="top: {{ b.top }}px; height: {{ b.height }}px; left: calc({{ b.left|floatformat:'2u' }}% + 2px); width: calc({{ b.width|floatformat:'2u' }}% - 4px)" title="{{ o.start|time:'H:i' }}–{{ o.end|time:'H:i' }} {{ o.title }}{% if o.activity.location %} · {{ o.activity.location }}{% endif %}">
-                <strong>{{ o.title }}</strong><span>{{ o.start|time:'H:i' }}{% if o.activity.location %} &middot; {{ o.activity.location }}{% endif %}</span>
+            <a href="{% include 'study/_occ_link.html' %}" class="sp-block sp-c-{{ o.type.colour }}{% if o.is_deadline %} is-deadline{% endif %}{% if o.kind == 'session' %} is-session{% if o.done %} is-done{% endif %}{% endif %}" style="top: {{ b.top }}px; height: {{ b.height }}px; left: calc({{ b.left|floatformat:'2u' }}% + 2px); width: calc({{ b.width|floatformat:'2u' }}% - 4px)" title="{{ o.start|time:'H:i' }}–{{ o.end|time:'H:i' }} {{ o.title }}{% if o.location %} · {{ o.location }}{% endif %}">
+                <strong>{% if o.kind == 'session' and o.done %}<i class="fas fa-check" aria-hidden="true"></i> {% endif %}{{ o.title }}</strong><span>{{ o.start|time:'H:i' }}{% if o.label %} &middot; {{ o.label }}{% endif %}{% if o.location %} &middot; {{ o.location }}{% endif %}</span>
             </a>
             {% endwith %}{% endfor %}
         </div>

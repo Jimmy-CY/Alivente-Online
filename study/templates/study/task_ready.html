@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% load help_modal_tags %}
+{% block title %}Plan {{ task.title }}? - Study Planner{% endblock %}
+{# STUDY PLANNER - RA83, 19 Dec 2026. After a task is added: plan it now, or later (R30). #}
+{% block content %}
+{% include 'study/_style.html' %}
+<h2 class="page-title-h2">STUDY PLANNER</h2>
+<h4 class="page-subtitle-h4">PLAN IT NOW OR LATER?</h4>
+<form method="post" action="{% url 'study:plan_make' %}">
+{% csrf_token %}
+<input type="hidden" name="task" value="{{ task.pk }}">
+<div class="page-action-buttons">
+    <button type="submit" class="btn action-primary"><i class="fas fa-magic"></i> Plan now</button>
+    <a href="{% url 'study:tasks' %}" class="btn action-secondary">Later</a>
+    <a href="{% url 'study:task' task.pk %}" class="btn action-back" aria-label="Back to the task"><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
+</div>
+</form>
+<div class="sp-wrap">
+<section class="form-card sp-ready">
+    <h5 class="form-section-title"><i class="fas {{ task.type.icon }} sp-ink-{{ task.type.colour }}"></i> {{ task.title }}</h5>
+    <p class="sp-ready-big">{{ need }} of work{% if clock != need %} &ndash; about <strong>{{ clock }}</strong> on the clock with your breaks{% endif %}, done by <strong>{{ task.complete_by|date:'l j F' }}</strong>{% if early %} (aiming for {{ target|date:'D j M' }}, {% if early == 1 %}a day{% else %}{{ early }} days{% endif %} early){% endif %}.</p>
+    <p class="sp-muted"><strong>Plan now</strong> shows you a plan to accept or discard &ndash; nothing changes until you accept. <strong>Later</strong> keeps it in Tasks{% if unplanned > 1 %}, with {{ unplanned|add:'-1' }} other task{{ unplanned|add:'-1'|pluralize }} waiting{% endif %}; <strong>Plan my week</strong> plans everything not yet planned.</p>
+</section>
+</div>
+{% render_help_modal "study_planner" %}
+{% endblock %}

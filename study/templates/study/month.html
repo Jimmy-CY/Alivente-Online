@@ -32,10 +32,10 @@
         <ul class="sp-daylist">
             {% for o in sel_items %}{% with back='month' %}
             <li><a href="{% include 'study/_occ_link.html' %}" class="sp-dayitem{% if o.is_deadline %} is-deadline{% endif %}">
-                <span class="sp-dayitem-time"><strong>{{ o.start|time:'H:i' }}</strong>{{ o.end|time:'H:i' }}</span>
+                <span class="sp-dayitem-time">{% if o.all_day %}<strong>Due</strong>{% else %}<strong>{{ o.start|time:'H:i' }}</strong>{{ o.end|time:'H:i' }}{% endif %}</span>
                 <span class="sp-bar-c sp-bg-{{ o.type.colour }}" aria-hidden="true"></span>
                 <span class="sp-dayitem-body"><strong><i class="fas {{ o.type.icon }} sp-ink-{{ o.type.colour }}" aria-hidden="true"></i> {{ o.title }}</strong>
-                <small>{{ o.type.name }}{% if o.activity.location %} &middot; {{ o.activity.location }}{% endif %}{% if o.repeats %} &middot; <i class="fas fa-redo" aria-hidden="true"></i> repeats{% endif %}{% if o.activity.course %} &middot; {{ o.activity.course.name }}{% endif %}</small></span>
+                <small>{% if o.label %}{{ o.label }} &middot; {% endif %}{{ o.type.name }}{% if o.location %} &middot; {{ o.location }}{% endif %}{% if o.repeats %} &middot; <i class="fas fa-redo" aria-hidden="true"></i> repeats{% endif %}{% if o.course %} &middot; {{ o.course.name }}{% endif %}</small></span>
             </a></li>
             {% endwith %}{% endfor %}
         </ul>
@@ -47,7 +47,7 @@
         <div class="sp-coming">
             <h6 class="sp-coming-title">Coming up</h6>
             {% for c in coming_up %}{% with o=c.occ back='month' %}
-            <a href="{% include 'study/_occ_link.html' %}" class="sp-coming-row"><strong>{{ o.title }}</strong> <span>{{ o.start|date:'D j M' }}, {{ o.start|time:'H:i' }} &middot; {% if c.days == 0 %}today{% elif c.days == 1 %}tomorrow{% else %}in {{ c.days }} days{% endif %}</span></a>
+            <a href="{% include 'study/_occ_link.html' %}" class="sp-coming-row"><strong>{{ o.title }}</strong> <span>{{ o.start|date:'D j M' }}{% if not o.all_day %}, {{ o.start|time:'H:i' }}{% endif %} &middot; {% if c.days == 0 %}today{% elif c.days == 1 %}tomorrow{% else %}in {{ c.days }} days{% endif %}</span></a>
             {% endwith %}{% endfor %}
         </div>
         {% endif %}
@@ -62,9 +62,9 @@
     <ul class="sp-daylist">
         {% for o in items %}{% with back='month' %}
         <li><a href="{% include 'study/_occ_link.html' %}" class="sp-dayitem{% if o.is_deadline %} is-deadline{% endif %}">
-            <span class="sp-dayitem-time"><strong>{{ o.start|time:'H:i' }}</strong>{{ o.end|time:'H:i' }}</span>
+            <span class="sp-dayitem-time">{% if o.all_day %}<strong>Due</strong>{% else %}<strong>{{ o.start|time:'H:i' }}</strong>{{ o.end|time:'H:i' }}{% endif %}</span>
             <span class="sp-bar-c sp-bg-{{ o.type.colour }}" aria-hidden="true"></span>
-            <span class="sp-dayitem-body"><strong>{{ o.title }}</strong><small>{{ o.type.name }}{% if o.activity.location %} &middot; {{ o.activity.location }}{% endif %}</small></span>
+            <span class="sp-dayitem-body"><strong>{{ o.title }}</strong><small>{% if o.label %}{{ o.label }} &middot; {% endif %}{{ o.type.name }}{% if o.location %} &middot; {{ o.location }}{% endif %}</small></span>
         </a></li>
         {% endwith %}{% endfor %}
     </ul>

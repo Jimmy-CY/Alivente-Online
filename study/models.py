@@ -288,12 +288,28 @@ class Activity(models.Model):
 
 
 class ActivityException(models.Model):
-    """'Just this one' on a repeating item: moved, or cancelled."""
+    """'Just this one' on a repeating item: moved, cancelled, or changed.
+
+    RA83, 19 Dec 2026 - the changed occurrence STAYS PART OF ITS SERIES.
+    RA82 made a separate one-off item, which then no longer asked "just
+    this one or all following" (Demetri: "This time it didn't prompt
+    me"). Now the changes are kept here, field by field (empty = as the
+    series), and the occurrence is still the series' own."""
     activity = models.ForeignKey(Activity, on_delete=models.CASCADE,
                                  related_name='exceptions')
     original_start = models.DateTimeField()
     new_start = models.DateTimeField(null=True, blank=True)
     cancelled = models.BooleanField(default=False)
+    type = models.ForeignKey(ActivityType, null=True, blank=True,
+                             on_delete=models.SET_NULL, related_name='+')
+    title = models.CharField(max_length=120, blank=True)
+    course = models.ForeignKey(Course, null=True, blank=True,
+                               on_delete=models.SET_NULL, related_name='+')
+    location = models.CharField(max_length=120, blank=True)
+    link = models.URLField(max_length=400, blank=True)
+    notes = models.TextField(blank=True)
+    duration_min = models.PositiveIntegerField(null=True, blank=True)
+    changed = models.BooleanField(default=False)
 
     class Meta:
         unique_together = [('activity', 'original_start')]

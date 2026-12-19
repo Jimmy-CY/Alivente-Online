@@ -2,9 +2,11 @@
 <h2 class="page-title-h2">STUDY PLANNER</h2>
 <div class="page-action-buttons">
     <a href="{{ add_url }}&amp;back={{ view }}" class="btn action-primary"><i class="fas fa-plus"></i> Add</a>
+    <form method="post" action="{% url 'study:plan_make' %}" class="sp-inline-form">{% csrf_token %}<button type="submit" class="btn action-secondary sp-plan-btn{% if unplanned_count %} has-work{% endif %}" title="{% if unplanned_count %}{{ unplanned_count }} task{{ unplanned_count|pluralize }} not planned yet{% else %}Everything is planned{% endif %}"><i class="fas fa-magic"></i> Plan my week{% if unplanned_count %} <span class="sp-count-badge">{{ unplanned_count }}</span>{% endif %}</button></form>
+    <a href="{% url 'study:tasks' %}" class="btn action-secondary"><i class="fas fa-tasks"></i> Tasks</a>
     <a href="{% url 'study:settings' %}" class="btn action-secondary"><i class="fas fa-sliders-h"></i> Settings</a>
     <button type="button" class="btn action-secondary" data-toggle="modal" data-target="#study_plannerHelpModal" title="How the Study Planner works"><i class="fas fa-question-circle"></i> Help</button>
-    <a href="{% url 'personal_page' %}" class="btn action-back" aria-label="Back to Personal"><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
+    <a href="{{ back_url }}" class="btn action-back" aria-label="{{ back_label }}"><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
 </div>
 <div class="sp-bar">
     <div class="sp-bar-when">

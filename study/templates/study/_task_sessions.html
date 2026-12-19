@@ -1,0 +1,16 @@
+{# RA83 - a task's progress and its planned sessions, under its edit form. #}
+<section class="form-card" id="sp-sessions">
+    <h5 class="form-section-title"><i class="fas fa-stream"></i> Progress and sessions</h5>
+    <div class="sp-progress" aria-label="{{ progress.done }} of {{ progress.need }} done"><span style="width: {{ progress.pct }}%"></span></div>
+    <p class="sp-progress-text"><strong>{{ progress.done }} of {{ progress.need }} done</strong>{% if progress.placed %} &middot; {{ progress.placed }} planned{% endif %}{% if progress.left %} &middot; <span class="sp-left">{{ progress.left }} not planned yet</span>{% endif %} &middot; due {{ task_obj.complete_by|date:'D j M' }}</p>
+    {% if task_sessions %}
+    <ul class="sp-daylist sp-sess">
+        {% for s in task_sessions %}
+        <li class="sp-dayitem"><span class="sp-dayitem-time"><strong>{{ s.local|date:'D j M' }}</strong>{{ s.local|time:'H:i' }}&ndash;{{ s.clock_end|time:'H:i' }}</span><span class="sp-bar-c sp-bg-{{ task_obj.type.colour }}" aria-hidden="true"></span><span class="sp-dayitem-body"><strong>Session {{ forloop.counter }} of {{ task_sessions|length }} &middot; {{ s.minutes }} min of work</strong><small>{{ s.get_status_display }}{% if s.pinned %} &middot; pinned{% endif %}</small></span></li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <div class="alv-empty"><p class="alv-empty-title">Not planned yet</p><p class="alv-empty-hint">Plan it to put its sessions on your calendar.</p></div>
+    {% endif %}
+    {% if progress.left %}<button type="submit" form="sp-plan-one" class="btn action-secondary sp-plan-btn has-work"><i class="fas fa-magic"></i> Plan {{ progress.left }} now</button>{% endif %}
+</section>

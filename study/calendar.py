@@ -44,18 +44,28 @@ class Occ:
     end: dt.datetime              # local, aware
     original: dt.datetime         # UTC key of this occurrence
     moved: bool = False
+    exc: object = None            # RA83: this occurrence's own changes
+
+    def _own(self, f):
+        if self.exc is not None and self.exc.changed:
+            return getattr(self.exc, f)
+        return getattr(self.activity, f)
 
     @property
     def type(self):
-        return self.activity.type
+        return self._own('type')
 
     @property
     def title(self):
-        return self.activity.title
+        return self._own('title')
+
+    @property
+    def changed(self):
+        return self.exc is not None and self.exc.changed
 
     @property
     def is_deadline(self):
-        return self.activity.type.has_deadline
+        return self.type.has_deadline
 
     @property
     def repeats(self):
@@ -68,6 +78,111 @@ class Occ:
     @property
     def key(self):
         return self.original.strftime('%Y%m%dT%H%M%SZ')
+
+    # RA83 - what the templates read, the same for every kind of item.
+    kind = 'fixed'
+    all_day = False
+    label = ''
+
+    @property
+    def location(self):
+        return self._own('location')
+
+    @property
+    def course(self):
+        return self._own('course')
+
+    @property
+    def link(self):
+        return self._own('link')
+
+    @property
+    def notes(self):
+        return self._own('notes')
+
+    @property
+    def pk(self):
+        return self.activity.pk
+
+
+@dataclass
+class SessionOcc:
+    """RA83 - an accepted planned session of a task, on the calendar."""
+    session: object
+    start: dt.datetime
+    end: dt.datetime
+    label: str = ''
+    kind = 'session'
+    all_day = False
+    is_deadline = False
+    repeats = False
+    location = ''
+    link = ''
+    key = ''
+
+    @property
+    def task(self):
+        return self.session.task
+
+    @property
+    def type(self):
+        return self.session.task.type
+
+    @property
+    def title(self):
+        return self.session.task.title
+
+    @property
+    def course(self):
+        return self.session.task.course
+
+    @property
+    def minutes(self):
+        return int((self.end - self.start).total_seconds() // 60)
+
+    @property
+    def pk(self):
+        return self.session.task.pk
+
+    @property
+    def done(self):
+        return self.session.status in ('done', 'short')
+
+
+@dataclass
+class DueOcc:
+    """RA83 - a task's complete-by date, as a deadline on that day."""
+    task: object
+    start: dt.datetime
+    end: dt.datetime
+    kind = 'due'
+    all_day = True
+    is_deadline = True
+    repeats = False
+    location = ''
+    link = ''
+    key = ''
+    label = 'Due'
+
+    @property
+    def type(self):
+        return self.task.type
+
+    @property
+    def title(self):
+        return '%s due' % self.task.title
+
+    @property
+    def course(self):
+        return self.task.course
+
+    @property
+    def minutes(self):
+        return 0
+
+    @property
+    def pk(self):
+        return self.task.pk
 
 
 def _days(a):
@@ -159,15 +274,18 @@ def occurrences_of(a, first_day, last_day, tz, exceptions=None):
         key = local.astimezone(dt.timezone.utc)
         e = exc.get(key)
         moved = False
+        length = dur
         if e is not None:
             if e.cancelled:
                 continue
             if e.new_start:
                 local = e.new_start.astimezone(tz)
                 moved = True
-        if local.date() > last_day or (local + dur).date() < first_day:
+            if e.changed and e.duration_min:
+                length = dt.timedelta(minutes=e.duration_min)
+        if local.date() > last_day or (local + length).date() < first_day:
             continue
-        out.append(Occ(a, local, local + dur, key, moved))
+        out.append(Occ(a, local, local + length, key, moved, e))
     return out
 
 
@@ -196,6 +314,47 @@ def occurrences(user, first_day, last_day, tz, course=None):
     return out
 
 
+def items(user, first_day, last_day, tz, course=None, prof=None):
+    """RA83 - everything on the calendar in a range: fixed items, the
+    accepted sessions of tasks, and the tasks' due dates."""
+    from . import planner as P
+    from .models import StudyProfile, Task
+    from .planning import accepted_sessions
+    prof = prof or StudyProfile.for_user(user)
+    out = occurrences(user, first_day, last_day, tz, course)
+    sess = accepted_sessions(user, first_day, last_day, tz)
+    if course:
+        sess = sess.filter(task__course_id=course)
+    counts = {}
+    for s in sess:
+        counts.setdefault(s.task_id, None)
+    totals = {}
+    for tid in counts:
+        totals[tid] = list(Task.objects.get(pk=tid).sessions
+                           .filter(proposal__isnull=True)
+                           .exclude(status='missed').order_by('start')
+                           .values_list('pk', flat=True))
+    for s in sess:
+        st = s.start.astimezone(tz)
+        order = totals.get(s.task_id, [])
+        n = order.index(s.pk) + 1 if s.pk in order else 0
+        out.append(SessionOcc(
+            s, st, st + dt.timedelta(minutes=P.wall(s.minutes, prof)),
+            'Session %d of %d' % (n, len(order)) if n else 'Session'))
+    tasks = Task.objects.filter(user=user, complete_by__gte=first_day,
+                                complete_by__lte=last_day
+                                ).exclude(status='done').select_related(
+                                    'type', 'course')
+    if course:
+        tasks = tasks.filter(course_id=course)
+    for t in tasks:
+        at = aware(t.complete_by, dt.time(23, 59), tz)
+        out.append(DueOcc(t, at, at))
+    out.sort(key=lambda o: (o.start.date(), 0 if o.all_day else 1,
+                            o.start, o.title))
+    return out
+
+
 def by_day(occs, first_day, last_day):
     """{date: [Occ, ...]} for every day in the range, items in time order.
     An item over midnight shows on the day it starts."""
@@ -212,7 +371,8 @@ def by_day(occs, first_day, last_day):
 
 def lanes(occs):
     """Side-by-side columns for items that overlap in a day view: each Occ
-    gets (lane, lanes_in_its_cluster)."""
+    gets (lane, lanes_in_its_cluster). All-day items are not placed."""
+    occs = [o for o in occs if not o.all_day]
     out = []
     cluster, cl_end, active = [], None, []
     for o in sorted(occs, key=lambda o: (o.start, -o.minutes)):
@@ -246,23 +406,24 @@ def _count_before(a, tz, day):
     return sum(1 for d in series_dates(a, tz, day - dt.timedelta(days=1)))
 
 
+OWN = ('type', 'title', 'course', 'location', 'link', 'notes',
+       'duration_min')
+
+
 @transaction.atomic
 def edit_one(a, original, tz, changes):
-    """Just this one: the occurrence is cancelled in the series and a
-    one-off item takes its place with the changes."""
-    ActivityException.objects.update_or_create(
-        activity=a, original_start=original,
-        defaults={'cancelled': True, 'new_start': None})
-    one = Activity(user=a.user)
-    for f in FIELDS:
-        setattr(one, f, getattr(a, f))
-    one.start = original
-    for k, v in changes.items():
-        setattr(one, k, v)
-    one.repeat, one.repeat_days = 'none', ''
-    one.repeat_until = one.repeat_count = None
-    one.save()
-    return one
+    """Just this one: the occurrence keeps its own copy of the fields and
+    its own time, and stays in the series (RA83)."""
+    e, _ = ActivityException.objects.get_or_create(
+        activity=a, original_start=original)
+    for f in OWN:
+        setattr(e, f, changes.get(f, getattr(a, f)))
+    new = changes.get('start')
+    e.new_start = new if new and new != original else None
+    e.cancelled = False
+    e.changed = True
+    e.save()
+    return e
 
 
 @transaction.atomic
@@ -289,6 +450,8 @@ def edit_following(a, original, tz, changes):
     new.save()
     # Exceptions from here on belong to the new series.
     a.exceptions.filter(original_start__gte=original).update(activity=new)
+    # This occurrence now IS the new series' first: its own changes go.
+    new.exceptions.filter(original_start=original).delete()
     a.repeat_until = occ_day - dt.timedelta(days=1)
     if a.repeat_count:
         a.repeat_count = done

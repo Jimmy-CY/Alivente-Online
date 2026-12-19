@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% load help_modal_tags %}
+{% block title %}Tasks - Study Planner{% endblock %}
+{# STUDY PLANNER - RA83, 19 Dec 2026. Every plannable task: how far along, what is planned and what is not (R29). #}
+{% block content %}
+{% include 'study/_style.html' %}
+<h2 class="page-title-h2">STUDY PLANNER</h2>
+<h4 class="page-subtitle-h4">TASKS</h4>
+<div class="page-action-buttons">
+    <a href="{% url 'study:add' %}?back=tasks" class="btn action-primary"><i class="fas fa-plus"></i> Add</a>
+    <form method="post" action="{% url 'study:plan_make' %}" class="sp-inline-form">{% csrf_token %}<button type="submit" class="btn action-secondary sp-plan-btn{% if unplanned %} has-work{% endif %}"><i class="fas fa-magic"></i> Plan my week{% if unplanned %} <span class="sp-count-badge">{{ unplanned }}</span>{% endif %}</button></form>
+    <button type="button" class="btn action-secondary" data-toggle="modal" data-target="#study_plannerHelpModal"><i class="fas fa-question-circle"></i> Help</button>
+    <a href="{% url 'study:home' %}" class="btn action-back" aria-label="Back to the calendar"><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
+</div>
+<div class="sp-wrap">
+{% if rows %}
+<div class="table-container">
+<table class="alv-table sp-tasks">
+    <thead><tr><th>Task</th><th>Due</th><th>Progress</th><th>Planning</th></tr></thead>
+    <tbody>
+    {% for r in rows %}{% with t=r.t p=r.p %}
+    <tr>
+        <td data-label="Task"><a href="{% url 'study:task' t.pk %}?back=tasks" class="sp-task-name"><i class="fas {{ t.type.icon }} sp-ink-{{ t.type.colour }}" aria-hidden="true"></i> <strong>{{ t.title }}</strong>{% if t.important %} <i class="fas fa-star sp-star" title="Important" aria-label="Important"></i>{% endif %}</a><small class="sp-muted">{{ t.type.name }}{% if t.course %} &middot; {{ t.course.name }}{% endif %}</small></td>
+        <td data-label="Due">{{ t.complete_by|date:'D j M' }}{% if t.complete_by < today %} <span class="alv-pill alv-pill-bad">Overdue</span>{% endif %}</td>
+        <td data-label="Progress"><div class="sp-progress sp-progress-sm"><span style="width: {{ p.pct }}%"></span></div><small>{{ p.done }} of {{ p.need }} done</small></td>
+        <td data-label="Planning">{% if p.left_min %}<span class="alv-pill alv-pill-attn">{{ p.left }} not planned</span>{% else %}<span class="alv-pill alv-pill-good">Planned</span>{% endif %}</td>
+    </tr>
+    {% endwith %}{% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<div class="alv-empty"><p class="alv-empty-title">No tasks yet</p><p class="alv-empty-hint">Press Add and choose Assignment, Project or Assessment: say how long it needs and when it is due, and the planner finds the time.</p></div>
+{% endif %}
+{% if done %}
+<h5 class="form-section-title sp-done-title">Done</h5>
+<ul class="sp-list">{% for t in done %}<li><a href="{% url 'study:task' t.pk %}?back=tasks"><i class="fas fa-check-circle sp-ink-5" aria-hidden="true"></i> {{ t.title }}</a><small class="sp-muted">{{ t.done_at|date:'D j M' }}</small></li>{% endfor %}</ul>
+{% endif %}
+</div>
+{% render_help_modal "study_planner" %}
+{% endblock %}

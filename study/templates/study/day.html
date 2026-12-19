@@ -16,11 +16,11 @@
         <ul class="sp-daylist sp-daylist-big">
             {% for o in occs %}{% with back=view %}
             <li><a href="{% include 'study/_occ_link.html' %}" class="sp-dayitem{% if o.is_deadline %} is-deadline{% endif %}">
-                <span class="sp-dayitem-time"><strong>{{ o.start|time:'H:i' }}</strong>{{ o.end|time:'H:i' }}</span>
+                <span class="sp-dayitem-time">{% if o.all_day %}<strong>Due</strong>{% else %}<strong>{{ o.start|time:'H:i' }}</strong>{{ o.end|time:'H:i' }}{% endif %}</span>
                 <span class="sp-bar-c sp-bg-{{ o.type.colour }}" aria-hidden="true"></span>
                 <span class="sp-dayitem-body"><strong><i class="fas {{ o.type.icon }} sp-ink-{{ o.type.colour }}" aria-hidden="true"></i> {{ o.title }}</strong>
-                <small>{{ o.type.name }} &middot; {{ o.activity.duration_min|stringformat:'d' }} min{% if o.activity.location %} &middot; {{ o.activity.location }}{% endif %}{% if o.repeats %} &middot; <i class="fas fa-redo" aria-hidden="true"></i> repeats{% endif %}{% if o.activity.course %} &middot; {{ o.activity.course.name }}{% endif %}</small>
-                {% if o.activity.link %}<small class="sp-link-note"><i class="fas fa-link" aria-hidden="true"></i> has a link</small>{% endif %}</span>
+                <small>{% if o.label %}{{ o.label }} &middot; {% endif %}{{ o.type.name }} &middot; {% if o.minutes %}{{ o.minutes }} min{% endif %}{% if o.location %} &middot; {{ o.location }}{% endif %}{% if o.repeats %} &middot; <i class="fas fa-redo" aria-hidden="true"></i> repeats{% endif %}{% if o.course %} &middot; {{ o.course.name }}{% endif %}</small>
+                {% if o.link %}<small class="sp-link-note"><i class="fas fa-link" aria-hidden="true"></i> has a link</small>{% endif %}</span>
             </a></li>
             {% endwith %}{% endfor %}
         </ul>
@@ -33,7 +33,7 @@
         {% for c in coming_up %}{% with o=c.occ back=view %}
         <a href="{% include 'study/_occ_link.html' %}" class="sp-countdown">
             <span class="sp-countdown-n"><strong>{% if c.days == 0 %}Today{% elif c.days == 1 %}1{% else %}{{ c.days }}{% endif %}</strong>{% if c.days == 1 %}day{% elif c.days > 1 %}days{% endif %}</span>
-            <span><strong>{{ o.title }}</strong><small>{{ o.start|date:'D j M' }}, {{ o.start|time:'H:i' }}</small></span>
+            <span><strong>{{ o.title }}</strong><small>{{ o.start|date:'D j M' }}{% if not o.all_day %}, {{ o.start|time:'H:i' }}{% endif %}</small></span>
         </a>
         {% endwith %}{% empty %}
         <p class="sp-muted">No deadlines in the next three months. Exams show here with a countdown.</p>

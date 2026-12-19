@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% load help_modal_tags %}
+{% block title %}Plan my week - Study Planner{% endblock %}
+{# STUDY PLANNER - RA83, 19 Dec 2026. The one best plan, with what does not fit said plainly; nothing changes until Accept (R31, R32). #}
+{% block content %}
+{% include 'study/_style.html' %}
+<h2 class="page-title-h2">STUDY PLANNER</h2>
+<h4 class="page-subtitle-h4">PLAN MY WEEK</h4>
+{% if prop %}
+<form method="post" action="{% url 'study:plan_accept' %}">
+{% csrf_token %}
+<input type="hidden" name="proposal" value="{{ prop.pk }}">
+<div class="page-action-buttons">
+    <button type="submit" class="btn action-primary"{% if not session_count %} disabled{% endif %}><i class="fas fa-check"></i> Accept</button>
+    <button type="submit" form="sp-discard" class="btn action-secondary action-danger"><i class="fas fa-times"></i> Discard</button>
+    <a href="{% url 'study:tasks' %}" class="btn action-back" aria-label="Back to Tasks"><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
+</div>
+</form>
+<form id="sp-discard" method="post" action="{% url 'study:plan_discard' %}">{% csrf_token %}<input type="hidden" name="proposal" value="{{ prop.pk }}"></form>
+<div class="sp-wrap">
+    <p class="sp-lead">Here is the best plan: <strong>{{ session_count }} session{{ session_count|pluralize }}</strong> for <strong>{{ task_count }} task{{ task_count|pluralize }}</strong>, {{ hours }} of work. Nothing is on your calendar until you press <strong>Accept</strong>.</p>
+    {% for w in warnings %}
+    <div class="sp-warn{% if w.kind == 'short' or w.kind == 'overdue' %} is-bad{% endif %}" role="status"><i class="fas {% if w.kind == 'short' or w.kind == 'overdue' %}fa-exclamation-circle{% else %}fa-info-circle{% endif %}" aria-hidden="true"></i> {{ w.text }}</div>
+    {% endfor %}
+    {% for d, items in days %}
+    <section class="form-card sp-plan-day">
+        <h5 class="form-section-title">{{ d|date:'l j F' }}</h5>
+        <ul class="sp-daylist">
+        {% for s in items %}
+            <li class="sp-dayitem"><span class="sp-dayitem-time"><strong>{{ s.local|time:'H:i' }}</strong>{{ s.clock_end|time:'H:i' }}</span><span class="sp-bar-c sp-bg-{{ s.task.type.colour }}" aria-hidden="true"></span><span class="sp-dayitem-body"><strong>{{ s.task.title }} &middot; {{ s.n }} of {{ s.m }}</strong><small>{{ s.minutes }} min of work{% if 'late' in s.flags %} &middot; <span class="sp-flag">on the due date</span>{% endif %}{% if 'over_cap' in s.flags %} &middot; <span class="sp-flag">over the day&rsquo;s study time</span>{% endif %}{% if 'outside' in s.flags %} &middot; <span class="sp-flag">past the study window</span>{% endif %}</small></span></li>
+        {% endfor %}
+        </ul>
+    </section>
+    {% empty %}
+    <div class="alv-empty"><p class="alv-empty-title">No time found</p><p class="alv-empty-hint">Nothing fits before the due dates. Widen your study windows in Settings, or move a date.</p></div>
+    {% endfor %}
+    <p class="sp-muted">Want a session somewhere else? Accept, then move it on the calendar &ndash; dragging sessions arrives in the next update.</p>
+</div>
+{% else %}
+<div class="page-action-buttons">
+    <a href="{% url 'study:tasks' %}" class="btn action-back" aria-label="Back to Tasks"><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
+</div>
+<div class="sp-wrap"><div class="alv-empty"><p class="alv-empty-title">No plan waiting</p><p class="alv-empty-hint">{% if unplanned %}Press Plan my week to plan {{ unplanned|length }} task{{ unplanned|length|pluralize }}.{% else %}Everything is planned.{% endif %}</p></div></div>
+{% endif %}
+{% render_help_modal "study_planner" %}
+{% endblock %}

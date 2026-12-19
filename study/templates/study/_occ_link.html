@@ -1,1 +1,1 @@
-{% url 'study:edit' o.activity.pk %}?o={{ o.key }}&amp;back={{ back }}
+{% if o.kind == 'fixed' %}{% url 'study:edit' o.pk %}?o={{ o.key }}&amp;back={{ back }}{% else %}{% url 'study:task' o.pk %}?back={{ back }}{% endif %}

@@ -1,7 +1,7 @@
 """study/urls.py - RA81, 19 Dec 2026. Mounted at /study/."""
 from django.urls import path
 
-from . import views, views_calendar as cal
+from . import views, views_calendar as cal, views_tasks as tk
 
 app_name = 'study'
 
@@ -15,6 +15,15 @@ urlpatterns = [
     path('add/', cal.add, name='add'),
     path('item/<int:pk>/', cal.edit, name='edit'),
     path('item/<int:pk>/delete/', cal.delete, name='delete'),
+    # RA83, 19 Dec 2026 - plannable tasks and Plan my week.
+    path('tasks/', tk.tasks, name='tasks'),
+    path('task/<int:pk>/', tk.task, name='task'),
+    path('task/<int:pk>/ready/', tk.task_ready, name='task_ready'),
+    path('task/<int:pk>/delete/', tk.task_delete, name='task_delete'),
+    path('plan/', tk.plan, name='plan'),
+    path('plan/make/', tk.plan_make, name='plan_make'),
+    path('plan/accept/', tk.plan_accept, name='plan_accept'),
+    path('plan/discard/', tk.plan_discard, name='plan_discard'),
     path('settings/', views.settings_page, name='settings'),
     path('settings/save/', views.save_settings, name='save_settings'),
     path('settings/day-off/add/', views.day_off_add, name='day_off_add'),

@@ -1,11 +1,12 @@
 {% extends 'base.html' %}
 {% load help_modal_tags %}
 {% block title %}{% if is_new %}Add{% else %}Edit {{ item.title }}{% endif %} - Study Planner{% endblock %}
+{# RA83, 19 Dec 2026 - plannable tasks too: the type's kind shows the fixed fields (date, time, repeat) or the plannable ones (time needed, complete by). #}
 {# STUDY PLANNER - RA82, 19 Dec 2026. Add or edit a fixed item: the type first (R8), then when, how long and whether it repeats (R10, R11). #}
 {% block content %}
 {% include 'study/_style.html' %}
 <h2 class="page-title-h2">STUDY PLANNER</h2>
-<h4 class="page-subtitle-h4">{% if is_new %}ADD{% else %}EDIT{% endif %}</h4>
+<h4 class="page-subtitle-h4">{% if is_new %}ADD{% elif edit_kind == 'plan' %}EDIT TASK{% else %}EDIT{% endif %}</h4>
 <form id="sp-item-form" method="post" action="{{ action }}">
 {% csrf_token %}
 <input type="hidden" name="back" value="{{ back }}">
@@ -30,24 +31,43 @@
     <h5 class="form-section-title"><i class="fas fa-tags"></i> What is it?</h5>
     <div class="sp-type-chips" role="radiogroup" aria-label="Type">
         {% for t in types %}
-        {% if t.kind == 'fixed' or not is_new and vals.type == t.pk|stringformat:'s' %}
-        <label class="sp-type-chip"><input type="radio" name="type" value="{{ t.pk }}"{% if vals.type == t.pk|stringformat:'s' %} checked{% endif %}><span><span class="sp-dot sp-bg-{{ t.colour }}" aria-hidden="true"></span><i class="fas {{ t.icon }}" aria-hidden="true"></i> {{ t.name }}</span></label>
-        {% else %}
-        <span class="sp-type-chip is-later" title="Plannable: arrives in the next update"><span><span class="sp-dot sp-bg-{{ t.colour }}" aria-hidden="true"></span><i class="fas {{ t.icon }}" aria-hidden="true"></i> {{ t.name }}</span></span>
+        {% if is_new or t.kind == edit_kind %}
+        <label class="sp-type-chip"><input type="radio" name="type" value="{{ t.pk }}" data-kind="{{ t.kind }}" data-name="{{ t.name }}"{% if vals.type == t.pk|stringformat:'s' %} checked{% endif %}><span><span class="sp-dot sp-bg-{{ t.colour }}" aria-hidden="true"></span><i class="fas {{ t.icon }}" aria-hidden="true"></i> {{ t.name }}</span></label>
         {% endif %}
         {% endfor %}
     </div>
-    <small class="form-text">Fixed items have their own date and time. Plannable ones (greyed) &ndash; where the planner finds the time &ndash; arrive in the next update. Types are set in <a href="{% url 'study:settings' %}#sp-types">Settings</a>.</small>
+    <small class="form-text" data-sp-kind-note></small>
+    <small class="form-text">Types are set in <a href="{% url 'study:settings' %}#sp-types">Settings</a>.</small>
 </section>
 
 <section class="form-card">
+    <h5 class="form-section-title"><i class="fas fa-pen"></i> Details</h5>
+    <div class="form-grid">
+        <div class="form-group form-group-full"><label for="sp-title"><strong>Title</strong></label><input id="sp-title" name="title" class="form-control" maxlength="120" value="{{ vals.title }}" placeholder="e.g. Pathology lecture, Prepare Cancer Lecture Notes"></div>
+        <div class="form-group"><label for="sp-course"><strong>Course</strong></label><select id="sp-course" name="course" class="form-control"><option value="">None</option>{% for c in courses %}<option value="{{ c.pk }}"{% if vals.course == c.pk|stringformat:'s' %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>{% if not courses %}<small class="form-text">Add courses in <a href="{% url 'study:settings' %}#sp-courses">Settings</a>.</small>{% endif %}</div>
+    </div>
+</section>
+
+<fieldset class="sp-kind-set" data-for="plan">
+<section class="form-card">
+    <h5 class="form-section-title"><i class="fas fa-tasks"></i> Plan it</h5>
+    <div class="form-grid">
+        <div class="form-group"><label for="sp-need"><strong>Time needed</strong> <span class="alv-req">*</span></label><select id="sp-need" name="need" class="form-control" data-sp-need>{% for m, label in needs %}<option value="{{ m }}"{% if vals.need == m|stringformat:'s' %} selected{% endif %}>{{ label }}</option>{% endfor %}</select><small class="form-text" data-sp-need-note>{{ need_note }}</small></div>
+        <div class="form-group"><label for="sp-due"><strong>Complete by</strong> <span class="alv-req">*</span></label><input type="date" id="sp-due" name="due" class="form-control" value="{{ vals.due }}" required></div>
+        <div class="form-group-full sp-checks"><span class="sp-check-row"><input type="hidden" name="important" value="0"><label class="sp-switch" for="sp-important"><input type="checkbox" id="sp-important" name="important" value="1"{% if vals.important %} checked{% endif %}><span class="sp-switch-track" aria-hidden="true"></span><strong>Important</strong></label></span><small class="form-text">Planned first when due dates clash.</small></div>
+        <div class="form-group form-group-full"><label for="sp-desc"><strong>Description</strong></label><textarea id="sp-desc" name="description" class="form-control" rows="3">{{ vals.description }}</textarea></div>
+    </div>
+    <small class="form-text">The planner splits it into sessions across the days before it&rsquo;s due, inside your study windows and around everything fixed.</small>
+</section>
+</fieldset>
+
+<fieldset class="sp-kind-set" data-for="fixed">
+<section class="form-card">
     <h5 class="form-section-title"><i class="fas fa-clock"></i> When</h5>
     <div class="form-grid">
-        <div class="form-group form-group-full"><label for="sp-title"><strong>Title</strong></label><input id="sp-title" name="title" class="form-control" maxlength="120" value="{{ vals.title }}" placeholder="e.g. Pathology lecture (the type's name if left empty)"></div>
         <div class="form-group"><label for="sp-date"><strong>Date</strong> <span class="alv-req">*</span></label><input type="date" id="sp-date" name="date" class="form-control" value="{{ vals.date }}" required></div>
         <div class="form-group"><label for="sp-time"><strong>Starts</strong> <span class="alv-req">*</span></label><input type="time" step="300" id="sp-time" name="time" class="form-control" value="{{ vals.time }}" required></div>
         <div class="form-group"><label for="sp-dur"><strong>Duration</strong></label><select id="sp-dur" name="duration" class="form-control">{% for m, label in durations %}<option value="{{ m }}"{% if vals.duration == m|stringformat:'s' %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-        <div class="form-group"><label for="sp-course"><strong>Course</strong></label><select id="sp-course" name="course" class="form-control"><option value="">None</option>{% for c in courses %}<option value="{{ c.pk }}"{% if vals.course == c.pk|stringformat:'s' %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>{% if not courses %}<small class="form-text">Add courses in <a href="{% url 'study:settings' %}#sp-courses">Settings</a>.</small>{% endif %}</div>
     </div>
     <small class="form-text">Times are in {{ tz_name }}, the time zone of the device you use.</small>
 </section>
@@ -79,10 +99,13 @@
         {% if not is_new and vals.link %}<div class="form-group form-group-full"><a href="{{ vals.link }}" target="_blank" rel="noopener"><i class="fas fa-external-link-alt"></i> Open the link</a></div>{% endif %}
     </div>
 </section>
+</fieldset>
+{% if task_sessions is not None %}{% include 'study/_task_sessions.html' %}{% endif %}
 </div>
 </form>
+{% if task_obj %}<form id="sp-plan-one" method="post" action="{% url 'study:plan_make' %}">{% csrf_token %}<input type="hidden" name="task" value="{{ task_obj.pk }}"></form>{% endif %}
 {% if not is_new %}
-<form id="sp-del-form" method="post" action="{% url 'study:delete' item.pk %}">
+<form id="sp-del-form" method="post" action="{{ delete_action }}">
     {% csrf_token %}
     <input type="hidden" name="back" value="{{ back }}">
     {% if occ %}<input type="hidden" name="o" value="{{ occ }}">{% endif %}
@@ -98,6 +121,24 @@
     });
   }
   rep.addEventListener('change', show); show();
+  // RA83 - the chosen type's kind decides which fields are used. A
+  // disabled fieldset is neither checked nor sent.
+  var note = document.querySelector('[data-sp-kind-note]');
+  function kind() {
+    var pick = document.querySelector('input[name="type"]:checked');
+    var k = pick ? pick.getAttribute('data-kind') : 'fixed';
+    document.querySelectorAll('[data-for]').forEach(function (fs) {
+      var on = fs.getAttribute('data-for') === k;
+      fs.hidden = !on; fs.disabled = !on;
+    });
+    if (note && pick) {
+      note.innerHTML = k === 'plan'
+        ? '<strong>' + pick.getAttribute('data-name') + '</strong> is plannable &ndash; say how long it needs and when it must be done, and the planner finds the time.'
+        : '<strong>' + pick.getAttribute('data-name') + '</strong> is fixed &ndash; it has its own date and time.';
+    }
+  }
+  document.querySelectorAll('input[name="type"]').forEach(function (r) { r.addEventListener('change', kind); });
+  kind();
   var del = document.querySelector('[data-sp-delete]');
   if (del) {
     del.addEventListener('click', function (e) {
