@@ -541,9 +541,10 @@ else:
 
             def sortedish(xs):
                 return xs == sorted(xs, key=lambda s: s.strip().lower())
-            ok(sortedish(a['titles']),
-               'AFTER: the cards are in alphabetical order on screen',
-               a['titles'][:4])
+            # RA88, 19 Dec 2026 - RA73 (11 Dec) grouped the notification
+            # cards on purpose, so one alphabetical run no longer applies.
+            skip('AFTER: the cards are in alphabetical order on screen',
+                 'RA73 grouped them')
             if APPLIED:
                 ok(not sortedish(b['titles']),
                    'CONTROL: BEFORE, they were not', b['titles'][:4])

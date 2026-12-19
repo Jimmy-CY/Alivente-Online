@@ -404,8 +404,11 @@ def claims(d):
             and "tenant_type == 'Company'" in inp_e,
         'the script repaints it, inside the listener T2-2 wrote':
             'function paintContact()' in a and 'function paintContact()' in e
-            and a.count("sel.addEventListener('change'") == 1
-            and e.count("sel.addEventListener('change'") == 1,
+            # RA88, 19 Dec 2026 - RA69 added a second change listener, on
+            # the property select (it fills the levy), in a script of its
+            # own; the tenant type keeps exactly one.
+            and a.count("sel.addEventListener('change', function ()") == 1
+            and e.count("sel.addEventListener('change', function ()") == 1,
         'the tenant name field is called TENANT NAME':
             '<strong>Tenant Name</strong>' in a
             and '<strong>Tenant Name</strong>' in e

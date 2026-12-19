@@ -295,7 +295,6 @@ def act_expense_all(request):
 def act_expense_view(request):
     # Get year/month from request or use current year as default
     selected_year = request.GET.get('year', datetime.now().year)
-    selected_month = request.GET.get('month')
     from_finance_pl_act = request.GET.get('from_finance_pl_act', False)
     property_id = request.GET.get('property_id')
     properties = request.GET.get('properties', '')  # NEW: Handle comma-separated properties

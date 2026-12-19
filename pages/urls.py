@@ -586,7 +586,7 @@ urlpatterns = [
 
 
     # ============================================================================
-    # AJAX URL's
+    # AJAX URLs
     # ============================================================================
     path('ajax/category/<int:category_id>/subcategories/', views.get_subcategories, name='get_subcategories'),
     path('ajax/category/add/', views.add_category_ajax, name='add_category_ajax'),

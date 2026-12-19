@@ -36,7 +36,7 @@ import logging
 import traceback
 from calendar import monthrange
 from datetime import date, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
@@ -2527,7 +2527,6 @@ def financial_indicators_view(request):
                 property_values_list = list(prop.prop_values_set.all())
                 property_values = property_values_list[0] if property_values_list else None
                 purchase_price = property_values.prop_values_purchase_price if property_values else 0
-                current_value = property_values.prop_values_current_value if property_values else 0
                 # Value Increase is year-aware: use the valuation in force at the
                 # END of the selected year (effective-dated history). None => no
                 # dated valuation applies to that year yet -> N/A, skipped from score.

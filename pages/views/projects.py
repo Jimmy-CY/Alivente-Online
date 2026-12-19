@@ -1323,9 +1323,10 @@ def ajax_duplicate_project(request):
                 if documents_to_create:
                     ProjectDocument.objects.bulk_create(documents_to_create)
 
-            except Exception as doc_error:
-                # Silent fail for document copying
-                pass
+            except Exception:
+                # Copying the documents is best-effort, but say so in the log
+                # rather than fail silently (RA88, 19 Dec 2026).
+                logger.warning('Copying project documents failed', exc_info=True)
 
         # Build success message
         budget_message = ""

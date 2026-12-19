@@ -1306,10 +1306,10 @@ def prepare_lease_template_data(country, language, property_obj, tenant_obj, add
         'duration_months_words': number_to_words(duration_months),
         'duration_days': duration_days,
 
-        # Financial terms - numbers (without decimals)
-        'rental_amount': monthly_rent,
-        'communal_expenses': communal_expenses,
-        'security_deposit': security_deposit,
+        # Financial terms - numbers (without decimals). RA88, 19 Dec 2026 -
+        # rental_amount, communal_expenses and security_deposit were also set
+        # here as raw numbers; the formatted values further down always won,
+        # so those three lines did nothing and are gone. deposit_amount stays.
         'deposit_amount': security_deposit,
 
         # Financial terms - words (with proper capitalization)

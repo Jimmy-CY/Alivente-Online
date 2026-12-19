@@ -701,7 +701,6 @@ def properties_edit_commit(request, prop_id):
                 if _n:
                     messages.info(request, "Levy of \u20ac%s applied to %d current/future lease%s."
                                   % (_new_levy or 0, _n, "" if _n == 1 else "s"))
-            results = props.objects.all().order_by('prop_country','prop_name')
             return redirect('properties')  # Better to redirect after POST
 
         # Form is invalid

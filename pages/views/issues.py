@@ -1528,7 +1528,6 @@ def issues_rep(request):
     t_date = datetime.strptime(t_d, "%Y-%m-%d")
     to_date = t_date.date()
     rep_output = request.POST.get('d_e')
-    rep_date = date.today()
     if request.user.is_authenticated:
         email = request.user.email
         fname = request.user.first_name
