@@ -20,6 +20,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from .models import (COLOURS, ICONS, KIND_FIXED, KIND_PLAN, KINDS,
+                     PLAN_STYLES,
                      ActivityType, Course, DayOff, StudyProfile)
 
 PERM = 'auth.can_access_study_planner'
@@ -130,6 +131,7 @@ def settings_page(request):
         'colours': COLOURS,
         'icons': ICONS,
         'kinds': KINDS,
+        'plan_styles': PLAN_STYLES,
     })
 
 
@@ -172,6 +174,8 @@ def save_settings(request):
                                       EARLY_CHOICES, prof.finish_early_days)
     prof.remind_before_min = _minutes(request.POST.get('remind'),
                                       REMIND_CHOICES, prof.remind_before_min)
+    if request.POST.get('plan_style') in ('spread', 'asap'):
+        prof.plan_style = request.POST['plan_style']
     prof.sound_on = request.POST.get('sound') == '1'
     prof.sunday_email_on = request.POST.get('sunday_email') == '1'
     prof.save()

@@ -15,13 +15,13 @@
         {% if occs %}
         <ul class="sp-daylist sp-daylist-big">
             {% for o in occs %}{% with back=view %}
-            <li><a href="{% include 'study/_occ_link.html' %}" class="sp-dayitem{% if o.is_deadline %} is-deadline{% endif %}">
+            <li class="sp-li{% if o.kind == 'session' %} has-tick{% endif %}"><a href="{% include 'study/_occ_link.html' %}" class="sp-dayitem{% if o.is_deadline %} is-deadline{% endif %}">
                 <span class="sp-dayitem-time">{% if o.all_day %}<strong>Due</strong>{% else %}<strong>{{ o.start|time:'H:i' }}</strong>{{ o.end|time:'H:i' }}{% endif %}</span>
                 <span class="sp-bar-c sp-bg-{{ o.type.colour }}" aria-hidden="true"></span>
                 <span class="sp-dayitem-body"><strong><i class="fas {{ o.type.icon }} sp-ink-{{ o.type.colour }}" aria-hidden="true"></i> {{ o.title }}</strong>
                 <small>{% if o.label %}{{ o.label }} &middot; {% endif %}{{ o.type.name }} &middot; {% if o.minutes %}{{ o.minutes }} min{% endif %}{% if o.location %} &middot; {{ o.location }}{% endif %}{% if o.repeats %} &middot; <i class="fas fa-redo" aria-hidden="true"></i> repeats{% endif %}{% if o.course %} &middot; {{ o.course.name }}{% endif %}</small>
                 {% if o.link %}<small class="sp-link-note"><i class="fas fa-link" aria-hidden="true"></i> has a link</small>{% endif %}</span>
-            </a></li>
+            </a>{% if o.kind == 'session' %}<form method="post" action="{% url 'study:session_tick' o.session.pk %}" class="sp-tick-form">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><input type="hidden" name="how" value="{% if o.done %}untick{% else %}done{% endif %}"><button type="submit" class="sp-tick-btn{% if o.done %} is-done{% endif %}" title="{% if o.done %}Done - press to untick{% else %}Tick when done{% endif %}" aria-label="{% if o.done %}Untick{% else %}Tick{% endif %} {{ o.title }}" aria-pressed="{% if o.done %}true{% else %}false{% endif %}"><i class="fas fa-check" aria-hidden="true"></i></button></form>{% endif %}</li>
             {% endwith %}{% endfor %}
         </ul>
         {% else %}

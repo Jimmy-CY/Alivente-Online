@@ -16,8 +16,10 @@ THE RULES (the spec's "Planner rules", 19 Dec):
      activities, and never past the day's study time (R39).
   5. A session's clock time includes its long-task breaks (R33).
      No session shorter than the shortest-session setting (R34).
-  6. Work is spread: one session per task per day, sized so the task
-     spreads over the days it has.
+  6. Spread over the days (the default): one session per task per day,
+     sized so the task spreads over the days it has. As soon as possible
+     (RA84, per task or by default in Settings): as much as fits, from the
+     first free time on, as many sessions a day as the study time allows.
   7. When it does not fit: the due date itself, then over the day's study
      time, then up to 2 h past the window - each with a warning - and what
      is still left is reported short (R32).
@@ -89,7 +91,8 @@ def _free(day_start, day_end, busy, pad):
     return [(_ceil15(a), b) for a, b in out if _ceil15(a) < b]
 
 
-def plan(prof, windows, off_days, busy, used, tasks, now, tz):
+def plan(prof, windows, off_days, busy, used, tasks, now, tz,
+         task_days=None):
     """
     prof      StudyProfile (breaks, shortest session, finish early)
     windows   {weekday: DayAllowance}
@@ -98,7 +101,10 @@ def plan(prof, windows, off_days, busy, used, tasks, now, tz):
     used      {date: minutes} of study already accepted on that day
     tasks     [(task, minutes_to_place)]
     now       aware local datetime
+    task_days {task.pk: set of dates} that already hold an accepted
+              session of that task - spreading leaves them alone (RA84)
     """
+    task_days = task_days or {}
     res = Result()
     busy = list(busy)
     used = dict(used)
@@ -122,6 +128,8 @@ def plan(prof, windows, off_days, busy, used, tasks, now, tz):
                                  % (task.title, due.strftime('%a %d %b'))))
             due = target = today
         placed_any = False
+        asap = (getattr(task, 'plan_style', '') or
+                getattr(prof, 'plan_style', 'spread')) == 'asap'
         passes = [('normal', target), ('late', due), ('over_cap', due),
                   ('outside', due)]
         for mode, last in passes:
@@ -138,8 +146,8 @@ def plan(prof, windows, off_days, busy, used, tasks, now, tz):
                 continue
             # Spread: aim for an even share a day, never under the
             # shortest session.
-            share = max(shortest, int(math.ceil(left / len(days) / STEP)
-                                      * STEP))
+            share = left if asap else max(
+                shortest, int(math.ceil(left / len(days) / STEP) * STEP))
             for d in days:
                 if left <= 0:
                     break
@@ -156,54 +164,63 @@ def plan(prof, windows, off_days, busy, used, tasks, now, tz):
                     ws = max(ws, _ceil15(now))
                 if ws >= we:
                     continue
-                cap = w.usable_minutes - used.get(d, 0)
-                if mode in ('over_cap', 'outside'):
-                    cap = 24 * 60
-                if cap < shortest:
-                    continue
-                # One session per task per day in the first passes.
-                if mode in ('normal', 'late') and any(
-                        x.task is task and x.start.date() == d
-                        for x in res.drafts):
-                    continue
-                want = min(left, share if mode == 'normal' else left)
-                # Never leave a scrap shorter than the shortest session:
-                # take it all now if the scrap would be under it.
-                if 0 < left - want < shortest:
-                    want = left
-                gaps = []
-                for a, b in _free(ws, we, busy, pad):
-                    room = min(int((b - a).total_seconds() // 60), cap)
-                    gaps.append((a, room, work_in(room, prof)))
-                # The first gap that holds the whole of `want`; failing
-                # that, the one that holds the most.
-                pick = next((g for g in gaps if g[2] >= want), None)
-                if pick is None and gaps:
-                    pick = max(gaps, key=lambda g: g[2])
-                if pick is not None:
-                    a, room, fits = pick
-                    work = (min(want, fits) // 5) * 5
-                    rest = left - work
-                    if 0 < rest < shortest:
-                        # Leave at least a shortest session for later.
-                        work = ((left - shortest) // 5) * 5
-                    if work < min(shortest, left) or work <= 0:
-                        pick = None
-                for a, room, fits in ([pick] if pick else []):
-                    clock = wall(work, prof)
-                    dft = Draft(task, a, work, clock,
-                                late=d > target,
-                                over_cap=mode in ('over_cap', 'outside') and
-                                clock > w.usable_minutes - used.get(d, 0),
-                                outside=mode == 'outside' and
-                                a + dt.timedelta(minutes=clock) >
-                                dt.datetime.combine(
-                                    d, w.window_end).replace(tzinfo=tz))
-                    res.drafts.append(dft)
-                    busy.append((dft.start, dft.end))
-                    used[d] = used.get(d, 0) + clock
-                    left -= work
-                    placed_any = True
+                # As soon as possible fills every gap in a day it can;
+                # spreading places one session and moves on.
+                for _round in range(8 if asap else 1):
+                    if left <= 0:
+                        break
+                    cap = w.usable_minutes - used.get(d, 0)
+                    if mode in ('over_cap', 'outside'):
+                        cap = 24 * 60
+                    if cap < shortest:
+                        break
+                    # One session per task per day in the first passes, when
+                    # spreading.
+                    if not asap and mode in ('normal', 'late') and (
+                            d in task_days.get(task.pk, ()) or any(
+                                x.task is task and x.start.date() == d
+                                for x in res.drafts)):
+                        break
+                    want = min(left, share if mode == 'normal' else left)
+                    # Never leave a scrap shorter than the shortest session:
+                    # take it all now if the scrap would be under it.
+                    if 0 < left - want < shortest:
+                        want = left
+                    gaps = []
+                    for a, b in _free(ws, we, busy, pad):
+                        room = min(int((b - a).total_seconds() // 60), cap)
+                        gaps.append((a, room, work_in(room, prof)))
+                    # The first gap that holds the whole of `want`; failing
+                    # that, the one that holds the most.
+                    pick = next((g for g in gaps if g[2] >= want), None)
+                    if pick is None and gaps:
+                        pick = max(gaps, key=lambda g: g[2])
+                    if pick is not None:
+                        a, room, fits = pick
+                        work = (min(want, fits) // 5) * 5
+                        rest = left - work
+                        if 0 < rest < shortest:
+                            # Leave at least a shortest session for later.
+                            work = ((left - shortest) // 5) * 5
+                        if work < min(shortest, left) or work <= 0:
+                            pick = None
+                    if pick is None:
+                        break
+                    for a, room, fits in [pick]:
+                        clock = wall(work, prof)
+                        dft = Draft(task, a, work, clock,
+                                    late=d > target,
+                                    over_cap=mode in ('over_cap', 'outside') and
+                                    clock > w.usable_minutes - used.get(d, 0),
+                                    outside=mode == 'outside' and
+                                    a + dt.timedelta(minutes=clock) >
+                                    dt.datetime.combine(
+                                        d, w.window_end).replace(tzinfo=tz))
+                        res.drafts.append(dft)
+                        busy.append((dft.start, dft.end))
+                        used[d] = used.get(d, 0) + clock
+                        left -= work
+                        placed_any = True
         mine = [x for x in res.drafts if x.task is task]
         if any(x.late for x in mine):
             res.warnings.append((task, 'late',

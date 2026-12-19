@@ -252,4 +252,20 @@
 .sp-ready-big { font-size: 1.05rem; }
 .sp-tasks { width: 100%; }
 .sp-sess .sp-dayitem-time { width: 120px; }
+.sp-sess-row { border-bottom: 1px solid var(--alv-line-soft); }
+.sp-sess-row .sp-dayitem { border-bottom: 0; align-items: center; }
+.sp-sess-row .sp-dayitem-body { flex: 1; }
+.sp-sess-row .sp-bar-c { align-self: stretch; }
+.sp-sess-actions { display: inline-flex; gap: 6px; }
+.sp-change { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 4px 0 14px 130px; }
+.sp-change .form-group { margin: 0; min-width: 140px; }
+.sp-tick-btn { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: none; border-radius: 50%; border: 2px solid var(--alv-accent); background: var(--alv-paper); color: transparent; cursor: pointer; }
+.sp-tick-btn:hover { color: var(--alv-accent); }
+.sp-tick-btn.is-done { background: var(--alv-accent); color: var(--alv-on-accent); }
+.sp-tick-btn:focus-visible { outline: 2px solid var(--alv-accent); outline-offset: 2px; }
+.sp-li { position: relative; }
+.sp-li.has-tick .sp-dayitem { padding-right: 56px; }
+.sp-tick-form { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); margin: 0; }
+.sp-sess-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 6px; }
+@media screen and (max-width: 768px) { .sp-change { padding-left: 0; } }
 </style>

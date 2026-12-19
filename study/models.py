@@ -39,6 +39,13 @@ KIND_FIXED = 'fixed'
 KIND_PLAN = 'plan'
 KINDS = [(KIND_FIXED, 'Fixed'), (KIND_PLAN, 'Plannable')]
 
+# RA84, 19 Dec 2026 - Demetri: "Should we give the user an option to say
+# complete as soon as possible, or spread across multiple days?" A default
+# in Settings, and each task may choose otherwise.
+SPREAD, ASAP = 'spread', 'asap'
+PLAN_STYLES = [(SPREAD, 'Spread over the days'),
+               (ASAP, 'As soon as possible')]
+
 # The icons a type can take (Font Awesome 5, as the rest of Alivente).
 ICONS = [
     ('fa-chalkboard-teacher', 'Lecture'),
@@ -98,6 +105,8 @@ class StudyProfile(models.Model):
     remind_before_min = models.PositiveSmallIntegerField(default=15)
     sound_on = models.BooleanField(default=True)
     sunday_email_on = models.BooleanField(default=False)
+    plan_style = models.CharField(max_length=6, choices=PLAN_STYLES,
+                                  default=SPREAD)
     streak_days = models.PositiveIntegerField(default=0)
     best_streak = models.PositiveIntegerField(default=0)
     last_active_date = models.DateField(null=True, blank=True)
@@ -334,6 +343,9 @@ class Task(models.Model):
     minutes_needed = models.PositiveIntegerField()
     complete_by = models.DateField()
     important = models.BooleanField(default=False)
+    # Empty = the person's default from Settings.
+    plan_style = models.CharField(max_length=6, choices=PLAN_STYLES,
+                                  blank=True, default='')
     status = models.CharField(max_length=10, choices=TASK_STATUS,
                               default=TASK_UNPLANNED)
     minutes_done = models.PositiveIntegerField(default=0)

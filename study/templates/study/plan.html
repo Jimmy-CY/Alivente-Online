@@ -19,9 +19,12 @@
 <form id="sp-discard" method="post" action="{% url 'study:plan_discard' %}">{% csrf_token %}<input type="hidden" name="proposal" value="{{ prop.pk }}"></form>
 <div class="sp-wrap">
     <p class="sp-lead">Here is the best plan: <strong>{{ session_count }} session{{ session_count|pluralize }}</strong> for <strong>{{ task_count }} task{{ task_count|pluralize }}</strong>, {{ hours }} of work. Nothing is on your calendar until you press <strong>Accept</strong>.</p>
-    {% for w in warnings %}
+    {% if replacing %}
+    <div class="sp-warn is-bad" role="status"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i> <span><strong>Clashes with your calendar.</strong> These planned sessions now overlap a fixed item or the break around it; the plan below moves them. Accept takes them off and puts the new sessions in; Discard leaves everything as it is.<br>{% for x in replacing %}<span class="sp-replaced">{{ x.task.title }} &middot; {{ x.local|date:'D j M' }}, {{ x.local|time:'H:i' }}</span>{% if not forloop.last %}, {% endif %}{% endfor %}</span></div>
+    {% endif %}
+    {% for w in warnings %}{% if w.kind != 'replace' %}
     <div class="sp-warn{% if w.kind == 'short' or w.kind == 'overdue' %} is-bad{% endif %}" role="status"><i class="fas {% if w.kind == 'short' or w.kind == 'overdue' %}fa-exclamation-circle{% else %}fa-info-circle{% endif %}" aria-hidden="true"></i> {{ w.text }}</div>
-    {% endfor %}
+    {% endif %}{% endfor %}
     {% for d, items in days %}
     <section class="form-card sp-plan-day">
         <h5 class="form-section-title">{{ d|date:'l j F' }}</h5>

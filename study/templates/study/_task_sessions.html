@@ -1,16 +1,49 @@
-{# RA83 - a task's progress and its planned sessions, under its edit form. #}
+{# RA83/RA84 - a task's plan: its days and times first, each session changeable or removable; the whole task re-planned. Inputs point at forms outside the edit form (form="..."), so nothing is nested. #}
 <section class="form-card" id="sp-sessions">
-    <h5 class="form-section-title"><i class="fas fa-stream"></i> Progress and sessions</h5>
+    <h5 class="form-section-title"><i class="fas fa-calendar-check"></i> Plan for this task</h5>
     <div class="sp-progress" aria-label="{{ progress.done }} of {{ progress.need }} done"><span style="width: {{ progress.pct }}%"></span></div>
     <p class="sp-progress-text"><strong>{{ progress.done }} of {{ progress.need }} done</strong>{% if progress.placed %} &middot; {{ progress.placed }} planned{% endif %}{% if progress.left %} &middot; <span class="sp-left">{{ progress.left }} not planned yet</span>{% endif %} &middot; due {{ task_obj.complete_by|date:'D j M' }}</p>
     {% if task_sessions %}
     <ul class="sp-daylist sp-sess">
         {% for s in task_sessions %}
-        <li class="sp-dayitem"><span class="sp-dayitem-time"><strong>{{ s.local|date:'D j M' }}</strong>{{ s.local|time:'H:i' }}&ndash;{{ s.clock_end|time:'H:i' }}</span><span class="sp-bar-c sp-bg-{{ task_obj.type.colour }}" aria-hidden="true"></span><span class="sp-dayitem-body"><strong>Session {{ forloop.counter }} of {{ task_sessions|length }} &middot; {{ s.minutes }} min of work</strong><small>{{ s.get_status_display }}{% if s.pinned %} &middot; pinned{% endif %}</small></span></li>
+        <li class="sp-sess-row">
+            <div class="sp-dayitem">
+                <span class="sp-dayitem-time"><strong>{{ s.local|date:'D j M' }}</strong>{{ s.local|time:'H:i' }}&ndash;{{ s.clock_end|time:'H:i' }}</span>
+                <span class="sp-bar-c sp-bg-{{ task_obj.type.colour }}" aria-hidden="true"></span>
+                <span class="sp-dayitem-body"><strong>Session {{ forloop.counter }} of {{ task_sessions|length }} &middot; {{ s.minutes }} min of work</strong><small>{{ s.get_status_display }}{% if s.status == 'short' %} ({{ s.minutes_logged }} min){% endif %}{% if s.has_breaks %} &middot; {{ s.clock }} with breaks{% endif %}{% if s.pinned %} &middot; <i class="fas fa-thumbtack" aria-hidden="true"></i> placed by you{% endif %}</small></span>
+                {% if s.status == 'planned' %}
+                <span class="sp-sess-actions">
+                    <button type="submit" form="sp-tick-{{ s.pk }}" name="how" value="done" class="sp-tick-btn" title="Done" aria-label="Session {{ forloop.counter }} done"><i class="fas fa-check" aria-hidden="true"></i></button>
+                    <button type="button" class="icon-action-btn" title="Done in less time, or finished the whole task" aria-label="More ways to tick session {{ forloop.counter }}" aria-expanded="false" data-sp-open="sp-more-{{ s.pk }}"><i class="fas fa-ellipsis-h"></i></button>
+                    <button type="button" class="icon-action-btn icon-edit" title="Change this session" aria-label="Change session {{ forloop.counter }}" aria-expanded="false" data-sp-open="sp-change-{{ s.pk }}"><i class="fas fa-pencil-alt"></i></button>
+                    <button type="submit" form="sp-remove-{{ s.pk }}" class="icon-action-btn icon-delete" title="Remove this session" aria-label="Remove session {{ forloop.counter }}" onclick="return confirm('Remove this session? Its time will be not planned again.');"><i class="fas fa-trash-alt"></i></button>
+                </span>
+                {% else %}
+                <span class="sp-sess-actions"><span class="sp-tick-btn is-done" aria-hidden="true"><i class="fas fa-check"></i></span><button type="submit" form="sp-tick-{{ s.pk }}" name="how" value="untick" class="btn action-secondary sp-small-btn">Untick</button></span>
+                {% endif %}
+            </div>
+            {% if s.status == 'planned' %}
+            <div class="sp-change" id="sp-more-{{ s.pk }}" hidden>
+                <div class="form-group"><label for="sl-{{ s.pk }}"><strong>It took</strong></label><input type="number" min="5" max="{{ s.minutes|add:'-5' }}" step="5" id="sl-{{ s.pk }}" name="minutes" form="sp-tick-{{ s.pk }}" class="form-control sp-count" placeholder="min"></div>
+                <button type="submit" form="sp-tick-{{ s.pk }}" name="how" value="short" class="btn action-secondary">Done in less time</button>
+                <button type="submit" form="sp-tick-{{ s.pk }}" name="how" value="finish" class="btn action-secondary" onclick="return confirm('Mark the whole task finished? Its other planned sessions will be taken off.');">Finished the whole task</button>
+            </div>
+            <div class="sp-change" id="sp-change-{{ s.pk }}" hidden>
+                <div class="form-group"><label for="sd-{{ s.pk }}"><strong>Date</strong></label><input type="date" id="sd-{{ s.pk }}" name="date" form="sp-move-{{ s.pk }}" class="form-control" value="{{ s.local|date:'Y-m-d' }}" required></div>
+                <div class="form-group"><label for="st-{{ s.pk }}"><strong>Starts</strong></label><input type="time" step="300" id="st-{{ s.pk }}" name="time" form="sp-move-{{ s.pk }}" class="form-control" value="{{ s.local|time:'H:i' }}" required></div>
+                <div class="form-group"><label for="sm-{{ s.pk }}"><strong>Work</strong></label><select id="sm-{{ s.pk }}" name="minutes" form="sp-move-{{ s.pk }}" class="form-control">{% for m, label in session_lengths %}<option value="{{ m }}"{% if s.minutes == m %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+                <button type="submit" form="sp-move-{{ s.pk }}" class="btn action-secondary">Save this session</button>
+            </div>
+            {% endif %}
+        </li>
         {% endfor %}
     </ul>
     {% else %}
     <div class="alv-empty"><p class="alv-empty-title">Not planned yet</p><p class="alv-empty-hint">Plan it to put its sessions on your calendar.</p></div>
     {% endif %}
-    {% if progress.left %}<button type="submit" form="sp-plan-one" class="btn action-secondary sp-plan-btn has-work"><i class="fas fa-magic"></i> Plan {{ progress.left }} now</button>{% endif %}
+    <div class="sp-sess-buttons">
+        {% if progress.left %}<button type="submit" form="sp-plan-one" class="btn action-secondary sp-plan-btn has-work"><i class="fas fa-magic"></i> Plan what is left ({{ progress.left }})</button>{% endif %}
+        {% if has_planned %}<button type="submit" form="sp-replan" class="btn action-secondary" onclick="return confirm('Take off the sessions still to do and plan this task again? You will see the new plan before anything changes.');"><i class="fas fa-redo"></i> Re-plan this task</button>{% endif %}
+    </div>
+    <small class="form-text">A session you change is kept where you put it; planning works around it. Change the task&rsquo;s details below and press Save.</small>
 </section>

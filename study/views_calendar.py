@@ -16,7 +16,7 @@ from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
 from . import calendar as C
-from .models import (KIND_FIXED, KIND_PLAN, REPEATS, Activity,
+from .models import (KIND_FIXED, KIND_PLAN, PLAN_STYLES, REPEATS, Activity,
                      ActivityType, Course, StudyProfile, Task, days_off)
 from .planning import unplanned
 from .views import hm, study_view
@@ -381,6 +381,8 @@ def parse_task(request, base_type=None):
     f['course'] = Course.objects.filter(user=request.user,
                                         pk=cid).first() if cid else None
     f['important'] = P.get('important') == '1'
+    f['plan_style'] = P.get('plan_style') if P.get('plan_style') in (
+        'spread', 'asap') else ''
     f['description'] = (P.get('description') or '').strip()[:4000]
     return f, errors
 
@@ -395,6 +397,8 @@ def _form_ctx(request, prof, tz, **kw):
     types = _form_types(request.user)
     ctx = {
         'needs': [(m, hm(m)) for m in NEEDS],
+        'plan_styles': [('', 'My usual way (%s)' % dict(PLAN_STYLES)[
+            prof.plan_style].lower())] + list(PLAN_STYLES),
         'need_note': need_note(prof),
         'edit_kind': '',
         'types': types,
@@ -414,6 +418,7 @@ def _values_from_post(request):
     return {'type': P.get('type'), 'title': P.get('title', ''),
             'need': P.get('need', '120'), 'due': P.get('due', ''),
             'important': P.get('important') == '1',
+            'plan_style': P.get('plan_style', ''),
             'description': P.get('description', ''),
             'date': P.get('date', ''), 'time': P.get('time', ''),
             'duration': P.get('duration', '60'),
@@ -451,9 +456,9 @@ def add(request):
             a.save()
             messages.success(request, '%s added.' % a.title)
             local = a.start.astimezone(tz).date()
-            return redirect(_link('study:' + (request.POST.get('back') or
-                                              'month'),
-                                  d=local.isoformat()))
+            return _after_fixed_change(request, _link(
+                'study:' + (request.POST.get('back') or 'month'),
+                d=local.isoformat()))
         for e in errors:
             messages.error(request, e)
         vals = _values_from_post(request)
@@ -470,11 +475,32 @@ def add(request):
                 'repeat_days': [str(d.weekday())], 'every': '2',
                 'ends': 'never', 'until': '', 'count': '',
                 'need': '120', 'due': (d + dt.timedelta(days=7)).isoformat(),
-                'important': False, 'description': ''}
+                'important': False, 'description': '', 'plan_style': ''}
     return render(request, 'study/item_form.html', _form_ctx(
         request, prof, tz, vals=vals, is_new=True,
         back=request.GET.get('back') or request.POST.get('back') or 'month',
         action=reverse('study:add')))
+
+
+def _after_fixed_change(request, default):
+    """RA84 - after a fixed item is added, moved or changed: if it now
+    overlaps planned study (or the break around it), say so and show a
+    new plan for those sessions."""
+    from . import planning as PL
+    hits = PL.clashing_sessions(request.user)
+    if not hits:
+        return redirect(default)
+    prop = PL.make_proposal(request.user,
+                            sorted({x.task_id for x in hits}), drop=hits)
+    messages.warning(request, '%d planned session%s now clash%s with your '
+                     'calendar. Here is a new plan for %s: Accept moves '
+                     'them, Discard leaves them as they are.' % (
+                         len(hits), '' if len(hits) == 1 else 's',
+                         'es' if len(hits) == 1 else '',
+                         'it' if len(hits) == 1 else 'them'))
+    if prop is None:
+        return redirect(default)
+    return redirect('study:plan')
 
 
 def _occ_key(a, request, tz):
@@ -523,9 +549,9 @@ def edit(request, pk):
                 a.save()
             messages.success(request, '%s saved.' % f['title'])
             local = f['start'].astimezone(tz).date()
-            return redirect(_link('study:' + (request.POST.get('back') or
-                                              'month'),
-                                  d=local.isoformat()))
+            return _after_fixed_change(request, _link(
+                'study:' + (request.POST.get('back') or 'month'),
+                d=local.isoformat()))
         for e in errors:
             messages.error(request, e)
         vals = _values_from_post(request)

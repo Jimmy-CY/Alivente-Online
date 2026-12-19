@@ -18,6 +18,7 @@
 </div>
 
 <div class="sp-wrap">
+{% if task_sessions is not None %}{% include 'study/_task_sessions.html' %}{% endif %}
 {% if is_repeating and occ %}
 <section class="form-card">
     <h5 class="form-section-title"><i class="fas fa-redo"></i> This repeats. Change or delete&hellip;</h5>
@@ -55,6 +56,7 @@
         <div class="form-group"><label for="sp-need"><strong>Time needed</strong> <span class="alv-req">*</span></label><select id="sp-need" name="need" class="form-control" data-sp-need>{% for m, label in needs %}<option value="{{ m }}"{% if vals.need == m|stringformat:'s' %} selected{% endif %}>{{ label }}</option>{% endfor %}</select><small class="form-text" data-sp-need-note>{{ need_note }}</small></div>
         <div class="form-group"><label for="sp-due"><strong>Complete by</strong> <span class="alv-req">*</span></label><input type="date" id="sp-due" name="due" class="form-control" value="{{ vals.due }}" required></div>
         <div class="form-group-full sp-checks"><span class="sp-check-row"><input type="hidden" name="important" value="0"><label class="sp-switch" for="sp-important"><input type="checkbox" id="sp-important" name="important" value="1"{% if vals.important %} checked{% endif %}><span class="sp-switch-track" aria-hidden="true"></span><strong>Important</strong></label></span><small class="form-text">Planned first when due dates clash.</small></div>
+        <div class="form-group"><label for="sp-style"><strong>How to plan it</strong></label><select id="sp-style" name="plan_style" class="form-control">{% for k, label in plan_styles %}<option value="{{ k }}"{% if vals.plan_style == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select><small class="form-text">Spread over the days, or as soon as possible. Your usual way is set in Settings.</small></div>
         <div class="form-group form-group-full"><label for="sp-desc"><strong>Description</strong></label><textarea id="sp-desc" name="description" class="form-control" rows="3">{{ vals.description }}</textarea></div>
     </div>
     <small class="form-text">The planner splits it into sessions across the days before it&rsquo;s due, inside your study windows and around everything fixed.</small>
@@ -100,10 +102,12 @@
     </div>
 </section>
 </fieldset>
-{% if task_sessions is not None %}{% include 'study/_task_sessions.html' %}{% endif %}
 </div>
 </form>
-{% if task_obj %}<form id="sp-plan-one" method="post" action="{% url 'study:plan_make' %}">{% csrf_token %}<input type="hidden" name="task" value="{{ task_obj.pk }}"></form>{% endif %}
+{% if task_obj %}<form id="sp-plan-one" method="post" action="{% url 'study:plan_make' %}">{% csrf_token %}<input type="hidden" name="task" value="{{ task_obj.pk }}"></form>
+<form id="sp-replan" method="post" action="{% url 'study:task_replan' task_obj.pk %}">{% csrf_token %}</form>
+{% for s in task_sessions %}<form id="sp-tick-{{ s.pk }}" method="post" action="{% url 'study:session_tick' s.pk %}">{% csrf_token %}</form>{% endfor %}
+{% for s in task_sessions %}{% if s.status == 'planned' %}<form id="sp-move-{{ s.pk }}" method="post" action="{% url 'study:session_change' s.pk %}">{% csrf_token %}</form><form id="sp-remove-{{ s.pk }}" method="post" action="{% url 'study:session_remove' s.pk %}">{% csrf_token %}</form>{% endif %}{% endfor %}{% endif %}
 {% if not is_new %}
 <form id="sp-del-form" method="post" action="{{ delete_action }}">
     {% csrf_token %}
@@ -139,6 +143,14 @@
   }
   document.querySelectorAll('input[name="type"]').forEach(function (r) { r.addEventListener('change', kind); });
   kind();
+  // RA84 - a session's pencil opens its change row.
+  document.querySelectorAll('[data-sp-open]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var box = document.getElementById(b.getAttribute('data-sp-open'));
+      box.hidden = !box.hidden;
+      b.setAttribute('aria-expanded', box.hidden ? 'false' : 'true');
+    });
+  });
   var del = document.querySelector('[data-sp-delete]');
   if (del) {
     del.addEventListener('click', function (e) {

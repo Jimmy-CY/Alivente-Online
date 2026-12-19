@@ -77,6 +77,13 @@
                 </div>
                 <small class="form-text" data-sp-example>Breaks count as time used: 4 h of work takes {{ example_4h }}.</small>
             </div>
+            <div class="form-group form-group-full">
+                <label for="sp-style"><strong>Plan tasks</strong></label>
+                <select id="sp-style" name="plan_style" class="form-control">
+                    {% for k, label in plan_styles %}<option value="{{ k }}"{% if prof.plan_style == k %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select>
+                <small class="form-text"><strong>Spread over the days</strong>: a session a day, shared out over the days before the task is due. <strong>As soon as possible</strong>: as much as fits from the first free time, several sessions a day if there is room. Each task can choose otherwise.</small>
+            </div>
             <div class="form-group">
                 <label for="sp-early"><strong>Aim to finish early</strong></label>
                 <select id="sp-early" name="early" class="form-control">
