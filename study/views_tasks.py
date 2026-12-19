@@ -19,6 +19,7 @@ from django.views.decorators.http import require_POST
 from . import calendar as C
 from . import planner as P
 from . import planning as PL
+from . import motivation as MOT
 from .models import (KIND_PLAN, TASK_DONE, Proposal, Session, StudyProfile,
                      Task, days_off)
 from .views import hm, study_view
@@ -368,9 +369,9 @@ def session_tick(request, pk):
                 t.status, t.done_at = 'planned', None
             t.save()
             messages.success(request, 'Unticked.')
-        return redirect(back)
+        return MOT.reply(request, back)
     if s.status != 'planned':
-        return redirect(back)
+        return MOT.reply(request, back)
     if how == 'short':
         try:
             got = int(request.POST.get('minutes'))
@@ -379,7 +380,7 @@ def session_tick(request, pk):
         if not 0 < got < s.minutes:
             messages.error(request, 'Give the minutes it took, less than '
                            'the %d planned.' % s.minutes)
-            return redirect(back)
+            return MOT.reply(request, back)
         s.status, s.minutes_logged = 'short', got
         t.minutes_needed = max(t.minutes_done + got,
                                t.minutes_needed - (s.minutes - got))
@@ -389,13 +390,11 @@ def session_tick(request, pk):
     s.save()
     t.minutes_done += got
     t.save()
-    if how == 'finish' or t.minutes_done >= t.minutes_needed:
+    finished = how == 'finish' or t.minutes_done >= t.minutes_needed
+    if finished:
         if how == 'finish':
             t.minutes_needed = t.minutes_done
         _finish(t, now)
-        messages.success(request, 'Task complete! %s is done - %s of work. '
-                         'Well done.' % (t.title, hm(t.minutes_done)))
-    else:
-        messages.success(request, 'Nice - %s done. %s of %s now done.' % (
-            hm(got), hm(t.minutes_done), hm(t.minutes_needed)))
-    return redirect(back)
+    # RA87 - the celebration shows on the next page instead of a message.
+    MOT.cheer(request, prof, tz, t, got, finished)
+    return MOT.reply(request, back)

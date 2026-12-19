@@ -20,6 +20,7 @@ from django.views.decorators.http import require_POST
 from . import calendar as C
 from . import planner as P
 from . import planning as PL
+from . import motivation as MOT
 from .models import TASK_DONE, Activity, Session, StudyProfile, days_off
 from .views import hm, study_view
 from .views_tasks import _finish, _prof_tz
@@ -55,6 +56,7 @@ def check(request):
     if request.method == 'POST':
         now = dt.datetime.now(tz)
         replan, done_n, short_n, missed_n = set(), 0, 0, 0
+        got_all, last_t, best = 0, None, None
         for s in rows:
             how = request.POST.get('s%d' % s.pk)
             t = s.task
@@ -91,22 +93,33 @@ def check(request):
             s.save()
             t.minutes_done += got
             t.save()
+            got_all, last_t = got_all + got, t
             if t.minutes_done >= t.minutes_needed:
                 _finish(t, now)
-                messages.success(request, 'Task complete! %s is done.'
-                                 % t.title)
+                # RA87 - the biggest finish is the one celebrated.
+                if best is None or (t.type.builtin_code in MOT.BIG_CODES
+                                    and best.type.builtin_code not in
+                                    MOT.BIG_CODES):
+                    best = t
         bits = []
         if done_n + short_n:
             bits.append('%d ticked' % (done_n + short_n))
         if missed_n:
             bits.append('%d to plan again' % missed_n)
-        if bits:
+        if best is not None:
+            MOT.cheer(request, prof, tz, best, got_all, True)
+        elif last_t is not None:
+            MOT.cheer(request, prof, tz, last_t, got_all, False,
+                      sub='%d session%s ticked.' % (
+                          done_n + short_n,
+                          '' if done_n + short_n == 1 else 's'))
+        if missed_n:
             messages.success(request, 'Thanks - %s.' % ', '.join(bits))
         if replan:
             prop = PL.make_proposal(request.user, sorted(replan))
             if prop is not None:
-                return redirect('study:plan')
-        return redirect('study:today')
+                return MOT.reply(request, reverse('study:plan'))
+        return MOT.reply(request, reverse('study:today'))
     for s in rows:
         s.local = s.start.astimezone(tz)
         s.clock_end = s.local + dt.timedelta(minutes=P.wall(s.minutes, prof))

@@ -128,7 +128,20 @@
       drag = {el: el, x: e.clientX, y: e.clientY, grab: e.clientY - r.top,
               min: +el.getAttribute('data-min') || 60, on: false,
               touch: e.pointerType === 'touch', t0: Date.now(), id: e.pointerId};
+      // RA87 - on a phone, holding still for a moment picks the item up
+      // (with a buzz where the phone has one), before the phone's own
+      // long-press menu can take it.
+      if (drag.touch) {
+        var mine = drag;
+        mine.timer = setTimeout(function () {
+          if (drag !== mine || mine.on) { return; }
+          mine.on = true; lastEl = el; el.classList.add('is-dragging');
+          try { el.setPointerCapture(mine.id); } catch (err) { /* ignore */ }
+          if (navigator.vibrate) { try { navigator.vibrate(15); } catch (err) { /* ignore */ } }
+        }, 300);
+      }
     });
+    el.addEventListener('contextmenu', function (e) { if (drag || el.classList.contains('is-dragging')) { e.preventDefault(); } });
   });
   document.addEventListener('pointermove', function (e) {
     if (!drag) { return; }
@@ -136,7 +149,7 @@
     if (!drag.on) {
       if (!far) { return; }
       // On a phone, a quick swipe scrolls; hold first to drag.
-      if (drag.touch && Date.now() - drag.t0 < 350) { drag = null; return; }
+      if (drag.touch) { clearTimeout(drag.timer); drag = null; return; }
       drag.on = true; lastEl = drag.el; drag.el.classList.add('is-dragging');
       try { drag.el.setPointerCapture(drag.id); } catch (err) { /* ignore */ }
     }
@@ -144,10 +157,21 @@
     var p = place(e);
     if (p) { drag.last = p; showGhost(p); }
   });
+  // The phone took the touch back (a scroll began): drop it quietly.
+  document.addEventListener('pointercancel', function () {
+    if (!drag) { return; }
+    clearTimeout(drag.timer); drag = null; clear();
+  });
+  // Once picked up, the page must not scroll under the finger.
+  document.addEventListener('touchmove', function (e) {
+    if (drag && drag.on) { e.preventDefault(); }
+  }, {passive: false});
   document.addEventListener('pointerup', function (e) {
     if (!drag) { return; }
+    clearTimeout(drag.timer);
     var d = drag; drag = null;
     if (!d.on) { return; }                       // a click: let it open
+    if (!d.last) { clear(); d.el.addEventListener('click', function stop(ev) { ev.preventDefault(); d.el.removeEventListener('click', stop, true); }, true); return; }
     d.el.addEventListener('click', function stop(ev) { ev.preventDefault(); d.el.removeEventListener('click', stop, true); }, true);
     if (d.last) { ask(d.el, d.last); } else { clear(); }
   });

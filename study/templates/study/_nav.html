@@ -20,8 +20,8 @@
     </div>
     <div class="sp-bar-tools">
         <nav class="alv-seg sp-views" aria-label="Calendar view">
-            <a href="{% url 'study:today' %}{% if course %}?course={{ course }}{% endif %}"{% if view == 'day' and is_today %} aria-current="page"{% endif %}>Today</a>
-            {% for v, label, url in views %}<a href="{{ url }}"{% if view == v %}{% if v != 'day' or not is_today %} aria-current="page"{% endif %}{% endif %}>{{ label }}</a>{% endfor %}
+            <a class="sp-v-today" href="{% url 'study:today' %}{% if course %}?course={{ course }}{% endif %}"{% if view == 'day' and is_today %} aria-current="page"{% endif %}>Today</a>
+            {% for v, label, url in views %}<a class="sp-v-{{ v }}" href="{{ url }}"{% if view == v %}{% if v != 'day' or not is_today %} aria-current="page"{% endif %}{% endif %}>{% if v == 'month' %}<span class="sp-lbl-desk">Month</span><span class="sp-lbl-phone">List</span>{% else %}{{ label }}{% endif %}</a>{% endfor %}
         </nav>
         {% if courses %}
         <form method="get" class="sp-course-filter">

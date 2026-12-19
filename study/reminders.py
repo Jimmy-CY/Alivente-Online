@@ -128,10 +128,28 @@ def sunday_email(user, prof, now):
             'max-width:560px"><h2 style="margin:0 0 4px">Your week ahead'
             '</h2><p style="margin:0 0 14px;color:#5b6b73">%s &ndash; %s'
             '</p>' % (monday.strftime('%d %b'), sunday.strftime('%d %b'))]
+    # RA87 - tasks finished last week and the streak (Q46).
+    from . import motivation as MOT
+    a = dt.datetime.combine(last_mon, dt.time(0)).replace(tzinfo=tz)
+    b = dt.datetime.combine(monday, dt.time(0)).replace(tzinfo=tz)
+    finished = Task.objects.filter(user=user, status='done', done_at__gte=a,
+                                   done_at__lt=b).count()
+    n = MOT.streak(user, prof, tz, now.date())
+    bits = []
     if done:
-        text.append('Last week you studied %s. Well done.' % _hm(done))
-        html.append('<p>Last week you studied <b>%s</b>. Well done.</p>'
-                    % _hm(done))
+        bits.append('you studied %s' % _hm(done))
+    if finished:
+        bits.append('finished %d task%s' % (finished,
+                                             '' if finished == 1 else 's'))
+    if bits:
+        line = 'Last week ' + ' and '.join(bits) + '. Well done.'
+        text.append(line)
+        html.append('<p>%s</p>' % line.replace(
+            _hm(done), '<b>%s</b>' % _hm(done), 1) if done else
+            '<p>%s</p>' % line)
+    if n >= 2:
+        text.append('Your study streak: %d days in a row.' % n)
+        html.append('<p>Your study streak: <b>%d days in a row</b>.</p>' % n)
     for d, its in days.items():
         if not its:
             continue

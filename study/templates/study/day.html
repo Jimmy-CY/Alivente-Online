@@ -10,6 +10,24 @@
 <div class="sp-day-wrap">
     <section class="sp-day-main">
         {% if is_today %}<p class="sp-hello">Hello, {{ greeting_name }}.{% if occs %} {{ occs|length }} item{{ occs|length|pluralize }} today.{% else %} Nothing in the calendar today.{% endif %}</p>{% endif %}
+        {% if is_today %}{# RA87 - motivation (Q44): the morning line, streak, this week's ring, badges. #}
+        <section class="sp-motiv" aria-label="Your progress">
+            <p class="sp-morning-line">{{ morning_line }}</p>
+            <div class="sp-motiv-row">
+                <div class="sp-streak{% if streak %} is-on{% endif %}">
+                    <i class="fas fa-fire" aria-hidden="true"></i>
+                    <span><strong>{{ streak }} day{{ streak|pluralize }}</strong> in a row{% if best_streak > streak %}<small>Best {{ best_streak }}</small>{% endif %}</span>
+                </div>
+                <div class="sp-ring" title="This week: {{ ring.done_hm }} done of {{ ring.planned_hm }} planned">
+                    <svg viewBox="0 0 64 64" width="52" height="52" aria-hidden="true"><circle class="sp-ring-track" cx="32" cy="32" r="26"/><circle class="sp-ring-fill" cx="32" cy="32" r="26" stroke-dasharray="{{ ring.dash }} 163.4"/></svg>
+                    <span><strong>{% if ring.planned %}{{ ring.pct }}%{% else %}&ndash;{% endif %}</strong> this week<small>{% if ring.planned %}{{ ring.done_hm }} of {{ ring.planned_hm }}{% else %}Nothing planned yet{% endif %}</small></span>
+                </div>
+            </div>
+            <ul class="sp-badges" aria-label="Badges">
+                {% for b in badges %}<li class="sp-badge{% if b.earned %} is-earned{% endif %}" title="{{ b.name }}: {{ b.about }}{% if b.earned %} - earned {{ b.earned|date:'j M' }}{% else %} - not yet{% endif %}"><i class="fas {{ b.icon }}" aria-hidden="true"></i><span>{{ b.name }}</span></li>{% endfor %}
+            </ul>
+        </section>
+        {% endif %}
         {% with w=col.win %}
         <p class="sp-window-note">{% if day_off %}<i class="fas fa-umbrella-beach" aria-hidden="true"></i> Day off{% if day_off_note %}: {{ day_off_note }}{% endif %} &ndash; no study planned{% elif w and w.is_on %}<i class="fas fa-book-reader" aria-hidden="true"></i> Study window {{ w.window_start|time:'H:i' }}&ndash;{{ w.window_end|time:'H:i' }}{% if win_cap %} &middot; up to {{ win_cap }} of study{% endif %}{% else %}<i class="fas fa-moon" aria-hidden="true"></i> No study planned on {{ day|date:'l' }}s{% endif %} &middot; <a href="{% url 'study:settings' %}">change</a></p>
         {% endwith %}

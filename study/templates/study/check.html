@@ -7,7 +7,7 @@
 {% include 'study/_style.html' %}
 <h2 class="page-title-h2">STUDY PLANNER</h2>
 <h4 class="page-subtitle-h4">HOW DID IT GO?</h4>
-<form method="post">
+<form method="post" data-sp-cheer>
 {% csrf_token %}
 <div class="page-action-buttons">
     <button type="submit" class="btn action-primary"{% if not rows %} disabled{% endif %}><i class="fas fa-check"></i> Save</button>

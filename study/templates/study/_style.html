@@ -284,6 +284,80 @@
 .sp-move-panel ul { margin: 6px 0 10px; padding-left: 18px; color: var(--alv-warn-ink); font-size: 0.9rem; }
 .sp-move-panel .sp-move-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 </style>
+<style>
+/* RA87 - motivation on Today (Q44) */
+.sp-motiv { border: 1px solid var(--alv-line); border-radius: var(--alv-radius-sm); background: var(--alv-paper); padding: 12px 14px; margin: 0 0 14px; }
+.sp-morning-line { margin: 0 0 10px; font-weight: 600; color: var(--alv-accent-ink); }
+.sp-motiv-row { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; }
+.sp-streak, .sp-ring { display: flex; align-items: center; gap: 10px; color: var(--alv-ink); }
+.sp-streak > i { font-size: 1.6rem; color: var(--alv-ink-faint); width: 52px; text-align: center; }
+.sp-streak.is-on > i { color: var(--alv-warn); }
+.sp-streak small, .sp-ring small { display: block; color: var(--alv-ink-soft); font-size: .8rem; }
+.sp-ring svg { transform: rotate(-90deg); }
+.sp-ring circle { fill: none; stroke-width: 7; }
+.sp-ring-track { stroke: var(--alv-line-soft); }
+.sp-ring-fill { stroke: var(--alv-accent); stroke-linecap: round; }
+.sp-badges { list-style: none; margin: 12px 0 0; padding: 10px 0 0; border-top: 1px solid var(--alv-line-soft); display: flex; flex-wrap: wrap; gap: 6px; }
+.sp-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: .8rem; color: var(--alv-ink-faint); border: 1px dashed var(--alv-line); }
+.sp-badge.is-earned { color: var(--alv-accent-ink); background: var(--alv-accent-soft); border: 1px solid var(--alv-accent-line); }
+/* RA87 - celebration (Q43) */
+.sp-confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 2000; display: none; }
+.sp-confetti.is-on { display: block; }
+.sp-cheer-toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; transition: transform .25s ease, opacity .25s ease; z-index: 1990; display: flex; align-items: center; gap: 12px; background: var(--alv-paper); color: var(--alv-ink); border: 1px solid var(--alv-accent-line); border-radius: var(--alv-radius-sm); box-shadow: 0 8px 24px rgba(0,0,0,.15); padding: 10px 16px; max-width: calc(100vw - 24px); }
+.sp-cheer-toast.is-in { transform: translate(-50%, 0); opacity: 1; }
+.sp-cheer-toast-icon { width: 34px; height: 34px; border-radius: 50%; background: var(--alv-accent); color: var(--alv-on-accent); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.sp-cheer-toast-text strong { display: block; }
+.sp-cheer-toast-text span { font-size: .85rem; color: var(--alv-ink-soft); }
+.sp-cheer-streak { white-space: nowrap; font-size: .85rem; color: var(--alv-warn-ink); }
+.sp-cheer-overlay { position: fixed; inset: 0; z-index: 1995; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 16px; opacity: 0; transition: opacity .2s ease; }
+.sp-cheer-overlay[hidden] { display: none; }
+.sp-cheer-overlay.is-in { opacity: 1; }
+.sp-cheer-card { background: var(--alv-paper); color: var(--alv-ink); border-radius: var(--alv-radius-sm); padding: 26px 24px 22px; width: 100%; max-width: 400px; text-align: center; transform: scale(.85); transition: transform .3s cubic-bezier(.2,1.4,.4,1); }
+.sp-cheer-overlay.is-in .sp-cheer-card { transform: scale(1); }
+.sp-cheer-medal { width: 76px; height: 76px; border-radius: 50%; margin: 0 auto 12px; background: var(--alv-accent-soft); color: var(--alv-accent); display: flex; align-items: center; justify-content: center; font-size: 2.1rem; }
+.sp-cheer-overlay.is-big .sp-cheer-medal { width: 92px; height: 92px; font-size: 2.6rem; background: var(--alv-warn-soft); color: var(--alv-warn-ink); }
+.sp-cheer-kicker { margin: 0; text-transform: uppercase; letter-spacing: .06em; font-size: .75rem; font-weight: 700; color: var(--alv-accent-ink); }
+.sp-cheer-title { font-size: 1.3rem; margin: 4px 0 6px; }
+.sp-cheer-sub { margin: 0 0 8px; color: var(--alv-ink-soft); }
+.sp-cheer-streak-line { margin: 0 0 8px; color: var(--alv-warn-ink); font-weight: 600; }
+.sp-cheer-badges { list-style: none; padding: 10px 12px; margin: 8px 0 14px; text-align: left; background: var(--alv-accent-soft); border-radius: var(--alv-radius-sm); }
+.sp-cheer-badges li { display: flex; gap: 10px; align-items: center; padding: 3px 0; }
+.sp-cheer-badges i { color: var(--alv-accent); width: 20px; text-align: center; }
+.sp-cheer-card .btn { min-width: 160px; margin-top: 6px; }
+@media screen and (max-width: 768px) { .sp-cheer-toast { bottom: 76px; } }
+@media (prefers-reduced-motion: reduce) { .sp-cheer-toast, .sp-cheer-overlay, .sp-cheer-card { transition: none; } }
+</style>
+<style>
+/* RA87 - the phone (Demetri, 19 Dec): slim view pills Day | Week | List,
+   the date with its arrows either side, and a task's sessions stacked. */
+.sp-lbl-phone { display: none; }
+@media screen and (max-width: 768px) {
+    .sp-lbl-desk { display: none; }
+    .sp-lbl-phone { display: inline; }
+    .sp-bar { gap: 10px; }
+    .sp-bar-when { display: flex; align-items: center; gap: 6px; width: 100%; }
+    .sp-bar-when .sp-step:first-child { order: 1; }
+    .sp-bar-when .sp-bar-title { order: 2; flex: 1; text-align: center; font-size: 1.05rem; margin: 0; }
+    .sp-bar-when .sp-step + .sp-step { order: 3; }
+    .sp-bar-when .sp-today-btn { order: 4; }
+    .sp-views.alv-seg { display: flex; border: 0; background: var(--alv-line-soft); border-radius: 999px; padding: 3px; gap: 2px; }
+    .sp-views .sp-v-today { display: none; }
+    .sp-views .sp-v-day { order: 1; }
+    .sp-views .sp-v-week { order: 2; }
+    .sp-views .sp-v-month { order: 3; }
+    .sp-views a { flex: 1; display: flex; justify-content: center; align-items: center; text-align: center; padding: 6px 4px; border: 0; border-radius: 999px; font-size: .9rem; font-weight: 600; color: var(--alv-ink-soft); background: transparent; }
+    .sp-views a[aria-current="page"] { background: var(--alv-paper); color: var(--alv-accent-ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+    .sp-sess-row .sp-dayitem { flex-wrap: wrap; row-gap: 8px; }
+    .sp-sess .sp-dayitem-time { width: 100%; }
+    .sp-sess .sp-dayitem-time strong { display: inline; margin-right: 8px; }
+    .sp-sess-row .sp-dayitem-body { flex: 1 1 0; min-width: 0; }
+    .sp-sess-actions { width: 100%; justify-content: flex-end; }
+}
+/* RA87 - a long press on an item drags it; the phone's own link menu and
+   text selection would take the press first. */
+[data-drag] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.is-dragging { opacity: .55; }
+</style>
 {% include 'study/_phone.html' %}
 <style>
 /* ---------- RA86, 19 Dec 2026 - the phone app ---------- */

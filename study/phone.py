@@ -22,7 +22,7 @@ from wellness import push as WP
 from .models import PushDevice
 from .views import study_view
 
-SW_VERSION = 'ra86-1'
+SW_VERSION = 'ra87-1'
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets')
 ASSET_TYPES = {
     'icon-192.png': 'image/png',

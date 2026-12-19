@@ -16,6 +16,7 @@ from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
 from . import calendar as C
+from . import motivation as MOT
 from .models import (KIND_FIXED, KIND_PLAN, PLAN_STYLES, REPEATS, Activity,
                      ActivityType, Course, StudyProfile, Task, days_off)
 from .planning import unplanned
@@ -196,6 +197,16 @@ def _day_page(request, prof, tz, today_, d, course, is_today):
         'win_cap': hm(win.study_minutes) if win and win.study_minutes
         else '',
     })
+    if is_today:
+        # RA87 - the morning line, streak, weekly ring and badges (Q44).
+        n = MOT.streak(request.user, prof, tz, today_)
+        ctx.update({
+            'streak': n, 'best_streak': max(n, prof.best_streak),
+            'morning_line': MOT.morning_line(request.user, prof, tz, today_,
+                                             n),
+            'ring': MOT.week_ring(request.user, tz, today_),
+            'badges': MOT.badges(request.user),
+        })
     return render(request, 'study/day.html', ctx)
 
 
