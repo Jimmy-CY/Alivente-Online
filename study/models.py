@@ -403,3 +403,31 @@ class Badge(models.Model):
 
     class Meta:
         unique_together = [('user', 'code')]
+
+
+class PushDevice(models.Model):
+    """RA86, 19 Dec 2026 - a phone that allowed Study Planner reminders.
+    Shaped like wellness.PushDevice so wellness/push.py sends to it with
+    the same keys; kept apart because the Study app has its own service
+    worker, and so its own push address on the phone."""
+    user = models.ForeignKey(USER, on_delete=models.CASCADE,
+                             related_name='study_push_devices')
+    endpoint = models.TextField()
+    endpoint_hash = models.CharField(max_length=64, unique=True)
+    p256dh = models.CharField(max_length=255)
+    auth = models.CharField(max_length=64)
+    label = models.CharField(max_length=80, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_ok_at = models.DateTimeField(null=True, blank=True)
+    failures = models.PositiveSmallIntegerField(default=0)
+
+
+class ReminderSent(models.Model):
+    """RA86 - one reminder or email, sent once (key names what and when)."""
+    user = models.ForeignKey(USER, on_delete=models.CASCADE,
+                             related_name='+')
+    key = models.CharField(max_length=120)
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [('user', 'key')]

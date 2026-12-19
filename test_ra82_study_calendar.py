@@ -283,7 +283,7 @@ class TimeOff(TestCase):
                             'Christmas at home')
         self.assertContains(self.client.get('/study/day/?d=2027-12-25'),
                             'no study planned')
-        r = self.client.get('/study/settings/')
+        r = self.client.get('/study/days-off/')       # RA86: own page
         self.assertContains(r, '11 days')
 
     def test_backwards_range_refused(self):

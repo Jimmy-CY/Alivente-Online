@@ -41,10 +41,12 @@ FREE = ('/wellness/', '/login/', '/logout/', '/static/', '/media/',
         # TR-3, 15 Nov 2026 - the Travel phone app is the second app with
         # the phone's 30 days (Demetri: "like Wellness"): its pages, its
         # shell, and the door the email Worker uses.
-        '/travel/m/', '/travel/app/', '/travel/inbound/')
+        '/travel/m/', '/travel/app/', '/travel/inbound/',
+        # RA86, 19 Dec 2026 - the Study Planner phone app, the third.
+        '/study/')
 
 # The apps whose pages, opened on a phone, give the session its 30 days.
-LONG_APPS = ('/wellness/', '/travel/m/')
+LONG_APPS = ('/wellness/', '/travel/m/', '/study/')
 
 
 def main_hour():

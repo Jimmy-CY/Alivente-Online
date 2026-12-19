@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% load help_modal_tags %}
 {% block title %}Settings - Study Planner{% endblock %}
+{% block extra_head %}{% include 'study/_head.html' %}{% endblock %}
 {# STUDY PLANNER - RA81, 19 Dec 2026. When study can be planned, how the planner works, reminders, days off, types and courses. #}
 {% block content %}
 {% include 'study/_style.html' %}
@@ -102,7 +103,7 @@
                 <select id="sp-remind" name="remind" class="form-control">
                     {% for m in remind_choices %}<option value="{{ m }}"{% if prof.remind_before_min == m %} selected{% endif %}>{% if m %}{{ m }} min before{% else %}No reminder{% endif %}</option>{% endfor %}
                 </select>
-                <small class="form-text">Reminders go to your phone once the phone app arrives.</small>
+                <small class="form-text">Reminders come to your phone: turn them on from <a href="{% url 'study:phone' %}">Phone app</a>.</small>
             </div>
             <div class="sp-checks">
                 <span class="sp-check-row">
@@ -121,25 +122,7 @@
 
 <section class="form-card" id="sp-days-off">
     <h5 class="form-section-title"><i class="fas fa-umbrella-beach"></i> Days off and holidays</h5>
-    <p class="sp-lead">A day, or a run of days such as Christmas, with no study planned &ndash; on top of the weekdays switched off above. Lectures and other fixed items on those days still show.</p>
-    {% if days_off %}
-    <ul class="sp-list">
-        {% for off in days_off %}
-        <li><span><strong>{{ off.date|date:"D j M Y" }}{% if off.end_date %} &ndash; {{ off.end_date|date:"D j M Y" }}{% endif %}</strong>{% if off.end_date %} <span class="sp-muted">({{ off.days }} days)</span>{% endif %}{% if off.note %} &middot; {{ off.note }}{% endif %}</span>
-            <form method="post" action="{% url 'study:day_off_delete' off.pk %}">{% csrf_token %}<button type="submit" class="icon-action-btn icon-delete" title="Remove this day off" aria-label="Remove day off {{ off.date|date:'j M Y' }}"><i class="fas fa-trash-alt"></i></button></form></li>
-        {% endfor %}
-    </ul>
-    {% else %}
-    <div class="alv-empty"><p class="alv-empty-title">No days off coming up</p><p class="alv-empty-hint">Add a day or a range below, such as Christmas.</p></div>
-    {% endif %}
-    <form method="post" action="{% url 'study:day_off_add' %}" class="sp-add-row">
-        {% csrf_token %}
-        <div class="form-group"><label for="sp-off-date"><strong>From</strong> <span class="alv-req">*</span></label><input type="date" id="sp-off-date" name="date" class="form-control" required></div>
-        <div class="form-group"><label for="sp-off-end"><strong>To</strong></label><input type="date" id="sp-off-end" name="end_date" class="form-control" aria-describedby="sp-off-end-help"></div>
-        <div class="form-group sp-grow"><label for="sp-off-note"><strong>Note</strong></label><input id="sp-off-note" name="note" class="form-control" maxlength="80" placeholder="Optional, e.g. Christmas at home"></div>
-        <button type="submit" class="btn action-secondary"><i class="fas fa-plus"></i> Add time off</button>
-        <small id="sp-off-end-help" class="form-text sp-off-help">Leave To empty for a single day.</small>
-    </form>
+    <p class="sp-lead">Days off now have their own page: <a href="{% url 'study:days_off' %}">Days off</a> (also on the calendar, beside Tasks).</p>
 </section>
 
 <section class="form-card" id="sp-types">

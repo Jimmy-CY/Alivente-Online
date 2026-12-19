@@ -275,9 +275,41 @@
 .sp-took { margin: 10px 0 0; max-width: 220px; }
 .sp-block.is-dragging { opacity: .85; box-shadow: 0 6px 18px rgba(0, 0, 0, .18); z-index: 5; cursor: grabbing; }
 .sp-block[data-drag] { cursor: grab; touch-action: none; }
+.sp-mday.is-drop { box-shadow: inset 0 0 0 2px var(--alv-accent); background: var(--alv-accent-soft); }
+.sp-mitem[data-drag], .sp-mdeadline[data-drag] { cursor: grab; touch-action: none; border-radius: 3px; }
+.sp-mitem.is-dragging, .sp-mdeadline.is-dragging { opacity: .5; }
 .sp-drop-ghost { position: absolute; left: 2px; right: 2px; border: 2px dashed var(--alv-accent); border-radius: 6px; background: var(--alv-accent-soft); pointer-events: none; z-index: 4; font-size: 0.7rem; font-weight: 700; color: var(--alv-accent-ink); padding: 2px 4px; }
 .sp-move-panel { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 1060; width: min(560px, calc(100% - 24px)); background: var(--alv-paper); border: 1px solid var(--alv-line); border-radius: 14px; box-shadow: 0 12px 40px rgba(0, 0, 0, .22); padding: 16px 18px; }
 .sp-move-panel h6 { margin: 0 0 6px; font-weight: 700; color: var(--alv-ink); }
 .sp-move-panel ul { margin: 6px 0 10px; padding-left: 18px; color: var(--alv-warn-ink); font-size: 0.9rem; }
 .sp-move-panel .sp-move-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+</style>
+{% include 'study/_phone.html' %}
+<style>
+/* ---------- RA86, 19 Dec 2026 - the phone app ---------- */
+.sp-tabbar { display: none; }
+.sp-offline { position: fixed; left: 12px; right: 12px; bottom: 76px; z-index: 1050; padding: 10px 14px; border-radius: 12px; background: var(--alv-warn-soft); color: var(--alv-warn-ink); border: 1px solid var(--alv-warn-line); font-size: 0.9rem; box-shadow: 0 6px 18px rgba(0, 0, 0, .12); }
+@media screen and (max-width: 768px) {
+    .sp-tabbar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; z-index: 1040; background: var(--alv-paper); border-top: 1px solid var(--alv-line); padding: 4px 0 calc(4px + env(safe-area-inset-bottom)); }
+    .sp-tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; color: var(--alv-ink-soft); text-decoration: none; font-size: 0.7rem; }
+    .sp-tabbar a i { font-size: 1.15rem; }
+    .sp-tabbar a[aria-current="page"] { color: var(--alv-accent); font-weight: 700; }
+    body { padding-bottom: 72px; }
+}
+/* Installed on the phone: the planner is the whole app, so the main
+   Alivente menu bar steps aside; the bottom bar takes over. */
+@media (display-mode: standalone) {
+    nav.navbar.navbar-dark, .sidebar { display: none !important; }
+}
+.sp-phone { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 22px; align-items: start; }
+.sp-phone-qr svg { width: 100%; height: auto; }
+.sp-steps { padding-left: 20px; margin: 0; }
+.sp-steps li { margin: 0 0 6px; }
+.sp-push-state { font-weight: 600; }
+@media screen and (max-width: 768px) {
+    .page-action-buttons .sp-desk-only { display: none !important; }
+    /* What is left up top on a phone: Plan my week and Days off, side by side. */
+    .page-action-buttons .sp-inline-form, .page-action-buttons .sp-inline-form .btn { flex: 1; }
+}
+@media screen and (max-width: 768px) { .sp-phone { grid-template-columns: 1fr; } .sp-phone-qr { display: none; } }
 </style>

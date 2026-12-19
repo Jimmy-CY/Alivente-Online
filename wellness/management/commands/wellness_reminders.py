@@ -34,6 +34,18 @@ class Command(BaseCommand):
                 DL.run(timezone.localtime(), write=self.stdout.write)
             except Exception as exc:                      # noqa: BLE001
                 self.stdout.write('Wellness daily line failed: %s' % exc)
+        # RA86, 19 Dec 2026 - the Study Planner's reminders and Sunday
+        # email ride on this same quarter-hour job (no new Railway
+        # service). Guarded: a failure there never stops Wellness's.
+        try:
+            from study import reminders as SR
+            sp, se = SR.run(timezone.now(), dry_run=opts['dry_run'],
+                            write=self.stdout.write,
+                            push_ok=P.configured() or opts['dry_run'])
+            self.stdout.write('Study reminders: %d sent, %d emails.'
+                              % (sp, se))
+        except Exception as exc:                          # noqa: BLE001
+            self.stdout.write('Study reminders failed: %s' % exc)
         if not P.configured() and not opts['dry_run']:
             self.stdout.write('Wellness reminders: WELLNESS_VAPID_PUBLIC and '
                               'WELLNESS_VAPID_PRIVATE are not set on this '

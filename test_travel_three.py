@@ -114,10 +114,11 @@ mw = read(J(ROOT, 'pages', 'middleware.py'))
 ok("'travel/app/'," in mw and "'travel/m/'," not in mw,
    'the middleware lets the shell through - the pages keep their check')
 se = read(J(ROOT, 'wellness', 'session.py'))
-ok("LONG_APPS = ('/wellness/', '/travel/m/')" in se and
+# RA86, 19 Dec 2026 - the Study Planner app joined as the third.
+ok("LONG_APPS = ('/wellness/', '/travel/m/', '/study/')" in se and
    'if path.startswith(LONG_APPS):' in se and
-   "'/travel/m/', '/travel/app/', '/travel/inbound/')" in se,
-   'the phone\'s 30 days: Wellness and now Travel')
+   "'/travel/m/', '/travel/app/', '/travel/inbound/'," in se,
+   'the phone\'s 30 days: Wellness, Travel and now the Study Planner')
 ph = read(J(TA, 'phone.py'))
 m = re.search(r"SW_VERSION = '([^']+)'", ph)
 base = read(J(TT, 'm', 'base.html'))

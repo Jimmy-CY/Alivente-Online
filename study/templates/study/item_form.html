@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% load help_modal_tags %}
 {% block title %}{% if is_new %}Add{% else %}Edit {{ item.title }}{% endif %} - Study Planner{% endblock %}
+{% block extra_head %}{% include 'study/_head.html' %}{% endblock %}
 {# RA83, 19 Dec 2026 - plannable tasks too: the type's kind shows the fixed fields (date, time, repeat) or the plannable ones (time needed, complete by). #}
 {# STUDY PLANNER - RA82, 19 Dec 2026. Add or edit a fixed item: the type first (R8), then when, how long and whether it repeats (R10, R11). #}
 {% block content %}

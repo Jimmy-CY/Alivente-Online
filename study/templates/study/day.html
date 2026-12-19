@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% load help_modal_tags %}
 {% block title %}{% if is_today %}Today{% else %}{{ title }}{% endif %} - Study Planner{% endblock %}
+{% block extra_head %}{% include 'study/_head.html' %}{% endblock %}
 {# STUDY PLANNER - RA82, 19 Dec 2026. One day in time order (R5); on Today, what's coming up. #}
 {% block content %}
 {% include 'study/_style.html' %}

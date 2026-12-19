@@ -2,6 +2,7 @@
 from django.urls import path
 
 from . import views, views_calendar as cal, views_check as ck
+from . import phone as ph
 from . import views_tasks as tk
 
 app_name = 'study'
@@ -30,12 +31,22 @@ urlpatterns = [
     # RA85, 19 Dec 2026 - yesterday's check, and drag and drop.
     path('check/', ck.check, name='check'),
     path('move/', ck.move, name='move'),
+    # RA86, 19 Dec 2026 - the phone app. app/ needs no sign-in (the
+    # middleware lets study/app/ through); everything else keeps it.
+    path('app/manifest.webmanifest', ph.manifest, name='manifest'),
+    path('app/sw.js', ph.service_worker, name='service_worker'),
+    path('app/<str:name>', ph.asset, name='asset'),
+    path('phone/', ph.phone_page, name='phone'),
+    path('push/subscribe/', ph.push_subscribe, name='push_subscribe'),
+    path('push/unsubscribe/', ph.push_unsubscribe, name='push_unsubscribe'),
+    path('push/test/', ph.push_test, name='push_test'),
     path('plan/', tk.plan, name='plan'),
     path('plan/make/', tk.plan_make, name='plan_make'),
     path('plan/accept/', tk.plan_accept, name='plan_accept'),
     path('plan/discard/', tk.plan_discard, name='plan_discard'),
     path('settings/', views.settings_page, name='settings'),
     path('settings/save/', views.save_settings, name='save_settings'),
+    path('days-off/', views.days_off_page, name='days_off'),
     path('settings/day-off/add/', views.day_off_add, name='day_off_add'),
     path('settings/day-off/<int:pk>/delete/', views.day_off_delete,
          name='day_off_delete'),

@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% load help_modal_tags %}
+{% block title %}Phone app - Study Planner{% endblock %}
+{% block extra_head %}{% include 'study/_head.html' %}{% endblock %}
+{# STUDY PLANNER - RA86, 19 Dec 2026. Put the planner on the phone, and turn its reminders on (Q25, Q26). #}
+{% block content %}
+{% include 'study/_style.html' %}
+<h2 class="page-title-h2">STUDY PLANNER</h2>
+<h4 class="page-subtitle-h4">PHONE APP</h4>
+<div class="page-action-buttons">
+    <button type="button" class="btn action-primary" data-push-on{% if not push_ready %} disabled{% endif %}><i class="fas fa-bell"></i> Turn on reminders here</button>
+    <button type="button" class="btn action-secondary" data-push-test hidden><i class="fas fa-paper-plane"></i> Send a test</button>
+    <a href="{% url 'study:home' %}" class="btn action-back" aria-label="Back to the calendar"><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
+</div>
+<div class="sp-wrap">
+<section class="form-card sp-phone">
+    <div class="sp-phone-qr">{{ qr|safe }}</div>
+    <div>
+        <h5 class="form-section-title">Put the Study Planner on your phone</h5>
+        <ol class="sp-steps">
+            <li><strong>Scan the code</strong> with the phone&rsquo;s camera and tap the link (or type <strong>alivente.online/study/today/</strong> into Chrome on the phone).</li>
+            <li><strong>Sign in</strong> if it asks, with your usual Alivente email and password.</li>
+            <li>In Chrome, tap the <strong>three dots &#8942;</strong> at the top right, then <strong>Add to Home screen</strong> (or <strong>Install app</strong>).</li>
+            <li>Choose <strong>Install</strong> (not <em>Create shortcut</em>), then <strong>Install</strong> again.</li>
+            <li>Open <strong>Study</strong> from the home screen. It stays signed in for 30 days and keeps the pages you have opened for when there is no signal; changes need a connection.</li>
+        </ol>
+        <p class="sp-muted"><strong>iPhone:</strong> open the link in Safari, tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>; reminders work once it is opened from the home screen.</p>
+    </div>
+</section>
+<section class="form-card">
+    <h5 class="form-section-title"><i class="fas fa-bell"></i> Reminders on this phone</h5>
+    {% if push_ready %}
+    <p>Press <strong>Turn on reminders here</strong> on the phone (in the installed app) and allow notifications. You then get a reminder before each lecture, exam and study session (as set in <a href="{% url 'study:settings' %}#sp-reminders">Settings</a>), and a morning note with deadlines, tasks due soon that are not planned, and sessions to tick.</p>
+    <p class="sp-push-state" data-push-state>{% if devices %}Reminders are on for {{ devices }} phone{{ devices|pluralize }}.{% else %}Reminders are not on for any phone yet.{% endif %}</p>
+    {% else %}
+    <p class="sp-muted">Reminders need the two push keys on the server (the same as Wellness); they are not set, so reminders are off for now.</p>
+    {% endif %}
+</section>
+</div>
+<script>
+(function () {
+  var key = '{{ push_key|escapejs }}';
+  var on = document.querySelector('[data-push-on]'), test = document.querySelector('[data-push-test]');
+  var state = document.querySelector('[data-push-state]');
+  var token = '{{ csrf_token }}';
+  function say(t) { if (state) { state.textContent = t; } }
+  function b64(s) { var p = '='.repeat((4 - s.length % 4) % 4); var r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); var a = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) { a[i] = r.charCodeAt(i); } return a; }
+  function post(url, body) { return fetch(url, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json', 'X-CSRFToken': token}, body: JSON.stringify(body || {})}).then(function (r) { return r.json(); }); }
+  if (!on || !key) { return; }
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) { on.disabled = true; say('This browser cannot take reminders - use the installed app on the phone.'); return; }
+  on.addEventListener('click', function () {
+    Notification.requestPermission().then(function (p) {
+      if (p !== 'granted') { say('Notifications are blocked for this app - allow them in the phone\'s settings.'); return; }
+      navigator.serviceWorker.register('/study/app/sw.js', {scope: '/study/'}).then(function () { return navigator.serviceWorker.ready; })
+        .then(function (reg) { return reg.pushManager.getSubscription().then(function (s) { return s || reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64(key)}); }); })
+        .then(function (sub) { return post('{% url "study:push_subscribe" %}', {subscription: sub.toJSON(), label: navigator.userAgent.slice(0, 80)}); })
+        .then(function (r) { say(r.ok ? 'Reminders are on for this phone.' : 'That did not work - try again.'); if (r.ok && test) { test.hidden = false; } })
+        .catch(function () { say('That did not work - try again from the installed app.'); });
+    });
+  });
+  if (test) { test.addEventListener('click', function () { post('{% url "study:push_test" %}').then(function (r) { say(r.ok ? 'Test sent - it should arrive in a moment.' : 'The test did not go through.'); }); }); }
+})();
+</script>
+{% render_help_modal "study_planner" %}
+{% endblock %}

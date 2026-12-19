@@ -159,6 +159,29 @@ class Move(TestCase):
         self.assertEqual(occ[self.day], '09:00')
         self.assertEqual(occ[nxt + dt.timedelta(days=7)], '09:00')
 
+    def test_following_to_another_weekday_moves_the_repeat_day(self):
+        # Demetri, 19 Dec: a Saturday lecture dragged to the Monday before,
+        # "This and all following" - it must then be on Mondays.
+        sat = self.day + dt.timedelta(days=(5 - self.day.weekday()) % 7)
+        a = Activity.objects.create(
+            user=self.u, type=_type(self.u, 'lecture'), title='Cancer',
+            start=C.aware(sat, dt.time(10), LON).astimezone(dt.timezone.utc),
+            duration_min=60, repeat='weekly', repeat_days='5')
+        nxt = sat + dt.timedelta(days=7)
+        mon = nxt - dt.timedelta(days=5)
+        key = C.aware(nxt, dt.time(10), LON).astimezone(
+            dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+        self._move(kind='fixed', id=a.pk, o=key,
+                   start='%sT10:00' % mon.isoformat(), commit=1,
+                   scope='following')
+        days = sorted(o.start.date() for o in C.occurrences(
+            self.u, sat, sat + dt.timedelta(days=21), LON))
+        self.assertIn(sat, days)                       # earlier one stays
+        self.assertIn(mon, days)
+        self.assertIn(mon + dt.timedelta(days=7), days)
+        self.assertNotIn(nxt, days)
+        self.assertNotIn(nxt + dt.timedelta(days=7), days)
+
     def test_lecture_onto_a_session_offers_a_new_plan(self):
         a = Activity.objects.create(
             user=self.u, type=_type(self.u, 'lecture'), title='Extra',

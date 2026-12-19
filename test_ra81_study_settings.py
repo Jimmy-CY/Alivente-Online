@@ -283,7 +283,8 @@ class TypesAndCourses(TestCase):
                          {'date': day, 'note': 'Home'})
         r = self.client.get('/study/settings/')
         self.assertContains(r, 'Oncology 201')
-        self.assertContains(r, 'Home')
+        # RA86 - days off have their own page.
+        self.assertContains(self.client.get('/study/days-off/'), 'Home')
 
 
 class Isolation(TestCase):

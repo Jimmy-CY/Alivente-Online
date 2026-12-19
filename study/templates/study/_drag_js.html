@@ -6,7 +6,10 @@
    repeating item asks "just this one" or "this and all following". A
    session you move is kept where you put it. A plain click still opens. */
 (function () {
-  var px = {{ hour_px }};
+  var px = {{ hour_px|default:48 }};
+  // RA86 - on the Month, an item is dropped on a day and keeps its time
+  // (Demetri: "Can I drag on the calendar view?" - between weeks too).
+  var month = !!document.querySelector('[data-sp-day]');
   var url = '{% url "study:move" %}';
   var tokenEl = document.querySelector('input[name=csrfmiddlewaretoken]');
   var token = tokenEl ? tokenEl.value : '';
@@ -21,7 +24,20 @@
     return null;
   }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function dayAt(x, y) {
+    var els = document.elementsFromPoint(x, y);
+    for (var i = 0; i < els.length; i++) {
+      var c = els[i].closest('[data-sp-day]');
+      if (c) { return c; }
+    }
+    return null;
+  }
   function place(e) {
+    if (month) {
+      var cell = dayAt(e.clientX, e.clientY);
+      return cell ? {cell: cell, day: cell.getAttribute('data-sp-day'),
+                     time: drag.el.getAttribute('data-time') || '09:00'} : null;
+    }
     var col = colAt(e.clientX, e.clientY);
     if (!col) { return null; }
     var r = col.getBoundingClientRect();
@@ -32,7 +48,13 @@
     if (h > 23) { h = 23; m = 45; }
     return {col: col, top: mins * px / 60, day: col.getAttribute('data-sp-slot'), time: pad(h) + ':' + pad(m)};
   }
+  var lit = null;
   function showGhost(p) {
+    if (month) {
+      if (lit && lit !== p.cell) { lit.classList.remove('is-drop'); }
+      lit = p.cell; lit.classList.add('is-drop');
+      return;
+    }
     if (!ghost) { ghost = document.createElement('div'); ghost.className = 'sp-drop-ghost'; }
     if (ghost.parentNode !== p.col) { p.col.appendChild(ghost); }
     ghost.style.top = p.top + 'px';
@@ -40,6 +62,7 @@
     ghost.textContent = p.time;
   }
   function clear() {
+    if (lit) { lit.classList.remove('is-drop'); lit = null; }
     if (ghost && ghost.parentNode) { ghost.parentNode.removeChild(ghost); }
     if (lastEl) { lastEl.classList.remove('is-dragging'); }
   }
@@ -88,6 +111,12 @@
     });
   }
 
+  if (month) {
+    document.querySelectorAll('[data-sp-day]').forEach(function (a) {
+      a.setAttribute('draggable', 'false');
+      a.addEventListener('dragstart', function (e) { e.preventDefault(); });
+    });
+  }
   document.querySelectorAll('[data-drag]').forEach(function (el) {
     // A link is draggable by the browser itself; that would take over.
     el.setAttribute('draggable', 'false');

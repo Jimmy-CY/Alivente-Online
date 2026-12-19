@@ -426,6 +426,23 @@ def edit_one(a, original, tz, changes):
     return e
 
 
+def _shift_days(act, original, tz):
+    """RA86 - a weekly series moved to another weekday moves its repeat
+    days with it (Demetri, 19 Dec: a Saturday lecture dragged to Monday,
+    "This and all following" - it kept repeating on Saturdays, so nothing
+    seemed to happen). Only when the new day is not already one of them."""
+    if act.repeat not in ('weekly', 'weeks'):
+        return
+    was = original.astimezone(tz).weekday()
+    now = act.start.astimezone(tz).weekday()
+    days = _days(act)
+    if was == now or now in days:
+        return
+    shift = now - was
+    act.repeat_days = ','.join(str(x) for x in
+                               sorted({(d + shift) % 7 for d in days}))
+
+
 @transaction.atomic
 def edit_following(a, original, tz, changes):
     """This and all following: the series stops the day before this
@@ -436,6 +453,7 @@ def edit_following(a, original, tz, changes):
     if occ_day <= first_day:
         for k, v in changes.items():
             setattr(a, k, v)
+        _shift_days(a, original, tz)
         a.save()
         return a
     done = _count_before(a, tz, occ_day)
@@ -447,6 +465,7 @@ def edit_following(a, original, tz, changes):
         new.repeat_count = max(1, a.repeat_count - done)
     for k, v in changes.items():
         setattr(new, k, v)
+    _shift_days(new, original, tz)
     new.save()
     # Exceptions from here on belong to the new series.
     a.exceptions.filter(original_start__gte=original).update(activity=new)

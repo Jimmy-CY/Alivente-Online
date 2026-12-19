@@ -90,7 +90,18 @@ def with_breaks(work, prof):
 
 
 def _settings_url(anchor=''):
+    # RA86 - days off have their own page now.
+    if anchor == 'sp-days-off':
+        return reverse('study:days_off')
     return reverse('study:settings') + (('#' + anchor) if anchor else '')
+
+
+@study_view
+def days_off_page(request):
+    prof = StudyProfile.for_user(request.user)
+    return render(request, 'study/days_off.html', {
+        'days_off': [o for o in prof.days_off.all()
+                     if o.last >= dt.date.today()]})
 
 
 def _take_time_zone(request, prof):

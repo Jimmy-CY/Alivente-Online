@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% load help_modal_tags %}
 {% block title %}{{ title }} - Study Planner{% endblock %}
+{% block extra_head %}{% include 'study/_head.html' %}{% endblock %}
 {# STUDY PLANNER - RA82, 19 Dec 2026. The month, with the chosen day opened beside it (R4, R5). On a phone, the next two weeks as a list. #}
 {% block content %}
 {% include 'study/_style.html' %}
@@ -12,11 +13,11 @@
         {% for wk in weeks %}
         <div class="sp-month-row" role="row">
             {% for c in wk %}
-            <a href="{{ c.url }}" role="gridcell" class="sp-mday{% if c.off %} is-off{% endif %}{% if not c.in_month %} is-out{% endif %}{% if c.is_today %} is-today{% endif %}{% if c.is_sel %} is-sel{% endif %}" aria-label="{{ c.date|date:'l j F' }}{% if c.count %}, {{ c.count }} item{{ c.count|pluralize }}{% endif %}">
+            <a href="{{ c.url }}" role="gridcell" data-sp-day="{{ c.date|date:'Y-m-d' }}" class="sp-mday{% if c.off %} is-off{% endif %}{% if not c.in_month %} is-out{% endif %}{% if c.is_today %} is-today{% endif %}{% if c.is_sel %} is-sel{% endif %}" aria-label="{{ c.date|date:'l j F' }}{% if c.count %}, {{ c.count }} item{{ c.count|pluralize }}{% endif %}">
                 <span class="sp-mday-num">{{ c.date.day }}</span>
                 {% if c.off %}<span class="sp-moff" title="{{ c.off_note|default:'Day off' }}"><i class="fas fa-umbrella-beach" aria-hidden="true"></i> {{ c.off_note|default:'Day off' }}</span>{% endif %}
-                {% for o in c.deadlines %}<span class="sp-mdeadline">{{ o.title }}</span>{% endfor %}
-                {% for o in c.items %}<span class="sp-mitem"><span class="sp-dot sp-bg-{{ o.type.colour }}" aria-hidden="true"></span>{{ o.start|time:'H:i' }} {{ o.title }}</span>{% endfor %}
+                {% for o in c.deadlines %}<span class="sp-mdeadline"{% if o.kind == 'fixed' %} data-drag data-kind="fixed" data-id="{{ o.pk }}" data-o="{% if o.repeats %}{{ o.key }}{% endif %}" data-time="{{ o.start|time:'H:i' }}"{% endif %}>{{ o.title }}</span>{% endfor %}
+                {% for o in c.items %}<span class="sp-mitem"{% if o.kind == 'fixed' %} data-drag data-kind="fixed" data-id="{{ o.pk }}" data-o="{% if o.repeats %}{{ o.key }}{% endif %}" data-time="{{ o.start|time:'H:i' }}"{% elif o.kind == 'session' and not o.done %} data-drag data-kind="session" data-id="{{ o.session.pk }}" data-time="{{ o.start|time:'H:i' }}"{% endif %}><span class="sp-dot sp-bg-{{ o.type.colour }}" aria-hidden="true"></span>{{ o.start|time:'H:i' }} {{ o.title }}</span>{% endfor %}
                 {% if c.more %}<span class="sp-mmore">+{{ c.more }} more</span>{% endif %}
             </a>
             {% endfor %}
@@ -72,5 +73,7 @@
     <div class="alv-empty"><p class="alv-empty-title">Nothing in the next two weeks</p><p class="alv-empty-hint">Press Add to put in your lectures and exams.</p></div>
     {% endfor %}
 </section>
+{% csrf_token %}
+{% include 'study/_drag_js.html' %}
 {% render_help_modal "study_planner" %}
 {% endblock %}

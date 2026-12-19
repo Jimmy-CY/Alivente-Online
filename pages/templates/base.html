@@ -882,6 +882,8 @@
     <link rel="stylesheet" href="{% static 'css/my_style.css' %}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <title>{% block title %}{% endblock %} | Alivente Online</title>
+    {# RA86, 19 Dec 2026 - a page may add to the head (the Study Planner's app manifest). #}
+    {% block extra_head %}{% endblock %}
 
     {% cached_css %}<style>
     /* ==================== SHARED ==================== */

@@ -768,6 +768,10 @@ class ModuleAccessMiddleware(MiddlewareMixin):
             # personal is served under it; the pages are under travel/m/
             # and keep their check.
             'travel/app/',
+            # RA86, 19 Dec 2026 - the Study Planner app's shell, as Travel's:
+            # manifest, service worker and icons only; every page keeps its
+            # check.
+            'study/app/',
             # RA25, 25 Nov 2026 - ACQUISITIONS' SEARCH DOOR. Claude's search
             # tasks read the scenarios and report listings here, with no
             # session - they are machines, not people. The shared key in the

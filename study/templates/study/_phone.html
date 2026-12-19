@@ -1,0 +1,28 @@
+{# RA86, 19 Dec 2026 - on a phone: the app's bottom bar, the service worker, and a word when there is no signal. Included by _style.html, so on every Study page. #}
+<nav class="sp-tabbar" aria-label="Study Planner">
+    <a href="{% url 'study:today' %}"{% if request.resolver_match.url_name == 'today' %} aria-current="page"{% endif %}><i class="fas fa-sun" aria-hidden="true"></i><span>Today</span></a>
+    <a href="{% url 'study:week' %}"{% if request.resolver_match.url_name == 'week' %} aria-current="page"{% endif %}><i class="fas fa-calendar-week" aria-hidden="true"></i><span>Week</span></a>
+    <a href="{% url 'study:add' %}?back=today"{% if request.resolver_match.url_name == 'add' %} aria-current="page"{% endif %}><i class="fas fa-plus-circle" aria-hidden="true"></i><span>Add</span></a>
+    <a href="{% url 'study:tasks' %}"{% if request.resolver_match.url_name == 'tasks' %} aria-current="page"{% endif %}><i class="fas fa-tasks" aria-hidden="true"></i><span>Tasks</span></a>
+    <a href="{% url 'study:settings' %}"{% if request.resolver_match.url_name == 'settings' %} aria-current="page"{% endif %}><i class="fas fa-sliders-h" aria-hidden="true"></i><span>Settings</span></a>
+</nav>
+<div class="sp-offline" data-sp-offline hidden role="status"><i class="fas fa-wifi" aria-hidden="true"></i> No signal &ndash; you can read, but changes need a connection.</div>
+<script>
+(function () {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/study/app/sw.js', {scope: '/study/'}).then(function (reg) {
+      var sw = reg.active || reg.waiting || reg.installing;
+      if (navigator.onLine && sw && sw.postMessage) {
+        (navigator.serviceWorker.controller || sw).postMessage('ahead');
+      }
+    }).catch(function () { /* the site still works without it */ });
+  }
+  var bar = document.querySelector('[data-sp-offline]');
+  function net() { if (bar) { bar.hidden = navigator.onLine; } }
+  window.addEventListener('online', net); window.addEventListener('offline', net); net();
+  // Changes need a connection (Q26): say so rather than lose them.
+  document.addEventListener('submit', function (e) {
+    if (!navigator.onLine) { e.preventDefault(); if (bar) { bar.hidden = false; bar.scrollIntoView({block: 'center'}); } }
+  }, true);
+})();
+</script>
