@@ -1,0 +1,26 @@
+{% extends "wellness/base.html" %}
+{% block title %}All workouts · Wellness{% endblock %}
+{% block top_left %}<a class="w-home" href="{% url 'wellness:workouts' %}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> Workouts</a>{% endblock %}
+{% block content %}
+{% comment %} RA80, 19 Dec 2026 - his ask: "See All and then I should be able to scroll through all my workouts". Newest first, a block per month. {% endcomment %}
+<div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px">
+  <h1 class="w-title">All workouts</h1>
+  <span class="w-quiet">{{ total }} in all</span>
+</div>
+{% for m in months %}
+<section class="w-card w-list" style="gap:0;padding:4px 20px" data-history-month>
+  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:14px 0 6px">
+    <h2 class="w-h2" style="font-size:16px;margin:0">{{ m.first|date:"F Y" }}</h2>
+    <span class="w-small w-quiet">{{ m.rows|length }} workout{{ m.rows|length|pluralize }}{% if m.kg %} · {{ m.kg }} kg{% endif %}{% if m.kcal %} · {{ m.kcal }} kcal{% endif %}</span>
+  </div>
+  {% for s in m.rows %}
+  <a class="w-row" href="{% url 'wellness:session_detail' s.pk %}">
+    <span class="w-row-main"><span class="w-row-name">{{ s.name }}</span><span class="w-row-sub">{{ s.date|date:"D j M" }}{% if s.effort %} · effort {{ s.effort }}/10{% endif %}{% if s.calories %} · {{ s.calories }} kcal{% endif %}</span></span>
+    <span class="w-quiet">›</span>
+  </a>
+  {% endfor %}
+</section>
+{% empty %}
+<section class="w-card soft"><p style="margin:0">No workouts finished yet. Start one from Workouts.</p></section>
+{% endfor %}
+{% endblock %}

@@ -13,6 +13,8 @@
   <div><div class="w-big" style="font-size:26px">{{ records|length }}</div><div class="w-small w-quiet">record{{ records|length|pluralize }}</div></div>
   {% if s.finished_at %}<a href="?calories=1#w-cal" data-cal-tile style="color:inherit;text-decoration:none;min-height:44px">{% if s.calories %}<div class="w-big" style="font-size:26px">{{ s.calories }}</div><div class="w-small w-quiet">kcal</div>{% else %}<div class="w-big" style="font-size:26px;color:var(--w-sage-deep)">+ Add</div><div class="w-small w-quiet">calories</div>{% endif %}</a>{% endif %}
 </section>
+{# RA80 - his ask: the kilos lifted as something you can picture. #}
+{% if likeness %}<p class="w-quiet" style="margin:0;text-align:center" data-likeness>You lifted {{ volume }} kg &ndash; {{ likeness }}.</p>{% endif %}
 {% if s.finished_at and cal_open %}
 <details class="w-card" id="w-cal" open>
   <summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">{% if s.calories %}Calories burnt: {{ s.calories }} kcal - change{% else %}Add calories from your watch{% endif %}</summary>

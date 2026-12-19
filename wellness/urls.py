@@ -55,6 +55,7 @@ urlpatterns = [
     # WL-3, 30 Oct 2026 - Workouts.
     path('workouts/', W.home, name='workouts'),
     path('workouts/kit/', W.kit, name='kit'),
+    path('workouts/history/', W.history, name='workout_history'),  # RA80
     path('workouts/routines/new/', W.routine_edit, name='routine_new'),
     path('workouts/routines/<int:pk>/', W.routine_edit, name='routine_edit'),
     path('workouts/routines/<int:pk>/delete/', W.routine_delete,

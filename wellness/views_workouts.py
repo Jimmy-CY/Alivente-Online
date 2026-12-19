@@ -16,6 +16,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from . import training as TR
+from . import likeness as LK  # RA80
 from .models import (Exercise, Habit, HabitLog, Routine, RoutineItem,
                      WorkoutSession, WorkoutSet)
 from .views import _profile, _tip, _today, wellness_view
@@ -73,6 +74,25 @@ def _best(user, exercise, exclude_session=None):
 
 
 # ----------------------------------------------------------------- HOME
+def _week_totals(user, start):
+    """RA80 - one week's workouts, Monday to Sunday: how many, minutes,
+    kilos lifted, calories and new records."""
+    end = start + dt.timedelta(days=6)
+    ss = list(WorkoutSession.objects.filter(
+        user=user, finished_at__isnull=False, date__gte=start,
+        date__lte=end))
+    sets = WorkoutSet.objects.filter(session__in=ss, done=True)
+    mins = sum(int((s.finished_at - s.started_at).total_seconds() // 60)
+               for s in ss if s.started_at)
+    kg = int(TR.volume(sets.values_list('weight', 'reps')))
+    return {'count': len(ss), 'minutes': mins,
+            'time': ('%d h %d min' % divmod(mins, 60)) if mins >= 60
+            else '%d min' % mins,
+            'kg': kg, 'likeness': LK.likeness(kg),
+            'kcal': sum(s.calories or 0 for s in ss),
+            'records': sets.filter(is_pr=True).count()}
+
+
 @wellness_view
 def home(request):
     profile = _profile(request.user)
@@ -82,8 +102,12 @@ def home(request):
     today_routines = [r for r in routines if day.weekday() in r.weekday_set()]
     open_session = WorkoutSession.objects.filter(
         user=request.user, finished_at__isnull=True).first()
-    recent = list(WorkoutSession.objects.filter(
-        user=request.user, finished_at__isnull=False)[:8])
+    # RA80 - his ask: the most recent here, then See all to scroll through
+    # every workout. Five here; the count drives the See all link.
+    done = WorkoutSession.objects.filter(user=request.user,
+                                         finished_at__isnull=False)
+    recent = list(done[:5])
+    done_count = done.count()
     week_start = day - dt.timedelta(days=day.weekday())
     this_week = WorkoutSession.objects.filter(
         user=request.user, finished_at__isnull=False,
@@ -99,7 +123,11 @@ def home(request):
         'tab': 'workouts', 'routines': routines,
         'today_routines': today_routines, 'open_session': open_session,
         'recent': recent, 'this_week': this_week, 'prs': prs,
+        'done_count': done_count,
         'week_cal': week_cal,
+        'week': _week_totals(request.user, week_start),
+        'last_week': _week_totals(request.user,
+                                  week_start - dt.timedelta(days=7)),
         'weekday_names': WEEKDAYS,
         'tip': _tip(profile, ['workout_routine']) if not routines else None,
     })
@@ -581,10 +609,12 @@ def session_detail(request, pk):
         blocks[-1]['sets'].append(st)
     secs = ((s.finished_at - s.started_at).total_seconds()
             if s.finished_at else 0)
+    volume = int(TR.volume([(x.weight, x.reps) for x in sets]))
     return render(request, 'wellness/session_detail.html', {
+        'likeness': LK.likeness(volume),   # RA80 - 'about the weight of...'
         'tab': 'workouts', 's': s, 'blocks': blocks,
         'duration': TR.duration(secs),
-        'volume': int(TR.volume([(x.weight, x.reps) for x in sets])),
+        'volume': volume,
         'records': [x for x in sets if x.is_pr],
         'cal_open': request.GET.get('calories') == '1' or bool(
             request.GET.get('cal_error')),
@@ -738,6 +768,35 @@ def _uses(ex):
     logged = WorkoutSession.objects.filter(sets__exercise=ex).distinct() \
         .count()
     return routines, logged
+
+
+@wellness_view
+def history(request):
+    """RA80 - every finished workout, newest first, one month to a block,
+    each month with how many and the calories you added."""
+    months = []
+    for s in WorkoutSession.objects.filter(user=request.user,
+                                           finished_at__isnull=False):
+        key = (s.date.year, s.date.month)
+        if not months or months[-1]['key'] != key:
+            months.append({'key': key, 'first': s.date, 'rows': [],
+                           'kcal': 0, 'kg': 0})
+        m = months[-1]
+        m['rows'].append(s)
+        m['kcal'] += s.calories or 0
+    # RA80 - each month's kilos lifted, in one query.
+    by_session = {}
+    for sid, w, r in WorkoutSet.objects.filter(
+            session__user=request.user, session__finished_at__isnull=False,
+            done=True).values_list('session_id', 'weight', 'reps'):
+        if w is not None and r:
+            by_session[sid] = by_session.get(sid, 0) + float(w) * r
+    for m in months:
+        m['kg'] = int(sum(by_session.get(s.pk, 0) for s in m['rows']))
+    return render(request, 'wellness/workout_history.html', {
+        'tab': 'workouts', 'months': months,
+        'total': sum(len(m['rows']) for m in months),
+    })
 
 
 @wellness_view

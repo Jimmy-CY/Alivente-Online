@@ -71,6 +71,11 @@ def summary(user, monday):
                            // 60)
     records = WorkoutSet.objects.filter(
         session__in=sessions, is_pr=True, done=True).count()
+    # RA80 - kilos lifted in the week, and what that weighs as much as.
+    from . import likeness as LK
+    kg = int(sum(float(w) * r for w, r in WorkoutSet.objects.filter(
+        session__in=sessions, done=True).values_list('weight', 'reps')
+        if w is not None and r))
     readings = {m.date: float(m.value) for m in BodyMetric.objects.filter(
         user=user, kind='weight', date__lte=sunday)} if 'body' in mods \
         else {}
@@ -93,6 +98,7 @@ def summary(user, monday):
             'sessions': [{'name': s.name, 'date': s.date} for s in sessions],
             'minutes': minutes, 'records': records, 'weight': weight,
             'calories': calories,
+            'kg': kg, 'likeness': LK.likeness(kg),
             'badges': new_badges}
 
 
@@ -131,9 +137,14 @@ def render(s, first_name):
             head += ', %d minutes' % s['minutes']
         if s.get('calories'):
             head += ', %d kcal' % s['calories']
+        if s.get('kg'):
+            head += ', %s kg lifted' % format(s['kg'], ',')
         if s['records']:
             head += ', %d new record%s' % (s['records'],
                                            '' if s['records'] == 1 else 's')
+        if s.get('likeness'):
+            rows.append('%s kg lifted - %s' % (format(s['kg'], ','),
+                                                s['likeness']))
         blocks.append((head, rows))
     if s['weight']:
         w = s['weight']

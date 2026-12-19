@@ -243,10 +243,23 @@ SCREENS = {
             'Or start an empty workout and add exercises as you go.',
             'Did one earlier, or another day? Log a past workout.',
             'My equipment tells Wellness which weights you own.',
-            'The heading shows workouts this week, and their calories if you '
-            'added them.',
+            'This week shows your workouts, time, kilos lifted and calories '
+            'since Monday - with what the kilos weigh as much as, and last '
+            'week underneath to compare.',
+            'Recent workouts shows your five newest. See all opens every '
+            'workout, month by month.',
         ],
         'signs': [('--w-sand', 'A star marks a personal record.')],
+    },
+    # RA80, 19 Dec 2026 - every workout, month by month.
+    'workout_history': {
+        'title': 'All workouts',
+        'purpose': 'Every workout you finished, newest first.',
+        'steps': [
+            'Each month shows how many workouts and the calories you added.',
+            'Tap a workout to see its sets, or to add or change its calories.',
+        ],
+        'signs': [],
     },
     # PT-1, 12 Nov 2026 - a workout logged afterwards; Personal Today.
     'session_past': {

@@ -4,8 +4,23 @@
 {% block content %}
 <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
   <h1 class="w-title">Workouts</h1>
-  <span class="w-small w-quiet">{{ this_week }} this week{% if week_cal %} · {{ week_cal }} kcal{% endif %}</span>
+  {% if not week.count and not last_week.count %}<span class="w-small w-quiet">{{ this_week }} this week{% if week_cal %} · {{ week_cal }} kcal{% endif %}</span>{% endif %}
 </div>
+
+{# RA80 - THIS WEEK: Monday to today, with last week under it to compare. #}
+{% if week.count or last_week.count %}
+<section class="w-card" style="gap:10px" data-week-card>
+  <div class="w-label">This week</div>
+  <div style="display:flex;justify-content:space-around;text-align:center;gap:8px">
+    <div><div class="w-big" style="font-size:24px">{{ week.count }}</div><div class="w-small w-quiet">workout{{ week.count|pluralize }}</div></div>
+    <div><div class="w-big" style="font-size:24px">{{ week.time }}</div><div class="w-small w-quiet">time</div></div>
+    <div><div class="w-big" style="font-size:24px">{{ week.kg }}</div><div class="w-small w-quiet">kg lifted</div></div>
+    <div><div class="w-big" style="font-size:24px">{{ week.kcal }}</div><div class="w-small w-quiet">kcal</div></div>
+  </div>
+  {% if week.likeness %}<p class="w-small w-quiet" style="margin:0;text-align:center">{{ week.kg }} kg &ndash; {{ week.likeness }}{% if week.records %} &middot; {{ week.records }} new record{{ week.records|pluralize }}{% endif %}.</p>{% endif %}
+  <p class="w-small w-quiet" style="margin:0;text-align:center;border-top:1px solid var(--w-line);padding-top:8px">Last week: {{ last_week.count }} workout{{ last_week.count|pluralize }} &middot; {{ last_week.time }} &middot; {{ last_week.kg }} kg &middot; {{ last_week.kcal }} kcal</p>
+</section>
+{% endif %}
 
 {% if open_session %}
 <a class="w-card sand" href="{% url 'wellness:session_live' open_session.pk %}" style="text-decoration:none;color:inherit;gap:6px">
@@ -64,7 +79,11 @@
 
 {% if recent %}
 <section class="w-list">
-  <h2 class="w-h2" style="font-size:16px;padding-top:16px">Recent workouts</h2>
+  {# RA80 - the five newest here; See all opens every workout. #}
+  <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-top:16px">
+    <h2 class="w-h2" style="font-size:16px">Recent workouts</h2>
+    {% if done_count > recent|length %}<a class="w-small" href="{% url 'wellness:workout_history' %}" style="font-weight:600" data-see-all>See all {{ done_count }} &rsaquo;</a>{% endif %}
+  </div>
   {% for s in recent %}
   <a class="w-row" href="{% url 'wellness:session_detail' s.pk %}">
     <span class="w-row-main"><span class="w-row-name">{{ s.name }}</span><span class="w-row-sub">{{ s.date|date:"D j M" }}{% if s.effort %} · effort {{ s.effort }}/10{% endif %}{% if s.calories %} · {{ s.calories }} kcal{% endif %}</span></span>
