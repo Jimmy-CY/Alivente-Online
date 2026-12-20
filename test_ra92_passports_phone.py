@@ -117,7 +117,7 @@ class OneDocument(Base):
         self.assertEqual(r['Cache-Control'], 'no-store, private')
         self.assertEqual(b''.join(r.streaming_content), b'%PDF-1.4 test')
         js = self.client.get('/app/sw.js').content.decode()
-        self.assertIn("const NEVER = ['/scan/', '/number/'];", js)
+        self.assertIn("const NEVER = ['/scan/', '/number/'", js)   # RA93 adds to the list
         d.document_file.delete(save=False)
 
     def test_applied_for_renewal_and_back(self):

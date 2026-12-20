@@ -33,7 +33,8 @@
   {% if d.status == 'active' %}<input type="hidden" name="to" value="renewal"><button type="submit" class="p-btn"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='refresh' %}</svg>Applied for renewal</button>
   {% elif d.status == 'renewal' %}<input type="hidden" name="to" value="active"><button type="submit" class="p-btn outline">Not applied after all &ndash; back to active</button>{% endif %}
 </form>
-{% if d.status == 'renewal' %}<p class="p-sub" style="margin: 0 4px">When the new one arrives, add it under Personal &rarr; Passports on the computer and mark this one Inactive.</p>{% endif %}
+{% if d.status == 'renewal' or due %}<a class="p-btn{% if d.status == 'active' %} outline{% endif %}" href="{% url 'hub:passport_replace' d.pk %}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='camera' %}</svg>The new one has arrived</a>
+<p class="p-sub" style="margin: 0 4px">Take a photo of the new {{ d.get_document_type_display|lower }} and it replaces this one, with the reminders starting again from its date.</p>{% endif %}
 {% endif %}
 {% endblock %}
 {% block tabs %}{% include 'hub/passports/_tabs.html' %}{% endblock %}

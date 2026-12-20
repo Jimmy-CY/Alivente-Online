@@ -24,4 +24,8 @@ urlpatterns = [
     path('passports/<int:pk>/number/', PS.number, name='passport_number'),
     path('passports/<int:pk>/scan/', PS.scan, name='passport_scan'),
     path('passports/<int:pk>/status/', PS.set_status, name='passport_status'),
+    # RA93 - add or replace from a photo
+    path('passports/add/', PS.add, name='passport_add'),
+    path('passports/read/', PS.read_photo, name='passport_read'),
+    path('passports/<int:pk>/replace/', PS.replace, name='passport_replace'),
 ]

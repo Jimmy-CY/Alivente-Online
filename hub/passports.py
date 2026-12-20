@@ -25,6 +25,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from pages.models import Passport
+from pages.workspace import ensure_workspace
 
 ACCENT, SOFT = '#2C4A7C', '#E8EEF7'
 VIEW = 'auth.can_access_passports'
@@ -179,3 +180,160 @@ def set_status(request, pk):
     if nxt.startswith('/app/passports/'):
         return redirect(nxt)
     return redirect('hub:passport', pk=d.pk)
+
+
+# ---------------------------------------------------------------------------
+# RA93, 20 Dec 2026 - add or replace a document from a photo.
+#
+#   app/passports/add/              a new document
+#   app/passports/<pk>/replace/     the renewed one, over the old record
+#   app/passports/read/             the photo, read by Claude    (no-store)
+#
+# Demetri chose "AI reads it": Claude reads the photo only when "Read the
+# details" is tapped, and fills the form in to be checked. Saving keeps the
+# photo as the scanned copy, exactly as a scan added on the computer.
+# ---------------------------------------------------------------------------
+from pages import passport_holder as PH          # noqa: E402
+
+from . import passport_photo as PP               # noqa: E402
+
+BIGGEST = 12 * 1024 * 1024
+SCAN_TYPES = ('image/', 'application/pdf')
+FIELDS = ('holder_name', 'document_type', 'document_number',
+          'country_of_issue', 'date_of_issue', 'expiry_date')
+
+
+def _holders(user):
+    return sorted(set(Passport.objects.for_user(user).exclude(holder_name='')
+                      .values_list('holder_name', flat=True)))
+
+
+def _date(s):
+    s = (s or '').strip()
+    if not s:
+        return None, True
+    try:
+        return dt.date.fromisoformat(s), True
+    except ValueError:
+        return None, False
+
+
+def _check(post, photo):
+    """(values, errors) for the form."""
+    v = {f: ' '.join((post.get(f) or '').split()) for f in FIELDS}
+    v['document_number'] = v['document_number'].replace(' ', '')
+    v['remind_months'] = post.get('remind_months') or ''
+    err = []
+    if not v['holder_name']:
+        err.append('Whose document is it?')
+    if v['document_type'] not in dict(Passport.DOCUMENT_TYPE_CHOICES):
+        err.append('Choose the kind of document.')
+    if not v['document_number']:
+        err.append('The document number is missing.')
+    if not v['country_of_issue']:
+        err.append('The country of issue is missing.')
+    issued, ok1 = _date(v['date_of_issue'])
+    expires, ok2 = _date(v['expiry_date'])
+    if not (ok1 and ok2):
+        err.append('A date could not be read - use the date picker.')
+    elif issued and expires and expires <= issued:
+        err.append('The expiry date is before the issue date.')
+    if photo is not None:
+        if photo.size > BIGGEST:
+            err.append('The photo is too big (12 MB at most).')
+        elif not (photo.content_type or '').startswith(SCAN_TYPES):
+            err.append('The scan must be a photo or a PDF.')
+    v['issued'], v['expires'] = issued, expires
+    return v, err
+
+
+def _remind(v):
+    try:
+        n = int(v or 0)
+    except ValueError:
+        return None
+    return n if n in dict(Passport.REMIND_CHOICES) else None
+
+
+def _form(request, d, v, err):
+    return render(request, 'hub/passports/add.html', _ctx(
+        d=d, v=v, errors=err, holders=_holders(request.user),
+        kinds=Passport.DOCUMENT_TYPE_CHOICES,
+        remind_choices=Passport.REMIND_CHOICES, tab='documents'),
+        status=400 if err else 200)
+
+
+def _save(request, d):
+    photo = request.FILES.get('photo')
+    v, err = _check(request.POST, photo)
+    if err:
+        return _form(request, d, v, err)
+    ws = ensure_workspace(request.user)
+    new = d is None
+    if new:
+        d = Passport(workspace=ws)
+    was = d.holder_name
+    d.holder_name = v['holder_name']
+    who = PH.member_for(d.workspace_id, d.holder_name)
+    if who is not None:
+        d.holder = who
+    elif d.holder_name != was:
+        d.holder = None
+    d.document_type = v['document_type']
+    d.document_number = v['document_number']
+    d.country_of_issue = v['country_of_issue']
+    d.date_of_issue = v['issued']
+    d.expiry_date = v['expires']
+    d.status = 'active'
+    d.remind_months = _remind(v['remind_months'])
+    if photo is not None:
+        d.document_file = photo
+    d.save()
+    messages.success(request, (
+        'Added %s\u2019s %s.' if new else 'Renewed %s\u2019s %s \u2013 the reminders start again from the new date.')
+        % (holder(d), d.get_document_type_display().lower()))
+    return redirect('hub:passport', pk=d.pk)
+
+
+@login_required
+@permission_required(EDIT, raise_exception=True)
+def add(request):
+    if request.method == 'POST':
+        return _save(request, None)
+    v = {f: '' for f in FIELDS}
+    v.update(document_type=request.GET.get('kind', 'passport'),
+             holder_name=request.GET.get('holder', ''), remind_months='')
+    return _form(request, None, v, [])
+
+
+@login_required
+@permission_required(EDIT, raise_exception=True)
+def replace(request, pk):
+    d = _mine(request, pk)
+    if request.method == 'POST':
+        return _save(request, d)
+    # The person, the kind and the country carry over; the number and the
+    # dates are the new document's, so they start empty.
+    v = {f: '' for f in FIELDS}
+    v.update(holder_name=d.holder_name, document_type=d.document_type,
+             country_of_issue=d.country_of_issue,
+             remind_months=d.remind_months or '')
+    return _form(request, d, v, [])
+
+
+@login_required
+@permission_required(EDIT, raise_exception=True)
+@require_POST
+def read_photo(request):
+    photo = request.FILES.get('photo')
+    if photo is None:
+        return _no_store(JsonResponse({'error': 'Take or choose a photo first.'}, status=400))
+    if photo.size > BIGGEST:
+        return _no_store(JsonResponse({'error': 'The photo is too big (12 MB at most).'}, status=400))
+    try:
+        found = PP.read(photo.read(), photo.content_type,
+                        holders=_holders(request.user))
+    except PP.ReadError as e:
+        return _no_store(JsonResponse({'error': str(e)}, status=502))
+    got = [k for k, val in found.items() if val]
+    return _no_store(JsonResponse({'fields': found, 'found': len(got)}))

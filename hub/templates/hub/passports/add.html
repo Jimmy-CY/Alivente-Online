@@ -1,0 +1,104 @@
+{% extends 'hub/_phone_base.html' %}
+{# RA93, 20 Dec 2026 - add a document, or the renewed one, from a photo of its data page. Claude reads the photo only when "Read the details" is tapped (Demetri: "AI reads it"); every field is checked before saving, and the photo is kept as the scanned copy only if the form is saved. #}
+{% block title %}{% if d %}Renewed {{ d.get_document_type_display|lower }}{% else %}Add a document{% endif %} - Passports{% endblock %}
+{% block lead %}<a class="p-iconbtn bare" href="{% if d %}{% url 'hub:passport' d.pk %}{% else %}{% url 'hub:passports' %}{% endif %}" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='back' %}</svg></a>{% endblock %}
+{% block heading %}{% if d %}The renewed {{ d.get_document_type_display|lower }}{% else %}Add a document{% endif %}{% endblock %}
+{% block sub %}{% if d %}{{ d.holder_name }} &middot; replaces the one expiring {{ d.expiry_date|date:"j M Y"|default:"&ndash;" }}{% else %}From a photo of its data page{% endif %}{% endblock %}
+{% block style %}
+.shot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 150px; border: 2px dashed #C9D3E3; border-radius: 12px; background: var(--acc-soft); color: var(--acc); text-align: center; padding: 14px; cursor: pointer; font-weight: 600; font-size: 15px; }
+.shot img { max-width: 100%; max-height: 220px; border-radius: 8px; display: block; }
+.shot input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.f { display: block; margin: 0 0 12px; }
+.f > span { display: block; font-size: 13px; line-height: 18px; color: var(--soft); font-weight: 500; margin: 0 0 4px; }
+.f input, .f select { width: 100%; min-height: 46px; border: 1px solid #CDD3DA; border-radius: 10px; padding: 0 12px; font: 400 16px Inter, system-ui, sans-serif; color: var(--ink); background: #fff; }
+.f input:focus, .f select:focus { outline: 3px solid var(--acc-soft); border-color: var(--acc); }
+.f.read input, .f.read select { border-color: #E3B35C; background: #FFFBF2; }
+.f.read > span::after { content: " \00b7 read from the photo"; color: var(--amber); font-weight: 600; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.p-err { background: var(--red-bg); color: var(--red); border-radius: 12px; padding: 10px 14px; font-size: 14px; }
+.p-err ul { margin: 0; padding-left: 18px; }
+.note { font-size: 13px; line-height: 18px; color: var(--soft); margin: 8px 2px 0; }
+.p-btn:disabled { opacity: .45; }
+[data-status] { font-size: 14px; line-height: 20px; margin-top: 8px; }
+{% endblock %}
+{% block main %}
+{% if errors %}<div class="p-err" role="alert"><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+<form method="post" enctype="multipart/form-data" data-form novalidate>{% csrf_token %}
+<div class="p-card" style="margin-bottom: 10px">
+  <label class="shot" data-shot>
+    <input type="file" name="photo" accept="image/*,application/pdf" capture="environment" data-photo>
+    <span data-empty><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='camera' %}</svg><br>Take a photo of the data page</span>
+    <img alt="The photo taken" data-preview hidden>
+    <span data-pdf hidden>PDF chosen</span>
+  </label>
+  <button type="button" class="p-btn" data-read disabled style="margin-top: 10px">Read the details</button>
+  <div data-status role="status" aria-live="polite"></div>
+  <p class="note">Claude reads the photo once to fill the form in &ndash; check every field before saving. The photo is kept as the scanned copy only when you save. You can also just type the details.</p>
+</div>
+<div class="p-card">
+  <label class="f" data-f="holder_name"><span>Whose document</span><input name="holder_name" value="{{ v.holder_name }}" list="holders" autocomplete="off" required></label>
+  <datalist id="holders">{% for h in holders %}<option value="{{ h }}">{% endfor %}</datalist>
+  <label class="f" data-f="document_type"><span>Kind</span><select name="document_type">{% for k, n in kinds %}<option value="{{ k }}"{% if v.document_type == k %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+  <label class="f" data-f="document_number"><span>Document number</span><input name="document_number" value="{{ v.document_number }}" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
+  <label class="f" data-f="country_of_issue"><span>Country of issue</span><input name="country_of_issue" value="{{ v.country_of_issue }}" autocomplete="off" required></label>
+  <div class="two">
+    <label class="f" data-f="date_of_issue"><span>Issued</span><input type="date" name="date_of_issue" value="{{ v.date_of_issue }}"></label>
+    <label class="f" data-f="expiry_date"><span>Expires</span><input type="date" name="expiry_date" value="{{ v.expiry_date }}"></label>
+  </div>
+  <label class="f" style="margin-bottom: 2px"><span>Reminder</span><select name="remind_months"><option value="">6 months before (usual)</option>{% for m, n in remind_choices %}<option value="{{ m }}"{% if v.remind_months|stringformat:"s" == m|stringformat:"s" %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+</div>
+<button type="submit" class="p-btn" style="margin-top: 12px" data-save>{% if d %}Save the renewed {{ d.get_document_type_display|lower }}{% else %}Save the document{% endif %}</button>
+{% if d %}<p class="note">This updates the record in place: the new number and dates, back to Active, and the new photo as the scan.</p>{% endif %}
+</form>
+{% endblock %}
+{% block tabs %}{% include 'hub/passports/_tabs.html' %}{% endblock %}
+{% block script %}
+<script>
+(function () {
+  var form = document.querySelector('[data-form]'), file = document.querySelector('[data-photo]'),
+      prev = document.querySelector('[data-preview]'), empty = document.querySelector('[data-empty]'),
+      pdf = document.querySelector('[data-pdf]'), btn = document.querySelector('[data-read]'),
+      say = document.querySelector('[data-status]');
+  function tell(t, bad) { say.textContent = t; say.style.color = bad ? 'var(--red)' : 'var(--soft)'; }
+  file.addEventListener('change', function () {
+    var f = file.files && file.files[0];
+    tell('');
+    if (!f) { return; }
+    var isPdf = f.type === 'application/pdf';
+    empty.hidden = true; pdf.hidden = !isPdf; prev.hidden = isPdf;
+    if (!isPdf) { prev.src = URL.createObjectURL(f); }
+    btn.disabled = isPdf;
+    if (isPdf) { tell('A PDF is kept as the scan, but only a photo can be read - type the details.'); }
+  });
+  btn.addEventListener('click', function () {
+    var f = file.files && file.files[0];
+    if (!f) { return; }
+    if (!navigator.onLine) { tell('Reading needs a signal.', true); return; }
+    var fd = new FormData();
+    fd.append('photo', f);
+    fd.append('csrfmiddlewaretoken', form.querySelector('[name=csrfmiddlewaretoken]').value);
+    btn.disabled = true; btn.textContent = 'Reading\u2026'; tell('');
+    fetch('{% url "hub:passport_read" %}', {method: 'POST', body: fd, credentials: 'same-origin', cache: 'no-store'})
+      .then(function (r) { return r.json().then(function (j) { return [r.ok, j]; }); })
+      .then(function (a) {
+        var ok = a[0], j = a[1];
+        if (!ok) { tell(j.error || 'It could not be read - type the details.', true); return; }
+        var n = 0;
+        Object.keys(j.fields).forEach(function (k) {
+          var val = j.fields[k], box = form.querySelector('[data-f="' + k + '"]');
+          if (!val || !box) { return; }
+          var el = box.querySelector('input,select');
+          el.value = val; box.classList.add('read'); n++;
+          el.addEventListener('input', function () { box.classList.remove('read'); }, {once: true});
+        });
+        tell(n ? 'Filled in ' + n + ' field' + (n === 1 ? '' : 's') + ' \u2013 check them, then save.' : 'Nothing could be read - type the details.', !n);
+      })
+      .catch(function () { tell('It could not be read - type the details.', true); })
+      .then(function () { btn.disabled = false; btn.textContent = 'Read again'; });
+  });
+  form.addEventListener('submit', function (e) {
+    if (!navigator.onLine) { e.preventDefault(); tell('Saving needs a signal.', true); }
+  });
+})();
+</script>
+{% endblock %}

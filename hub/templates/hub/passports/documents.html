@@ -2,6 +2,7 @@
 {# RA92, 20 Dec 2026 - Passports: the family's documents by person, the most urgent renewal on top (design canvas: Passports - documents). #}
 {% block title %}Passports - Alivente{% endblock %}
 {% block heading %}Passports{% endblock %}
+{% block right %}{% if can_edit %}<a class="p-iconbtn" href="{% url 'hub:passport_add' %}" aria-label="Add a document from a photo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">{% include 'hub/_icon.html' with name='plus' %}</svg></a>{% endif %}{% endblock %}
 {% block sub %}{{ total }} document{{ total|pluralize }}{% if due_count %} &middot; {{ due_count }} need{{ due_count|pluralize:"s," }} renewing{% endif %}{% endblock %}
 {% block main %}
 {% if first %}
@@ -18,7 +19,7 @@
 <h2 class="p-h2">{{ name }}</h2>
 <div class="p-card list">{% for r in docs %}{% include 'hub/passports/_row.html' %}{% endfor %}</div>
 {% empty %}
-<div class="p-card">No documents yet. Add them under Personal &rarr; Passports on the computer, and they appear here.</div>
+<div class="p-card">No documents yet.{% if can_edit %} Tap <strong>+</strong> to add one from a photo{% else %} They appear here once added{% endif %}.</div>
 {% endfor %}
 {% if inactive %}
 <details class="p-card" style="padding: 12px 16px"><summary style="cursor: pointer; font-weight: 600; min-height: 28px">Inactive ({{ inactive|length }})</summary>

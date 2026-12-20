@@ -25,7 +25,7 @@ from django.utils import timezone
 
 from . import parts as P
 
-SW_VERSION = 'ra92-1'
+SW_VERSION = 'ra93-1'
 SHELL = '#0F5F6B'
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets')
 ASSET_TYPES = {
@@ -96,7 +96,7 @@ const OFFLINE = '<!doctype html><meta charset="utf-8"><meta name="viewport" cont
   + '<a href="/app/" style="color:#0F5F6B;font-weight:600">Back to Alivente</a></div>';
 
 // RA92 - a passport scan (and its number) is never kept on the phone.
-const NEVER = ['/scan/', '/number/'];
+const NEVER = ['/scan/', '/number/', '/passports/add/', '/replace/'];   // RA93: the add form is always fresh
 const inApp = (p) => APP.some((a) => p.startsWith(a));
 const isFile = (p) => FILE_PATHS.some((a) => p.startsWith(a));
 
