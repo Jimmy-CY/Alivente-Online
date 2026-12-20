@@ -25,14 +25,13 @@
 </div>
 <div class="p-card" style="display: flex; align-items: center; gap: 12px">
   <span class="p-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='lock' %}</svg></span>
-  <span class="p-txt"><span class="p-name">Scanned copy</span><span class="p-sub">{% if d.document_file %}Opens online only &middot; never kept on the phone{% else %}None yet &ndash; add it on the computer{% endif %}</span></span>
+  <span class="p-txt"><span class="p-name">Scanned copy</span><span class="p-sub">{% if d.document_file %}Opens online only &middot; never kept on the phone{% else %}None yet{% endif %}</span></span>
   {% if d.document_file %}<a class="p-link" href="{% url 'hub:passport_scan' d.pk %}" target="_blank" rel="noopener" data-scan>View</a>{% endif %}
+  {% if can_edit %}<a class="p-link" href="{% url 'hub:passport_new_scan' d.pk %}" style="margin-left: 10px">{% if d.document_file %}Replace{% else %}Add{% endif %}</a>{% endif %}
 </div>
-{% if d.document_file %}
 {# RA96 - Demetri, 20 Dec: "could we add the functionality to email or whatsapp a document ??" The phone's own share sheet - WhatsApp, Gmail, anything - with the scan attached, sent from the phone as the person; nothing is sent from the server and the scan is not kept. #}
-<button type="button" class="p-btn outline" data-send><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='send' %}</svg>Send by WhatsApp or email</button>
+<button type="button" class="p-btn outline" data-send><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='send' %}</svg>{% if d.document_file %}Send by WhatsApp or email{% else %}Send the details by WhatsApp or email{% endif %}</button>
 <p class="p-sub" data-send-note role="status" aria-live="polite" style="margin: -4px 4px 0"></p>
-{% endif %}
 {% if can_edit %}
 <form method="post" action="{% url 'hub:passport_status' d.pk %}" style="margin-top: 2px">{% csrf_token %}
   {% if d.status == 'active' %}<input type="hidden" name="to" value="renewal"><button type="submit" class="p-btn"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='refresh' %}</svg>Applied for renewal</button>
@@ -57,6 +56,21 @@
       .catch(function () { n.textContent = 'Needs a signal'; });
   });
   var send = document.querySelector('[data-send]'), note = document.querySelector('[data-send-note]');
+  // RA98 - Demetri, 20 Dec: "I can't see where to send a document via whatsapp or email..." - it showed only with a scan. Without one, the details go as a message.
+  function details(num) {
+    return '{{ holder|escapejs }} \u2013 {{ d.get_document_type_display|escapejs }}' +
+      '\nNumber: ' + num + '{% if d.country_of_issue %}\nCountry of issue: {{ d.country_of_issue|escapejs }}{% endif %}' +
+      '{% if d.date_of_issue %}\nIssued: {{ d.date_of_issue|date:"j M Y" }}{% endif %}{% if d.expiry_date %}\nExpires: {{ d.expiry_date|date:"j M Y" }}{% endif %}';
+  }
+  if (send && !{% if d.document_file %}true{% else %}false{% endif %}) { send.addEventListener('click', function () {
+    if (!navigator.onLine) { note.textContent = 'Sending needs a signal.'; return; }
+    fetch('{% url "hub:passport_number" d.pk %}', {credentials: 'same-origin', cache: 'no-store'}).then(function (r) { return r.json(); })
+      .then(function (j) {
+        var t = details(j.number);
+        if (navigator.share) { return navigator.share({title: '{{ holder|escapejs }} \u2013 {{ d.get_document_type_display|escapejs }}', text: t}); }
+        location.href = 'https://wa.me/?text=' + encodeURIComponent(t);
+      }).catch(function (e) { if (!e || e.name !== 'AbortError') { note.textContent = 'It could not be sent just now.'; } });
+  }); send = null; }
   if (send) { send.addEventListener('click', function () {
     if (!navigator.onLine) { note.textContent = 'Sending needs a signal.'; return; }
     if (!navigator.share) { note.textContent = 'This phone cannot share from here - tap View, then use its share button.'; return; }

@@ -38,3 +38,13 @@
 .item .nm { flex: 1; font-size: 15.5px; line-height: 20px; }
 .item .qt { font-size: 14px; color: var(--soft); }
 .item input:checked ~ .nm { color: var(--soft); text-decoration: line-through; }
+.sugg { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.sugg button { min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font: 500 14px Inter, system-ui, sans-serif; color: var(--ink); }
+.havechips { display: flex; flex-wrap: wrap; gap: 6px; }
+.havechips form { margin: 0; }
+.havechips button { display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 0 8px 0 12px; border: 0; border-radius: 999px; background: var(--acc-soft); color: var(--acc); font: 600 13.5px Inter, system-ui, sans-serif; }
+.ringp { width: 50px; height: 50px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.ringp span { width: 40px; height: 40px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; }
+.opt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 66px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; text-align: left; font-family: Inter, system-ui, sans-serif; color: var(--ink); text-decoration: none; cursor: pointer; }
+.opt .p-ic { width: 42px; height: 42px; }
+.opt[aria-expanded="true"] { border: 2px solid var(--acc); padding: 9px 13px; }

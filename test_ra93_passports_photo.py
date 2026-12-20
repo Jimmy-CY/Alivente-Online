@@ -266,7 +266,7 @@ class HouseholdOnly(Base):
     def test_send_button_only_with_a_scan(self):
         d = Passport.objects.create(workspace=self.ws, holder_name='Erene', holder=self.m['Erene'],
                                     document_type='passport', document_number='Z', country_of_issue='Greece')
-        self.assertNotContains(self.client.get('/app/passports/%d/' % d.pk), 'Send by WhatsApp or email')
+        self.assertContains(self.client.get('/app/passports/%d/' % d.pk), 'Send the details by WhatsApp or email')   # RA98
         d.document_file.save('p.jpg', _photo(), save=True)
         r = self.client.get('/app/passports/%d/' % d.pk)
         self.assertContains(r, 'Send by WhatsApp or email')

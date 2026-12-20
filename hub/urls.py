@@ -2,6 +2,7 @@ from django.urls import path
 
 from . import celebrations as CS
 from . import passports as PS
+from . import recipe_more as RM
 from . import recipe_plan as RP
 from . import recipes as RS
 from . import views
@@ -31,6 +32,7 @@ urlpatterns = [
     path('passports/add/', PS.add, name='passport_add'),
     path('passports/read/', PS.read_photo, name='passport_read'),
     path('passports/<int:pk>/replace/', PS.replace, name='passport_replace'),
+    path('passports/<int:pk>/scan/new/', PS.new_scan, name='passport_new_scan'),
     # RA94 - Celebrations on the phone
     path('celebrations/', CS.upcoming, name='celebrations'),
     path('celebrations/people/', CS.people, name='celebration_people'),
@@ -55,8 +57,15 @@ urlpatterns = [
     path('recipes/plan/menu/', RP.menu, name='recipe_plan_menu'),
     path('recipes/shopping/', RP.shopping, name='recipe_shopping'),
     path('recipes/shopping/tick/', RP.tick, name='recipe_shopping_tick'),
+    # RA98 - What can I make?, the pantry, adding a recipe
+    path('recipes/fridge/', RM.fridge, name='recipe_fridge'),
+    path('recipes/pantry/', RM.pantry, name='recipe_pantry'),
+    path('recipes/ingredients/', RM.ingredients, name='recipe_ingredients'),
+    path('recipes/add/', RM.add, name='recipe_add'),
+    path('recipes/add/<str:tid>/', RM.check, name='recipe_add_check'),
     path('recipes/<int:pk>/', RS.recipe, name='recipe'),
     path('recipes/<int:pk>/cook/', RS.cook, name='recipe_cook'),
+    path('recipes/<int:pk>/shopping/', RP.recipe_list, name='recipe_one_list'),
     path('recipes/<int:pk>/favourite/', RS.favourite, name='recipe_favourite'),
     path('recipes/<int:pk>/cooked/', RS.cooked, name='recipe_cooked'),
 ]

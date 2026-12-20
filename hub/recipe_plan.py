@@ -228,15 +228,35 @@ def menu(request):
 
 # ---- the shopping list ---------------------------------------------------------
 def shopping_rows(cal, start, end, user):
+    es = list(entries(cal).filter(date__gte=start, date__lte=end)
+              .prefetch_related('recipe__recipe_ingredients__ingredient__category',
+                                'recipe__recipe_ingredients__ingredient__default_unit',
+                                'recipe__recipe_ingredients__unit'))
+    return rows_for(es, user)
+
+
+class OneMeal:
+    """RA98 - one recipe at N servings, shaped as a MealEntry for the
+    planner's own list (Demetri, 20 Dec: "generate the shopping list for one
+    recipe (when I am viewing it)")."""
+    leftover_of_id = None
+
+    def __init__(self, recipe, servings):
+        self.recipe = recipe
+        self.servings = servings
+        self.servings_multiplier = Decimal(servings) / Decimal(recipe.servings or 4)
+
+    @property
+    def counts_on_shopping_list(self):
+        return True
+
+
+def rows_for(es, user):
     """([(aisle, [{'key', 'name', 'qty', 'pantry'}])], the pantry staples on
     it). RA97 - Demetri, 20 Dec: "I don't want pantry items to be
     automatically removed from the shopping list. They need to be ticked
     off by the user." So they stay, marked "in pantry", unticked."""
     from pages.views.recipes.meal_planning import aggregate_meal_entries
-    es = list(entries(cal).filter(date__gte=start, date__lte=end)
-              .prefetch_related('recipe__recipe_ingredients__ingredient__category',
-                                'recipe__recipe_ingredients__ingredient__default_unit',
-                                'recipe__recipe_ingredients__unit'))
     cats, *_rest = aggregate_meal_entries(es)
     staples = {n.lower() for n in PantryStaple.objects.filter(user=user)
                .values_list('ingredient__name', flat=True)}
@@ -327,6 +347,22 @@ def shopping(request):
         total=total, done=done, text=text,
         prev=(start - dt.timedelta(days=7)).isoformat(), next=(start + dt.timedelta(days=7)).isoformat(),
         tab='shopping'))
+
+
+@login_required
+@permission_required(VIEW, raise_exception=True)
+def recipe_list(request, pk):
+    from django.shortcuts import get_object_or_404
+    r = get_object_or_404(Recipe, recipe_id=pk)
+    try:
+        serves = max(1, min(99, int(request.GET.get('s') or r.servings or 4)))
+    except ValueError:
+        serves = r.servings or 4
+    aisles, staples = rows_for([OneMeal(r, serves)], request.user)
+    return render(request, 'hub/recipes/shopping.html', _ctx(
+        one=r, serves=serves, aisles=aisles, skipped=staples, ticked=set(),
+        total=sum(len(i) for _, i in aisles), done=0,
+        text='Shopping for %s (serves %d)' % (r.recipe_name, serves), tab='recipes'))
 
 
 @login_required

@@ -1,0 +1,26 @@
+{% extends 'hub/_phone_base.html' %}
+{# RA98, 20 Dec 2026 - Recipes: add a recipe (design canvas: Recipes - add a recipe). A photo of a page, or a web link - read by the computer's own recipe reader, then checked before saving. Typing one in is on the computer. #}
+{% block title %}Add a recipe - Recipes{% endblock %}
+{% block heading %}Add a recipe{% endblock %}
+{% block sub %}We read it and you check it{% endblock %}
+{% block style %}{% include 'hub/recipes/_style.html' %}
+.panel { padding: 12px 2px 2px; }
+.urlin { width: 100%; min-height: 48px; border: 1px solid #CDD3DA; border-radius: 10px; padding: 0 12px; font: 400 16px Inter, system-ui, sans-serif; }
+.wait { display: none; text-align: center; padding: 18px 0; color: var(--soft); }
+form.busy .wait { display: block; } form.busy .go { display: none; }
+{% endblock %}
+{% block main %}
+<form method="post" enctype="multipart/form-data" class="p-card" data-busy>{% csrf_token %}<input type="hidden" name="how" value="photo">
+  <label class="opt" style="border: 0; padding: 0; min-height: 0"><span class="p-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='camera' %}</svg></span><span style="flex: 1"><strong style="display: block; font-size: 15px">Photo of a page</strong><span class="p-sub">A cookbook, a card or a screenshot</span></span>
+  <input type="file" name="photo" accept="image/*" capture="environment" style="position: absolute; opacity: 0; width: 1px; height: 1px" onchange="if (this.files.length) { this.form.classList.add('busy'); this.form.submit(); }"></label>
+  <p class="wait" role="status">Reading the recipe&hellip; this takes up to a minute.</p>
+</form>
+<form method="post" class="p-card" data-busy onsubmit="this.classList.add('busy')">{% csrf_token %}<input type="hidden" name="how" value="link">
+  <div class="opt" style="border: 0; padding: 0; min-height: 0"><span class="p-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='link' %}</svg></span><span style="flex: 1"><strong style="display: block; font-size: 15px">From a web link</strong><span class="p-sub">Paste a recipe page&rsquo;s address</span></span></div>
+  <div class="go" style="display: flex; gap: 8px; margin-top: 10px"><input class="urlin" type="url" name="url" value="{{ url }}" placeholder="https://&hellip;" inputmode="url" required aria-label="The recipe page's address"><button type="submit" class="p-btn" style="width: auto">Read</button></div>
+  <p class="wait" role="status">Reading the page&hellip;</p>
+</form>
+<a class="opt" href="{% url 'create_recipe' %}"><span class="p-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='book' %}</svg></span><span style="flex: 1"><strong style="display: block; font-size: 15px">Type it in</strong><span class="p-sub">Opens the full recipe form</span></span></a>
+<p class="note">A photo or page is read by Claude, then you check the name, ingredients and steps before it is saved. The photo is not kept.</p>
+{% endblock %}
+{% block tabs %}{% include 'hub/recipes/_tabs.html' %}{% endblock %}

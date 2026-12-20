@@ -367,6 +367,33 @@ def add(request):
 
 @login_required
 @permission_required(EDIT, raise_exception=True)
+def new_scan(request, pk):
+    """RA98 - Demetri, 20 Dec: "How do i replace an existing copy of a
+    document, if I am not happy with it?" A new photo (or PDF) for the
+    scan only - the same editor; the details stay as they are."""
+    d = _mine(request, pk)
+    err = []
+    if request.method == 'POST':
+        photo = request.FILES.get('photo')
+        if photo is None:
+            err.append('Take or choose a photo first.')
+        elif photo.size > BIGGEST:
+            err.append('The photo is too big (12 MB at most).')
+        elif not (photo.content_type or '').startswith(SCAN_TYPES):
+            err.append('The scan must be a photo or a PDF.')
+        if not err:
+            had = bool(d.document_file)
+            d.document_file = photo
+            d.save(update_fields=['document_file', 'updated_at'])
+            messages.success(request, 'Scan replaced.' if had else 'Scan added.')
+            return redirect('hub:passport', pk=d.pk)
+    return render(request, 'hub/passports/add.html', _ctx(
+        d=d, v={}, errors=err, scan_only=True, members=[], kinds=[], remind_choices=[],
+        tab='documents'), status=400 if err else 200)
+
+
+@login_required
+@permission_required(EDIT, raise_exception=True)
 def replace(request, pk):
     d = _mine(request, pk)
     if request.method == 'POST':

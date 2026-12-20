@@ -1,0 +1,28 @@
+{% extends 'hub/_phone_base.html' %}
+{# RA98, 20 Dec 2026 - Recipes: What can I make? (design canvas: Recipes - what can I make?). The computer's own engine: your pantry staples plus what you tick here, best match first. #}
+{% block title %}What can I make? - Recipes{% endblock %}
+{% block right %}<a class="p-iconbtn" href="{% url 'hub:recipe_pantry' %}" aria-label="My pantry"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='fridge' %}</svg></a>{% endblock %}
+{% block heading %}What can I make?{% endblock %}
+{% block sub %}From what&rsquo;s in the fridge{% endblock %}
+{% block style %}{% include 'hub/recipes/_style.html' %}{% endblock %}
+{% block main %}
+<div class="p-card">
+  <p style="margin: 0 0 8px; font-size: 14px; font-weight: 600">I have</p>
+  {% if have %}<div class="havechips">{% for i in have %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="remove"><input type="hidden" name="id" value="{{ i.ingredient_id }}">{% if a %}<input type="hidden" name="a" value="{{ a }}">{% endif %}<button type="submit" aria-label="Take {{ i.name }} off">{{ i.name }} <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">{% include 'hub/_icon.html' with name='x' %}</svg></button></form>{% endfor %}
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="clear"><button type="submit" style="background: none; color: var(--soft); padding: 0 6px">Clear</button></form></div>{% endif %}
+  <div style="margin-top: 8px">{% include 'hub/recipes/_ingfind.html' with placeholder='Add what you have, e.g. chicken' %}</div>
+  <p class="note" style="margin: 10px 0 0">Your {{ staples }} pantry staple{{ staples|pluralize }} (oil, salt, onions&hellip;) count as there. <a href="{% url 'hub:recipe_pantry' %}" style="color: var(--acc); font-weight: 600">My pantry</a></p>
+</div>
+<nav class="chips" aria-label="Kind of dish"><a href="?"{% if not a %} aria-current="true"{% endif %}>Anything</a>{% for k, n in anchors %}<a href="?a={{ k }}"{% if a == k %} aria-current="true"{% endif %}>{{ n }}</a>{% endfor %}</nav>
+{% if rows %}
+<h2 class="p-h2">{{ rows|length }} recipe{{ rows|length|pluralize }} &middot; best first</h2>
+<div class="p-card list">{% for x in rows %}<a class="p-row" href="{% url 'hub:recipe' x.r.recipe_id %}">
+  <span class="ringp" style="background: conic-gradient(var(--acc) 0 {{ x.pct }}%, var(--line) {{ x.pct }}% 100%)" aria-hidden="true"><span>{{ x.pct }}%</span></span>
+  <span class="p-txt"><span class="p-name">{{ x.r.recipe_name }}</span><span class="p-sub">{% if x.time %}{{ x.time }} &middot; {% endif %}serves {{ x.r.servings }}</span><span class="p-sub" style="color: {% if x.pct >= 100 %}var(--green){% else %}var(--amber){% endif %}">{{ x.miss }}</span>{% if x.subs %}<span class="p-sub">Use instead: {{ x.subs|join:", " }}</span>{% endif %}</span>
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A9B1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='chev' %}</svg>
+</a>{% endfor %}</div>
+{% else %}
+<div class="p-card">{% if have %}Nothing comes close yet &ndash; add a few more things you have.{% else %}Add what you have &ndash; the main things, like chicken, lemons or rice &ndash; and the recipes you can make show here, best first.{% endif %}</div>
+{% endif %}
+{% endblock %}
+{% block tabs %}{% include 'hub/recipes/_tabs.html' %}{% endblock %}

@@ -2,8 +2,8 @@
 {# RA93, 20 Dec 2026 - add a document, or the renewed one, from a photo of its data page. Claude reads the photo only when "Read the details" is tapped (Demetri: "AI reads it"); every field is checked before saving, and the photo is kept as the scanned copy only if the form is saved. #}
 {% block title %}{% if d %}Renewed {{ d.get_document_type_display|lower }}{% else %}Add a document{% endif %} - Passports{% endblock %}
 {% block lead %}<a class="p-iconbtn bare" href="{% if d %}{% url 'hub:passport' d.pk %}{% else %}{% url 'hub:passports' %}{% endif %}" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='back' %}</svg></a>{% endblock %}
-{% block heading %}{% if d %}The renewed {{ d.get_document_type_display|lower }}{% else %}Add a document{% endif %}{% endblock %}
-{% block sub %}{% if d %}{{ d.holder.name|default:d.holder_name }} &middot; replaces the one expiring {{ d.expiry_date|date:"j M Y"|default:"&ndash;" }}{% else %}From a photo of its data page{% endif %}{% endblock %}
+{% block heading %}{% if scan_only %}{% if d.document_file %}Replace the scan{% else %}Add a scan{% endif %}{% elif d %}The renewed {{ d.get_document_type_display|lower }}{% else %}Add a document{% endif %}{% endblock %}
+{% block sub %}{% if scan_only %}{{ d.holder.name|default:d.holder_name }}&rsquo;s {{ d.get_document_type_display|lower }} &middot; the details stay as they are{% elif d %}{{ d.holder.name|default:d.holder_name }} &middot; replaces the one expiring {{ d.expiry_date|date:"j M Y"|default:"&ndash;" }}{% else %}From a photo of its data page{% endif %}{% endblock %}
 {% block style %}
 .shot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 150px; border: 2px dashed #C9D3E3; border-radius: 12px; background: var(--acc-soft); color: var(--acc); text-align: center; padding: 14px; cursor: pointer; font-weight: 600; font-size: 15px; }
 .shot img { max-width: 100%; max-height: 220px; border-radius: 8px; display: block; }
@@ -46,11 +46,11 @@
     </div>
     <p class="note" style="margin: 6px 0 0">Drag the corners to crop. <strong>Read the details</strong> also fits the frame to the document and turns it upright &ndash; adjust if needed.</p>
   </div>
-  <button type="button" class="p-btn" data-read disabled style="margin-top: 10px">Read the details</button>
+  <button type="button" class="p-btn{% if scan_only %} outline{% endif %}" data-read disabled style="margin-top: 10px">{% if scan_only %}Auto-fit to the document{% else %}Read the details{% endif %}</button>
   <div data-status role="status" aria-live="polite"></div>
-  <p class="note">Claude reads the photo once to fill the form in &ndash; check every field before saving. The photo is kept as the scanned copy only when you save. You can also just type the details.</p>
+  {% if scan_only %}<p class="note">Crop and turn it by hand, or tap Auto-fit and Claude finds the document&rsquo;s edges. It replaces the scan only when you save.</p>{% else %}<p class="note">Claude reads the photo once to fill the form in &ndash; check every field before saving. The photo is kept as the scanned copy only when you save. You can also just type the details.</p>{% endif %}
 </div>
-<div class="p-card">
+{% if not scan_only %}<div class="p-card">
   <label class="f" data-f="member"><span>Whose document</span><select name="member" required><option value="">Choose&hellip;</option>{% for m in members %}<option value="{{ m.pk }}"{% if v.member|stringformat:"s" == m.pk|stringformat:"s" %} selected{% endif %}>{{ m.name }}</option>{% endfor %}</select></label>
   <label class="f" data-f="document_type"><span>Kind</span><select name="document_type">{% for k, n in kinds %}<option value="{{ k }}"{% if v.document_type == k %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
   <label class="f" data-f="document_number"><span>Document number</span><input name="document_number" value="{{ v.document_number }}" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
@@ -61,8 +61,9 @@
   </div>
   <label class="f" style="margin-bottom: 2px"><span>Reminder</span><select name="remind_months"><option value="">6 months before (usual)</option>{% for m, n in remind_choices %}<option value="{{ m }}"{% if v.remind_months|stringformat:"s" == m|stringformat:"s" %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
 </div>
-<button type="submit" class="p-btn" style="margin-top: 12px" data-save>{% if d %}Save the renewed {{ d.get_document_type_display|lower }}{% else %}Save the document{% endif %}</button>
-{% if d %}<p class="note">This updates the record in place: the new number and dates, back to Active, and the new photo as the scan.</p>{% endif %}
+{% endif %}
+<button type="submit" class="p-btn" style="margin-top: 12px" data-save>{% if scan_only %}Save the new scan{% elif d %}Save the renewed {{ d.get_document_type_display|lower }}{% else %}Save the document{% endif %}</button>
+{% if d and not scan_only %}<p class="note">This updates the record in place: the new number and dates, back to Active, and the new photo as the scan.</p>{% endif %}
 </form>
 {% endblock %}
 {% block tabs %}{% include 'hub/passports/_tabs.html' %}{% endblock %}
@@ -191,6 +192,7 @@
           el.addEventListener('input', function () { box.classList.remove('read'); }, {once: true});
           el.addEventListener('change', function () { box.classList.remove('read'); }, {once: true});
         });
+        if (!n && j.box) { tell('Fitted to the document \u2013 adjust if needed, then save.'); return; }
         tell(n ? 'Filled in ' + n + ' field' + (n === 1 ? '' : 's') + (j.box ? ' and fitted the photo' : '') + ' \u2013 check them, then save.' : 'Nothing could be read - type the details.', !n);
       })
       .catch(function () { tell('It could not be read - type the details.', true); })

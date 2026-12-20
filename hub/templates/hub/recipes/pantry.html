@@ -1,0 +1,21 @@
+{% extends 'hub/_phone_base.html' %}
+{# RA98, 20 Dec 2026 - Recipes: my pantry staples - the same list as the computer's Pantry staples. They count as there in What can I make?, show "in pantry" on recipes and on the shopping list. #}
+{% block title %}My pantry - Recipes{% endblock %}
+{% block lead %}<a class="p-iconbtn bare" href="{% url 'hub:recipe_fridge' %}" aria-label="Back to What can I make?"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='back' %}</svg></a>{% endblock %}
+{% block heading %}My pantry{% endblock %}
+{% block sub %}{{ count }} staple{{ count|pluralize }} you always have{% endblock %}
+{% block style %}{% include 'hub/recipes/_style.html' %}
+.pi { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; border-bottom: 1px solid var(--line); font-size: 15px; }
+.pi:last-child { border-bottom: 0; }
+.pi button { width: 40px; height: 40px; border: 0; background: none; color: var(--soft); display: flex; align-items: center; justify-content: center; }
+{% endblock %}
+{% block main %}
+{% if seeded %}<div class="p-card" style="font-size: 14px">Your pantry starts with {{ seeded }} everyday staples &ndash; take off what you don&rsquo;t keep, add what you do.</div>{% endif %}
+{% include 'hub/recipes/_ingfind.html' with placeholder='Add a staple, e.g. rice' %}
+{% for cat, items in groups %}
+<h2 class="p-h2">{{ cat }}</h2>
+<div class="p-card" style="padding: 0 6px 0 16px">{% for i in items %}<form method="post" class="pi">{% csrf_token %}<input type="hidden" name="action" value="remove"><input type="hidden" name="id" value="{{ i.ingredient_id }}"><span>{{ i.name }}</span><button type="submit" aria-label="Take {{ i.name }} out of the pantry"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">{% include 'hub/_icon.html' with name='x' %}</svg></button></form>{% endfor %}</div>
+{% endfor %}
+<p class="note">The same list as Recipes &rarr; What Can I Make? &rarr; Pantry staples on the computer. Pantry items count as there in What can I make?, and are marked <em>in pantry</em> on recipes and the shopping list.</p>
+{% endblock %}
+{% block tabs %}{% include 'hub/recipes/_tabs.html' %}{% endblock %}

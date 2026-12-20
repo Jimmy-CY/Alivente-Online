@@ -1,0 +1,18 @@
+{# RA98 - type an ingredient, pick it from the list (fridge and pantry). Posts action=add&id=<ingredient> to the page. #}
+<form method="post" class="ingfind" data-ingfind>{% csrf_token %}<input type="hidden" name="action" value="add"><input type="hidden" name="id" data-ing-id>{% if a %}<input type="hidden" name="a" value="{{ a }}">{% endif %}
+  <label class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">{% include 'hub/_icon.html' with name='search' %}</svg><input type="search" placeholder="{{ placeholder }}" aria-label="{{ placeholder }}" autocomplete="off" data-ing-q></label>
+  <div class="sugg" data-ing-list role="listbox"></div>
+</form>
+<script>
+(function () {
+  var f = document.querySelector('[data-ingfind]'), q = f.querySelector('[data-ing-q]'), list = f.querySelector('[data-ing-list]'), t;
+  q.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () {
+    var v = q.value.trim(); if (v.length < 2) { list.innerHTML = ''; return; }
+    fetch('{% url "hub:recipe_ingredients" %}?q=' + encodeURIComponent(v), {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+      list.innerHTML = '';
+      j.items.forEach(function (it) { var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'option'); b.textContent = it.name; b.addEventListener('click', function () { f.querySelector('[data-ing-id]').value = it.id; f.submit(); }); list.appendChild(b); });
+      if (!j.items.length) { list.innerHTML = '<p class="p-sub" style="margin: 6px 4px">No ingredient by that name.</p>'; }
+    });
+  }, 250); });
+})();
+</script>
