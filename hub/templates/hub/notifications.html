@@ -73,15 +73,15 @@ h1 { margin: 2px 0 0; font-size: 26px; line-height: 32px; }
     </div>
   </div>
   <div class="n-card list" aria-label="Which parts may notify this phone">
-    {% for key, name, perm, what in parts %}
+    {% for p in parts %}
     <div class="n-row">
-      <span class="n-ic" style="background: {% if key == 'study' %}#0F7480{% elif key == 'wellness' %}#4E7A5E{% else %}{{ shell }}{% endif %}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% if key == 'study' %}{% include 'hub/_icon.html' with name='study' %}{% else %}{% include 'hub/_icon.html' with name='leaf' %}{% endif %}</svg></span>
-      <span class="n-txt"><span class="n-name" id="n-{{ key }}">{{ name }}</span><span class="n-what">{{ what }}</span></span>
-      <button type="button" class="n-sw" role="switch" aria-checked="false" aria-labelledby="n-{{ key }}" data-n-part="{{ key }}" disabled></button>
+      <span class="n-ic" style="background: {{ p.colour }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name=p.icon %}</svg></span>
+      <span class="n-txt"><span class="n-name" id="n-{{ p.key }}">{{ p.name }}</span><span class="n-what">{{ p.what }}</span></span>
+      <button type="button" class="n-sw" role="switch" aria-checked="false" aria-labelledby="n-{{ p.key }}" data-n-part="{{ p.key }}" disabled></button>
     </div>
     {% endfor %}
   </div>
-  <p class="n-note">A part switched off sends nothing to this phone. Each part&rsquo;s own settings still choose <em>when</em> &ndash; Study: how long before each item; Wellness: the time of each reminder. On an iPhone, notifications work in the Alivente app on the home screen, not in Safari.</p>
+  <p class="n-note">A part switched off sends nothing to this phone. Each part&rsquo;s own settings still choose <em>when</em> &ndash; Study: how long before each item; Wellness: the time of each reminder; Passports: each document&rsquo;s own reminder (6, 9 or 12 months before). On an iPhone, notifications work in the Alivente app on the home screen, not in Safari.</p>
   <div data-n-on hidden><button type="button" class="n-link" data-n-stop>Stop notifications on this phone</button></div>
   {% endif %}
 

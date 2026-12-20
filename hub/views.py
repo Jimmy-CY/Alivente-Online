@@ -25,7 +25,7 @@ from django.utils import timezone
 
 from . import parts as P
 
-SW_VERSION = 'ra91-1'
+SW_VERSION = 'ra92-1'
 SHELL = '#0F5F6B'
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets')
 ASSET_TYPES = {
@@ -95,6 +95,8 @@ const OFFLINE = '<!doctype html><meta charset="utf-8"><meta name="viewport" cont
   + '<div><h1 style="font-size:22px;margin:0 0 8px">No signal</h1><p style="margin:0 0 16px;color:#5B6573">This page has not been opened on this phone yet.<br>Pages you have opened can be read without a signal.</p>'
   + '<a href="/app/" style="color:#0F5F6B;font-weight:600">Back to Alivente</a></div>';
 
+// RA92 - a passport scan (and its number) is never kept on the phone.
+const NEVER = ['/scan/', '/number/'];
 const inApp = (p) => APP.some((a) => p.startsWith(a));
 const isFile = (p) => FILE_PATHS.some((a) => p.startsWith(a));
 
@@ -128,6 +130,7 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
     if (!inApp(url.pathname)) return;               // the rest of the site: untouched
+    if (NEVER.some((n) => url.pathname.includes(n))) return;   // scans: never kept
     e.respondWith(fetch(req).then((res) => {
       if (res.ok && !res.redirected) {
         const copy = res.clone();
@@ -181,7 +184,8 @@ from .models import AppDevice
 
 @login_required
 def notifications(request):
-    parts = N.parts_for(request.user)
+    parts = [{'key': k, 'name': n, 'what': w, 'icon': N.LOOK[k][0],
+              'colour': N.LOOK[k][1]} for k, n, _p, w in N.parts_for(request.user)]
     return render(request, 'hub/notifications.html', {
         'parts': parts, 'shell': SHELL,
         'ready': WP.configured(),

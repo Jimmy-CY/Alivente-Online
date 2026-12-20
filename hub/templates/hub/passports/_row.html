@@ -1,0 +1,5 @@
+{# RA92 - one document in a list. #}<a class="p-row" href="{% url 'hub:passport' r.d.pk %}">
+  <span class="p-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='doc' %}</svg></span>
+  <span class="p-txt"><span class="p-name">{% if with_holder %}{{ r.holder }} &middot; {% endif %}{{ r.kind }}</span><span class="p-sub">{{ r.d.country_of_issue }}{% if r.d.expiry_date %} &middot; {% if r.left < 0 %}expired{% else %}expires{% endif %} {{ r.d.expiry_date|date:"j M Y" }}{% endif %}</span></span>
+  <span class="p-chip {{ r.colour }}">{{ r.words }}</span>
+</a>

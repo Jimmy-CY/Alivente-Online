@@ -1,0 +1,28 @@
+{% extends 'hub/_phone_base.html' %}
+{# RA92, 20 Dec 2026 - Passports: the family's documents by person, the most urgent renewal on top (design canvas: Passports - documents). #}
+{% block title %}Passports - Alivente{% endblock %}
+{% block heading %}Passports{% endblock %}
+{% block sub %}{{ total }} document{{ total|pluralize }}{% if due_count %} &middot; {{ due_count }} need{{ due_count|pluralize:"s," }} renewing{% endif %}{% endblock %}
+{% block main %}
+{% if first %}
+<div class="p-card warn" style="display: flex; gap: 12px; align-items: flex-start">
+  <span class="p-ic" style="background: var(--amber-bg); color: var(--amber)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='clock' %}</svg></span>
+  <span style="flex: 1">
+    <strong style="display: block; font-size: 15px; line-height: 20px">Renew {{ first.holder }}&rsquo;s {{ first.kind|lower }}</strong>
+    <span class="p-sub">{% if first.left < 0 %}Expired {{ first.d.expiry_date|date:"j M Y" }}.{% else %}Expires {{ first.d.expiry_date|date:"j M Y" }} &middot; in {{ first.left }} day{{ first.left|pluralize }}.{% if first.d.document_type == 'passport' %} Many countries want 6 months left.{% endif %}{% endif %}</span>
+    {% if can_edit %}<form method="post" action="{% url 'hub:passport_status' first.d.pk %}" style="margin: 4px 0 0">{% csrf_token %}<input type="hidden" name="to" value="renewal"><input type="hidden" name="next" value="{% url 'hub:passports' %}"><button type="submit" class="p-link">Mark as applied for renewal</button></form>{% endif %}
+  </span>
+</div>
+{% endif %}
+{% for name, docs in people %}
+<h2 class="p-h2">{{ name }}</h2>
+<div class="p-card list">{% for r in docs %}{% include 'hub/passports/_row.html' %}{% endfor %}</div>
+{% empty %}
+<div class="p-card">No documents yet. Add them under Personal &rarr; Passports on the computer, and they appear here.</div>
+{% endfor %}
+{% if inactive %}
+<details class="p-card" style="padding: 12px 16px"><summary style="cursor: pointer; font-weight: 600; min-height: 28px">Inactive ({{ inactive|length }})</summary>
+<div style="margin-top: 4px">{% for r in inactive %}{% include 'hub/passports/_row.html' with with_holder=1 %}{% endfor %}</div></details>
+{% endif %}
+{% endblock %}
+{% block tabs %}{% include 'hub/passports/_tabs.html' %}{% endblock %}

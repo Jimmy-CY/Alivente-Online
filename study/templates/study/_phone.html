@@ -17,17 +17,33 @@
       }
     }).catch(function () { /* the site still works without it */ });
   }
-  // RA90, 20 Dec 2026 - inside an installed app, a grid left of the page's
-  // title goes back to the Alivente home screen.
-  if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) {
-    var h = document.querySelector('.page-title-h2');
-    if (h && !document.querySelector('.sp-apps')) {
-      var a = document.createElement('a');
-      a.className = 'sp-apps'; a.href = '/app/'; a.setAttribute('aria-label', 'All Alivente apps');
-      a.innerHTML = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>';
-      h.classList.add('sp-has-apps'); h.insertBefore(a, h.firstChild);
+  // RA90, 20 Dec 2026 - a grid left of the page's title goes back to the
+  // Alivente home screen. RA92 (Demetri, 20 Dec: "The Back button on the
+  // Study Planner app should take me back to the Alivente app") - on any
+  // phone, not only when the page says it is installed, and the List's
+  // Back (to Personal on the computer) goes to the Alivente app too.
+  // RA92 - after the page is read: this script sits above the title and
+  // the buttons, so they do not exist yet when it first runs (why the
+  // RA90 grid never showed).
+  function forPhone() {
+    var phone = window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches ||
+                                      window.matchMedia('(max-width: 768px)').matches);
+    if (phone) {
+      document.querySelectorAll('a.action-back[href="{% url 'personal_page' %}"]').forEach(function (b) {
+        b.href = '/app/'; b.setAttribute('aria-label', 'Back to the Alivente app');
+      });
+    }
+    if (phone) {
+      var h = document.querySelector('.page-title-h2');
+      if (h && !document.querySelector('.sp-apps')) {
+        var a = document.createElement('a');
+        a.className = 'sp-apps'; a.href = '/app/'; a.setAttribute('aria-label', 'All Alivente apps');
+        a.innerHTML = '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>';
+        h.classList.add('sp-has-apps'); h.insertBefore(a, h.firstChild);
+      }
     }
   }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', forPhone); } else { forPhone(); }
   var bar = document.querySelector('[data-sp-offline]');
   function net() { if (bar) { bar.hidden = navigator.onLine; } }
   window.addEventListener('online', net); window.addEventListener('offline', net); net();

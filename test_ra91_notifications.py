@@ -165,7 +165,7 @@ class Page(TestCase):
             'endpoint': 'http://x', 'keys': {}}}).status_code, 400)
         self._post('subscribe', {'subscription': _sub(1)})
         self.assertEqual(self._post('part', {
-            'endpoint': _sub(1)['endpoint'], 'part': 'passports',
+            'endpoint': _sub(1)['endpoint'], 'part': 'recipes',
             'on': False}).status_code, 400)
 
     def test_switches_on_someone_elses_phone_are_refused(self):

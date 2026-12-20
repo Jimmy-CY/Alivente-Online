@@ -1,5 +1,6 @@
 from django.urls import path
 
+from . import passports as PS
 from . import views
 
 app_name = 'hub'
@@ -16,4 +17,11 @@ urlpatterns = [
     path('push/part/', views.push_part, name='push_part'),
     path('push/forget/', views.push_forget, name='push_forget'),
     path('push/test/', views.push_test, name='push_test'),
+    # RA92 - Passports on the phone
+    path('passports/', PS.documents, name='passports'),
+    path('passports/renewals/', PS.renewals, name='passport_renewals'),
+    path('passports/<int:pk>/', PS.document, name='passport'),
+    path('passports/<int:pk>/number/', PS.number, name='passport_number'),
+    path('passports/<int:pk>/scan/', PS.scan, name='passport_scan'),
+    path('passports/<int:pk>/status/', PS.set_status, name='passport_status'),
 ]

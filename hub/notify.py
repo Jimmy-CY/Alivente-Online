@@ -21,7 +21,13 @@ PARTS = [
      'Before lectures and sessions; the morning note'),
     ('wellness', 'Wellness', 'auth.can_access_wellness',
      'Habit, workout and journal reminders'),
+    # RA92, 20 Dec 2026
+    ('passports', 'Passports', 'auth.can_access_passports',
+     'When a document is due for renewal'),
 ]
+# How each part looks on the Notifications page: icon, colour.
+LOOK = {'study': ('study', '#0F7480'), 'wellness': ('leaf', '#4E7A5E'),
+        'passports': ('doc', '#2C4A7C')}
 NAMES = {p[0]: p[1] for p in PARTS}
 
 

@@ -1,0 +1,17 @@
+{% extends 'hub/_phone_base.html' %}
+{# RA92, 20 Dec 2026 - Passports: what expires in the next three years, soonest first (design canvas: Passports - renewals). #}
+{% block title %}Renewals - Passports{% endblock %}
+{% block heading %}Renewals{% endblock %}
+{% block sub %}What expires in the next three years{% endblock %}
+{% block main %}
+<h2 class="p-h2">Act now</h2>
+{% if now %}<div class="p-card list">{% for r in now %}{% include 'hub/passports/_row.html' with with_holder=1 %}{% endfor %}</div>
+{% else %}<div class="p-card p-sub" style="font-size: 14.5px">Nothing to renew now.</div>{% endif %}
+<h2 class="p-h2">Applied for</h2>
+{% if applied %}<div class="p-card list">{% for r in applied %}{% include 'hub/passports/_row.html' with with_holder=1 %}{% endfor %}</div>
+{% else %}<div class="p-card p-sub" style="font-size: 14.5px; line-height: 21px">Nothing waiting. When you apply, mark it on the document and its reminders stop until the new one is added.</div>{% endif %}
+<h2 class="p-h2">Coming up</h2>
+{% if later %}<div class="p-card list">{% for r in later %}{% include 'hub/passports/_row.html' with with_holder=1 %}{% endfor %}</div>
+{% else %}<div class="p-card p-sub" style="font-size: 14.5px">Nothing else expires in the next three years.</div>{% endif %}
+{% endblock %}
+{% block tabs %}{% include 'hub/passports/_tabs.html' %}{% endblock %}

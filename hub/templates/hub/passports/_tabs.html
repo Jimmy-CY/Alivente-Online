@@ -1,0 +1,5 @@
+{# RA92 - Passports' tab bar. Add arrives with RA93 (from a photo); until then documents are added on the computer. #}
+<nav class="p-tabs" aria-label="Passports"><div class="p-tabs-in">
+  <a href="{% url 'hub:passports' %}"{% if tab == 'documents' %} aria-current="page"{% endif %}><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='doc' %}</svg><span>Documents</span></a>
+  <a href="{% url 'hub:passport_renewals' %}"{% if tab == 'renewals' %} aria-current="page"{% endif %}><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='refresh' %}</svg><span>Renewals</span></a>
+</div></nav>

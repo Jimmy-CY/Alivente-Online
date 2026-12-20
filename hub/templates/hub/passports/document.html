@@ -1,0 +1,57 @@
+{% extends 'hub/_phone_base.html' %}
+{# RA92, 20 Dec 2026 - Passports: one document (design canvas: Passports - one document). The full number and the scan are fetched only when asked for, and never kept on the phone. #}
+{% block title %}{{ d.get_document_type_display }} - Passports{% endblock %}
+{% block lead %}<a class="p-iconbtn bare" href="{% url 'hub:passports' %}" aria-label="Back to the documents"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='back' %}</svg></a>{% endblock %}
+{% block heading %}{{ d.get_document_type_display }}{% endblock %}
+{% block sub %}{{ holder }}{% endblock %}
+{% block style %}
+.ring { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; }
+.ring-in { width: 50px; height: 50px; border-radius: 50%; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+{% endblock %}
+{% block main %}
+<div class="p-card" style="display: flex; align-items: center; gap: 14px">
+  {% if left is not None and d.status == 'active' %}
+  <div class="ring" style="background: conic-gradient(var(--{{ colour }}) 0 {{ pct }}%, var(--line) {{ pct }}% 100%)" aria-hidden="true"><div class="ring-in"><strong style="font-size: 17px; line-height: 18px">{% if left < 0 %}0{% else %}{{ left }}{% endif %}</strong><span style="font-size: 10.5px; color: var(--soft)">days</span></div></div>
+  {% endif %}
+  <div><strong style="display: block; font-size: 16px; line-height: 22px">{% if d.status == 'renewal' %}Applied for renewal{% elif d.status == 'inactive' %}Inactive{% elif left is None %}No expiry date{% elif left < 0 %}Expired{% elif due %}Renew soon{% else %}Valid{% endif %}</strong>
+  <span class="p-sub" style="font-size: 13.5px; line-height: 19px">{% if d.expiry_date %}{% if left < 0 %}Expired{% else %}Expires{% endif %} {{ d.expiry_date|date:"j M Y" }}.{% endif %} Reminder {{ remind }}.</span></div>
+</div>
+<div class="p-card list">
+  <div class="p-kv"><span>Number</span><strong><span data-num>{{ masked }}</span> <button type="button" class="p-link" data-show style="min-height: 28px; padding: 0 0 0 6px; font-size: 13px">Show</button></strong></div>
+  <div class="p-kv"><span>Country of issue</span><strong>{{ d.country_of_issue|default:"&ndash;" }}</strong></div>
+  <div class="p-kv"><span>Issued</span><strong>{{ d.date_of_issue|date:"j M Y"|default:"&ndash;" }}</strong></div>
+  <div class="p-kv"><span>Expires</span><strong>{{ d.expiry_date|date:"j M Y"|default:"&ndash;" }}</strong></div>
+  <div class="p-kv"><span>Status</span><strong>{{ d.get_status_display }}</strong></div>
+</div>
+<div class="p-card" style="display: flex; align-items: center; gap: 12px">
+  <span class="p-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='lock' %}</svg></span>
+  <span class="p-txt"><span class="p-name">Scanned copy</span><span class="p-sub">{% if d.document_file %}Opens online only &middot; never kept on the phone{% else %}None yet &ndash; add it on the computer{% endif %}</span></span>
+  {% if d.document_file %}<a class="p-link" href="{% url 'hub:passport_scan' d.pk %}" target="_blank" rel="noopener" data-scan>View</a>{% endif %}
+</div>
+{% if can_edit %}
+<form method="post" action="{% url 'hub:passport_status' d.pk %}" style="margin-top: 2px">{% csrf_token %}
+  {% if d.status == 'active' %}<input type="hidden" name="to" value="renewal"><button type="submit" class="p-btn"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='refresh' %}</svg>Applied for renewal</button>
+  {% elif d.status == 'renewal' %}<input type="hidden" name="to" value="active"><button type="submit" class="p-btn outline">Not applied after all &ndash; back to active</button>{% endif %}
+</form>
+{% if d.status == 'renewal' %}<p class="p-sub" style="margin: 0 4px">When the new one arrives, add it under Personal &rarr; Passports on the computer and mark this one Inactive.</p>{% endif %}
+{% endif %}
+{% endblock %}
+{% block tabs %}{% include 'hub/passports/_tabs.html' %}{% endblock %}
+{% block script %}
+<script>
+(function () {
+  var b = document.querySelector('[data-show]'), n = document.querySelector('[data-num]'), shown = false, masked = n ? n.textContent : '';
+  if (!b || !n) { return; }
+  b.addEventListener('click', function () {
+    if (shown) { n.textContent = masked; b.textContent = 'Show'; shown = false; return; }
+    if (!navigator.onLine) { n.textContent = 'Needs a signal'; return; }
+    fetch('{% url "hub:passport_number" d.pk %}', {credentials: 'same-origin', cache: 'no-store'})
+      .then(function (r) { return r.json(); })
+      .then(function (j) { n.textContent = j.number; b.textContent = 'Hide'; shown = true; })
+      .catch(function () { n.textContent = 'Needs a signal'; });
+  });
+  var s = document.querySelector('[data-scan]');
+  if (s) { s.addEventListener('click', function (e) { if (!navigator.onLine) { e.preventDefault(); s.textContent = 'Needs a signal'; } }); }
+})();
+</script>
+{% endblock %}

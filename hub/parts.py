@@ -22,6 +22,9 @@ PARTS = [
      'leaf', '#4E7A5E', 'Habits, journal and workouts'),
     ('travel', 'Travel', 'auth.can_access_travel', '/travel/m/',
      'plane', '#0369A1', 'Trips, bookings and passes'),
+    # RA92, 20 Dec 2026
+    ('passports', 'Passports', 'auth.can_access_passports', '/app/passports/',
+     'doc', '#2C4A7C', 'Documents and renewals'),
 ]
 
 
@@ -82,8 +85,20 @@ def _travel_line(user):
     return '%s in %d days' % (t.name, days)
 
 
+def _passports_line(user):
+    from . import passports as PS
+    due = PS.needing(user)
+    if not due:
+        return 'All up to date'
+    if len(due) == 1:
+        r = due[0]
+        return '%s%s to renew' % (r['holder'] + '\u2019s ' if r['holder'] else '',
+                                  r['kind'].lower())
+    return '%d to renew' % len(due)
+
+
 LINES = {'study': _study_line, 'wellness': _wellness_line,
-         'travel': _travel_line}
+         'travel': _travel_line, 'passports': _passports_line}
 
 
 def tiles(user):
