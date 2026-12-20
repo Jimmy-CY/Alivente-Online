@@ -1,0 +1,32 @@
+{% extends 'hub/_phone_base.html' %}
+{# RA96, 20 Dec 2026 - Recipes: find (design canvas: Recipes - find). Search by name or ingredient, quick filters, today's meal from the plan, favourites, cooked lately. #}
+{% block title %}Recipes - Alivente{% endblock %}
+{% block right %}<a class="p-iconbtn" href="{% url 'hub:recipe_favourites' %}" aria-label="Favourites"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='heart' %}</svg></a>{% endblock %}
+{% block heading %}Recipes{% endblock %}
+{% block sub %}What shall we cook?{% endblock %}
+{% block style %}{% include 'hub/recipes/_style.html' %}{% endblock %}
+{% block main %}
+<form method="get" role="search"><label class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">{% include 'hub/_icon.html' with name='search' %}</svg><input type="search" name="q" value="{{ q }}" placeholder="Search {{ total }} recipes or an ingredient" aria-label="Search recipes" enterkeyhint="search">{% if f %}<input type="hidden" name="f" value="{{ f }}">{% endif %}</label></form>
+<nav class="chips" aria-label="Quick filters">{% for k, n in chips %}<a href="?{% if f != k %}f={{ k }}{% endif %}{% if q %}&amp;q={{ q|urlencode }}{% endif %}"{% if f == k %} aria-current="true"{% endif %}>{{ n }}</a>{% endfor %}<a href="?all=1"{% if every and not f and not q %} aria-current="true"{% endif %}>All A&ndash;Z</a></nav>
+{% if results is not None %}
+<h2 class="p-h2">{{ results|length }} recipe{{ results|length|pluralize }}</h2>
+{% if results %}<div class="p-card list">{% for r in results %}{% include 'hub/recipes/_row.html' %}{% endfor %}</div>
+{% else %}<div class="p-card">Nothing matches{% if q %} &ldquo;{{ q }}&rdquo;{% endif %}. Try one word, or an ingredient.</div>{% endif %}
+{% else %}
+{% if tonight %}
+<div class="p-card" style="display: flex; gap: 12px">
+  <span class="thumb" style="width: 96px; height: 96px; border-radius: 10px">{% if tonight.recipe.photo_url %}<img src="{{ tonight.recipe.photo_url }}" alt="">{% else %}<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">{% include 'hub/_icon.html' with name='book' %}</svg>{% endif %}</span>
+  <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--acc)">Today &middot; on the plan</span>
+  <strong style="display: block; margin-top: 2px; font-size: 17px; line-height: 22px">{{ tonight.recipe.recipe_name }}</strong>
+  <span class="p-sub">{{ tonight.recipe.get_total_time_display }}{% if tonight.servings %} &middot; serves {{ tonight.servings }}{% endif %}</span>
+  <a class="p-btn" href="{% url 'hub:recipe_cook' tonight.recipe.recipe_id %}{% if tonight.servings %}?s={{ tonight.servings }}{% endif %}" style="margin-top: 8px; min-height: 42px"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{% include 'hub/_icon.html' with name='play' %}</svg>Start cooking</a></span>
+</div>
+{% endif %}
+{% if favs %}<h2 class="p-h2">Favourites</h2>
+<div class="minis">{% for r in favs %}<a class="mini" href="{% url 'hub:recipe' r.recipe_id %}"><span class="thumb">{% if r.photo_url %}<img src="{{ r.photo_url }}" alt="" loading="lazy">{% else %}<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">{% include 'hub/_icon.html' with name='book' %}</svg>{% endif %}</span><span class="t"><span class="p-name" style="font-size: 14px; line-height: 18px">{{ r.recipe_name }}</span><span class="p-sub" style="font-size: 12.5px">{{ r.get_total_time_display }}</span></span></a>{% endfor %}</div>{% endif %}
+{% if lately %}<h2 class="p-h2">Cooked lately</h2>
+<div class="p-card list">{% for x in lately %}{% with r=x.r %}{% include 'hub/recipes/_row.html' with sub=x.sub chip=x.last|date:"j M" %}{% endwith %}{% endfor %}</div>{% endif %}
+{% if not tonight and not favs and not lately %}<div class="p-card">Search above, pick a quick filter, or tap <strong>All A&ndash;Z</strong>. Tap the heart on a recipe to keep it in Favourites.</div>{% endif %}
+{% endif %}
+{% endblock %}
+{% block tabs %}{% include 'hub/recipes/_tabs.html' %}{% endblock %}

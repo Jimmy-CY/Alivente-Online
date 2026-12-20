@@ -28,6 +28,9 @@ PARTS = [
     # RA94, 20 Dec 2026
     ('celebrations', 'Celebrations', 'auth.can_access_celebrations',
      '/app/celebrations/', 'gift', '#9A2C66', 'Birthdays, name days and gifts'),
+    # RA96, 20 Dec 2026
+    ('recipes', 'Recipes', 'auth.can_access_recipes', '/app/recipes/',
+     'book', '#A8492A', 'What shall we cook?'),
 ]
 
 
@@ -110,7 +113,15 @@ def _celebrations_line(user):
     return '%s\u2019s %s %s' % (r['c'].name, kind, CS.in_words(r['left']))
 
 
-LINES = {'study': _study_line, 'wellness': _wellness_line,
+def _recipes_line(user):
+    from . import recipes as RS
+    t = RS.tonight(user)
+    if t:
+        return 'Today: %s' % t[-1].recipe.recipe_name
+    return 'What shall we cook?'
+
+
+LINES = {'recipes': _recipes_line, 'study': _study_line, 'wellness': _wellness_line,
          'travel': _travel_line, 'passports': _passports_line,
          'celebrations': _celebrations_line}
 

@@ -1,0 +1,11 @@
+{% extends 'hub/_phone_base.html' %}
+{# RA96, 20 Dec 2026 - Recipes: your favourites, A to Z. #}
+{% block title %}Favourites - Recipes{% endblock %}
+{% block heading %}Favourites{% endblock %}
+{% block sub %}{{ favs|length }} recipe{{ favs|length|pluralize }}{% endblock %}
+{% block style %}{% include 'hub/recipes/_style.html' %}{% endblock %}
+{% block main %}
+{% if favs %}<div class="p-card list">{% for r in favs %}{% include 'hub/recipes/_row.html' %}{% endfor %}</div>
+{% else %}<div class="p-card">No favourites yet. Tap the heart on a recipe to keep it here.</div>{% endif %}
+{% endblock %}
+{% block tabs %}{% include 'hub/recipes/_tabs.html' %}{% endblock %}

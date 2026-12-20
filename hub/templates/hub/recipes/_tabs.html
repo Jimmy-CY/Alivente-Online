@@ -1,0 +1,5 @@
+{# RA96 - Recipes' tab bar. Plan and Shopping join in RA97; What can I make? and Add in RA98. #}
+<nav class="p-tabs" aria-label="Recipes"><div class="p-tabs-in">
+  <a href="{% url 'hub:recipes' %}"{% if tab == 'recipes' %} aria-current="page"{% endif %}><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='book' %}</svg><span>Recipes</span></a>
+  <a href="{% url 'hub:recipe_favourites' %}"{% if tab == 'favourites' %} aria-current="page"{% endif %}><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='heart' %}</svg><span>Favourites</span></a>
+</div></nav>

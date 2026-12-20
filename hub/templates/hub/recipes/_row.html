@@ -1,0 +1,5 @@
+{# RA96 - one recipe in a list. #}<a class="p-row" href="{% url 'hub:recipe' r.recipe_id %}">
+  <span class="thumb">{% if r.photo_url %}<img src="{{ r.photo_url }}" alt="" loading="lazy">{% else %}<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='book' %}</svg>{% endif %}</span>
+  <span class="p-txt"><span class="p-name">{{ r.recipe_name }}</span><span class="p-sub">{% firstof sub r.get_total_time_display %}{% if r.servings %} &middot; serves {{ r.servings }}{% endif %}{% if r.is_vegetarian %} &middot; vegetarian{% endif %}</span></span>
+  {% if chip %}<span class="p-chip grey">{{ chip }}</span>{% endif %}
+</a>

@@ -24,7 +24,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from pages.models import Passport
+from pages import passport_holder as PH
+from pages.models import HouseholdMember, Passport
 from pages.workspace import ensure_workspace
 
 ACCENT, SOFT = '#2C4A7C', '#E8EEF7'
@@ -36,8 +37,29 @@ def window(d):
     return Passport.REMIND_DAYS.get(d.remind_months, Passport.REMIND_DAYS[None])
 
 
+_SEEN = {}
+
+
 def holder(d):
-    return (d.holder.name if d.holder_id and d.holder else d.holder_name) or 'Someone'
+    """Whose document, as the phone groups it: the household member.
+
+    RA96 - Demetri, 20 Dec: "why has it added the renewed passport to
+    Demetri and not included it in the rest" and "One must only be able to
+    add a document for a person in our list of Angy, Alexandra, Demetri and
+    Erene". A document linked to its member shows under the member; one
+    not linked yet is matched by the rule the link itself uses
+    (pages.passport_holder: exact, folded, then the ALIASES Demetri wrote
+    down - "demetri manias" is Demetri); only a name matching nobody shows
+    as typed.
+    """
+    if d.holder_id and d.holder:
+        return d.holder.name
+    key = (d.workspace_id, d.holder_name)
+    if key not in _SEEN:
+        ms = list(HouseholdMember.objects.filter(workspace_id=d.workspace_id, is_active=True))
+        m = match_read(d.holder_name, ms)
+        _SEEN[key] = m.name if m else ''
+    return _SEEN[key] or d.holder_name or 'Someone'
 
 
 def state(d, today):
@@ -63,6 +85,7 @@ def masked(number):
 
 
 def rows(user, today=None):
+    _SEEN.clear()
     today = today or timezone.localdate()
     out = []
     for d in Passport.objects.for_user(user).select_related('holder'):
@@ -193,19 +216,56 @@ def set_status(request, pk):
 # details" is tapped, and fills the form in to be checked. Saving keeps the
 # photo as the scanned copy, exactly as a scan added on the computer.
 # ---------------------------------------------------------------------------
-from pages import passport_holder as PH          # noqa: E402
-
 from . import passport_photo as PP               # noqa: E402
 
 BIGGEST = 12 * 1024 * 1024
 SCAN_TYPES = ('image/', 'application/pdf')
-FIELDS = ('holder_name', 'document_type', 'document_number',
+FIELDS = ('member', 'document_type', 'document_number',
           'country_of_issue', 'date_of_issue', 'expiry_date')
 
 
-def _holders(user):
-    return sorted(set(Passport.objects.for_user(user).exclude(holder_name='')
-                      .values_list('holder_name', flat=True)))
+def members(user):
+    """Whose documents can be added: the household (RA96 - "only ... a
+    person in our list of Angy, Alexandra, Demetri and Erene")."""
+    ws = ensure_workspace(user)
+    return list(HouseholdMember.objects.filter(workspace=ws, is_active=True).order_by('name'))
+
+
+def member_of(d, ms):
+    if d.holder_id:
+        return next((m for m in ms if m.pk == d.holder_id), None)
+    return match_read(d.holder_name, ms)
+
+
+def name_for(member, ws_id):
+    """The holder name this member's documents already use ("Demetri
+    Manias"), so the computer's list keeps them together; else the
+    member's own name."""
+    from collections import Counter
+    names = Counter()
+    ms = list(HouseholdMember.objects.filter(workspace_id=ws_id, is_active=True))
+    for d in Passport.objects.filter(workspace_id=ws_id).exclude(holder_name=''):
+        m = (next((x for x in ms if x.pk == d.holder_id), None) if d.holder_id
+             else match_read(d.holder_name, ms))
+        if m is not None and m.pk == member.pk:
+            names[d.holder_name] += 1
+    return names.most_common(1)[0][0] if names else member.name
+
+
+def match_read(name, ms):
+    """The member a name read from a photo is: the usual rule, else the
+    first name ("ALEXANDRA MARIA MANIA" -> Alexandra) when only one
+    member has it."""
+    if not name:
+        return None
+    hits = PH.matches(ms, name)
+    if len(hits) == 1:
+        return hits[0]
+    if not name.split():
+        return None
+    first = PH.fold(name.split()[0])
+    hits = [m for m in ms if PH.fold(m.name.split()[0]) == first]
+    return hits[0] if len(hits) == 1 else None
 
 
 def _date(s):
@@ -218,14 +278,14 @@ def _date(s):
         return None, False
 
 
-def _check(post, photo):
+def _check(post, photo, ms=()):
     """(values, errors) for the form."""
     v = {f: ' '.join((post.get(f) or '').split()) for f in FIELDS}
     v['document_number'] = v['document_number'].replace(' ', '')
     v['remind_months'] = post.get('remind_months') or ''
     err = []
-    if not v['holder_name']:
-        err.append('Whose document is it?')
+    if not v['member']:
+        err.append('Choose whose document it is.')
     if v['document_type'] not in dict(Passport.DOCUMENT_TYPE_CHOICES):
         err.append('Choose the kind of document.')
     if not v['document_number']:
@@ -244,6 +304,9 @@ def _check(post, photo):
         elif not (photo.content_type or '').startswith(SCAN_TYPES):
             err.append('The scan must be a photo or a PDF.')
     v['issued'], v['expires'] = issued, expires
+    v['who'] = next((m for m in ms if str(m.pk) == v['member']), None)
+    if v['member'] and v['who'] is None:
+        err.append('Choose someone from the household.')
     return v, err
 
 
@@ -257,7 +320,7 @@ def _remind(v):
 
 def _form(request, d, v, err):
     return render(request, 'hub/passports/add.html', _ctx(
-        d=d, v=v, errors=err, holders=_holders(request.user),
+        d=d, v=v, errors=err, members=members(request.user),
         kinds=Passport.DOCUMENT_TYPE_CHOICES,
         remind_choices=Passport.REMIND_CHOICES, tab='documents'),
         status=400 if err else 200)
@@ -265,20 +328,17 @@ def _form(request, d, v, err):
 
 def _save(request, d):
     photo = request.FILES.get('photo')
-    v, err = _check(request.POST, photo)
+    v, err = _check(request.POST, photo, members(request.user))
     if err:
         return _form(request, d, v, err)
     ws = ensure_workspace(request.user)
     new = d is None
     if new:
         d = Passport(workspace=ws)
-    was = d.holder_name
-    d.holder_name = v['holder_name']
-    who = PH.member_for(d.workspace_id, d.holder_name)
-    if who is not None:
-        d.holder = who
-    elif d.holder_name != was:
-        d.holder = None
+    who = v['who']
+    if d.holder_id != who.pk or not d.holder_name:
+        d.holder_name = name_for(who, d.workspace_id)
+    d.holder = who
     d.document_type = v['document_type']
     d.document_number = v['document_number']
     d.country_of_issue = v['country_of_issue']
@@ -301,8 +361,7 @@ def add(request):
     if request.method == 'POST':
         return _save(request, None)
     v = {f: '' for f in FIELDS}
-    v.update(document_type=request.GET.get('kind', 'passport'),
-             holder_name=request.GET.get('holder', ''), remind_months='')
+    v.update(document_type=request.GET.get('kind', 'passport'), remind_months='')
     return _form(request, None, v, [])
 
 
@@ -315,7 +374,8 @@ def replace(request, pk):
     # The person, the kind and the country carry over; the number and the
     # dates are the new document's, so they start empty.
     v = {f: '' for f in FIELDS}
-    v.update(holder_name=d.holder_name, document_type=d.document_type,
+    m = member_of(d, members(request.user))
+    v.update(member=str(m.pk) if m else '', document_type=d.document_type,
              country_of_issue=d.country_of_issue,
              remind_months=d.remind_months or '')
     return _form(request, d, v, [])
@@ -331,9 +391,11 @@ def read_photo(request):
     if photo.size > BIGGEST:
         return _no_store(JsonResponse({'error': 'The photo is too big (12 MB at most).'}, status=400))
     try:
-        found = PP.read(photo.read(), photo.content_type,
-                        holders=_holders(request.user))
+        found = PP.read(photo.read(), photo.content_type)
     except PP.ReadError as e:
         return _no_store(JsonResponse({'error': str(e)}, status=502))
+    m = match_read(found.pop('holder_name', ''), members(request.user))
+    found['member'] = str(m.pk) if m else ''
+    box = found.pop('box', None)
     got = [k for k, val in found.items() if val]
-    return _no_store(JsonResponse({'fields': found, 'found': len(got)}))
+    return _no_store(JsonResponse({'fields': found, 'found': len(got), 'box': box}))

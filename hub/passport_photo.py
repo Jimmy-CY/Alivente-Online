@@ -56,6 +56,18 @@ TOOL = {
             'country_of_issue': {'type': 'string'},
             'date_of_issue': {'type': 'string', 'description': 'YYYY-MM-DD or empty'},
             'expiry_date': {'type': 'string', 'description': 'YYYY-MM-DD or empty'},
+            # RA96 - Demetri, 20 Dec: "crop and rotate the photo ... Is
+            # there like an auto-fit the picture to the frame". Where the
+            # document is in the photo, and how far to turn it upright.
+            'box': {'type': 'object', 'description':
+                    'The edges of the document itself within the photo, as '
+                    'fractions of the photo\'s width and height (0 to 1), '
+                    'in the photo as it was sent.',
+                    'properties': {k: {'type': 'number'} for k in
+                                   ('left', 'top', 'right', 'bottom')}},
+            'rotate': {'type': 'integer', 'enum': [0, 90, 180, 270],
+                       'description': 'Degrees clockwise to turn the photo '
+                                      'so the text reads upright.'},
         },
         'required': ['kind', 'holder_name', 'document_number',
                      'country_of_issue', 'date_of_issue', 'expiry_date'],
@@ -125,6 +137,22 @@ def same_person(read_name, holders):
     return hits[0] if len(hits) == 1 else read_name
 
 
+def fit(found):
+    """{left, top, right, bottom, rotate} with a little margin, or None."""
+    b = found.get('box') or {}
+    try:
+        l, t, r, bt = (float(b[k]) for k in ('left', 'top', 'right', 'bottom'))
+    except (KeyError, TypeError, ValueError):
+        return None
+    m = 0.02
+    l, t, r, bt = max(0.0, l - m), max(0.0, t - m), min(1.0, r + m), min(1.0, bt + m)
+    if r - l < 0.2 or bt - t < 0.2:
+        return None
+    rot = found.get('rotate') if found.get('rotate') in (0, 90, 180, 270) else 0
+    return {'left': round(l, 4), 'top': round(t, 4), 'right': round(r, 4),
+            'bottom': round(bt, 4), 'rotate': rot}
+
+
 def clean(found, holders=()):
     """What the form is filled with: only known kinds, real dates."""
     kind = (found.get('kind') or '').strip()
@@ -137,6 +165,7 @@ def clean(found, holders=()):
         'country_of_issue': ' '.join((found.get('country_of_issue') or '').split())[:100],
         'date_of_issue': day(found.get('date_of_issue')),
         'expiry_date': day(found.get('expiry_date')),
+        'box': fit(found),
     }
 
 

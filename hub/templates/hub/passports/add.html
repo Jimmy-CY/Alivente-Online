@@ -3,7 +3,7 @@
 {% block title %}{% if d %}Renewed {{ d.get_document_type_display|lower }}{% else %}Add a document{% endif %} - Passports{% endblock %}
 {% block lead %}<a class="p-iconbtn bare" href="{% if d %}{% url 'hub:passport' d.pk %}{% else %}{% url 'hub:passports' %}{% endif %}" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='back' %}</svg></a>{% endblock %}
 {% block heading %}{% if d %}The renewed {{ d.get_document_type_display|lower }}{% else %}Add a document{% endif %}{% endblock %}
-{% block sub %}{% if d %}{{ d.holder_name }} &middot; replaces the one expiring {{ d.expiry_date|date:"j M Y"|default:"&ndash;" }}{% else %}From a photo of its data page{% endif %}{% endblock %}
+{% block sub %}{% if d %}{{ d.holder.name|default:d.holder_name }} &middot; replaces the one expiring {{ d.expiry_date|date:"j M Y"|default:"&ndash;" }}{% else %}From a photo of its data page{% endif %}{% endblock %}
 {% block style %}
 .shot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 150px; border: 2px dashed #C9D3E3; border-radius: 12px; background: var(--acc-soft); color: var(--acc); text-align: center; padding: 14px; cursor: pointer; font-weight: 600; font-size: 15px; }
 .shot img { max-width: 100%; max-height: 220px; border-radius: 8px; display: block; }
@@ -19,6 +19,10 @@
 .p-err ul { margin: 0; padding-left: 18px; }
 .note { font-size: 13px; line-height: 18px; color: var(--soft); margin: 8px 2px 0; }
 .p-btn:disabled { opacity: .45; }
+.ed canvas { display: block; width: 100%; border-radius: 10px; background: #1F2933; touch-action: none; }
+.ed-bar { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.ed-bar button { flex: 1; min-width: 58px; min-height: 52px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--acc); font: 600 12.5px Inter, system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px; }
+.ed-bar button:disabled { color: #A3A9B1; }
 [data-status] { font-size: 14px; line-height: 20px; margin-top: 8px; }
 {% endblock %}
 {% block main %}
@@ -28,16 +32,26 @@
   <label class="shot" data-shot>
     <input type="file" name="photo" accept="image/*,application/pdf" capture="environment" data-photo>
     <span data-empty><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='camera' %}</svg><br>Take a photo of the data page</span>
-    <img alt="The photo taken" data-preview hidden>
+    <img alt="" data-preview hidden>
     <span data-pdf hidden>PDF chosen</span>
   </label>
+  <div class="ed" data-ed hidden>
+    <canvas data-canvas aria-label="The photo - drag the corners to crop"></canvas>
+    <div class="ed-bar">
+      <button type="button" data-rot="-90" aria-label="Turn left"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8a7.5 7.5 0 1 1-.8 6"/><path d="M4.5 4v4.5H9"/></svg>Left</button>
+      <button type="button" data-rot="90" aria-label="Turn right"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='refresh' %}</svg>Right</button>
+      <button type="button" data-fit disabled aria-label="Fit to the document"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>Auto-fit</button>
+      <button type="button" data-reset aria-label="Undo the crop and turns">Reset</button>
+      <button type="button" data-again aria-label="Take another photo">Retake</button>
+    </div>
+    <p class="note" style="margin: 6px 0 0">Drag the corners to crop. <strong>Read the details</strong> also fits the frame to the document and turns it upright &ndash; adjust if needed.</p>
+  </div>
   <button type="button" class="p-btn" data-read disabled style="margin-top: 10px">Read the details</button>
   <div data-status role="status" aria-live="polite"></div>
   <p class="note">Claude reads the photo once to fill the form in &ndash; check every field before saving. The photo is kept as the scanned copy only when you save. You can also just type the details.</p>
 </div>
 <div class="p-card">
-  <label class="f" data-f="holder_name"><span>Whose document</span><input name="holder_name" value="{{ v.holder_name }}" list="holders" autocomplete="off" required></label>
-  <datalist id="holders">{% for h in holders %}<option value="{{ h }}">{% endfor %}</datalist>
+  <label class="f" data-f="member"><span>Whose document</span><select name="member" required><option value="">Choose&hellip;</option>{% for m in members %}<option value="{{ m.pk }}"{% if v.member|stringformat:"s" == m.pk|stringformat:"s" %} selected{% endif %}>{{ m.name }}</option>{% endfor %}</select></label>
   <label class="f" data-f="document_type"><span>Kind</span><select name="document_type">{% for k, n in kinds %}<option value="{{ k }}"{% if v.document_type == k %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
   <label class="f" data-f="document_number"><span>Document number</span><input name="document_number" value="{{ v.document_number }}" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
   <label class="f" data-f="country_of_issue"><span>Country of issue</span><input name="country_of_issue" value="{{ v.country_of_issue }}" autocomplete="off" required></label>
@@ -55,34 +69,119 @@
 {% block script %}
 <script>
 (function () {
-  var form = document.querySelector('[data-form]'), file = document.querySelector('[data-photo]'),
-      prev = document.querySelector('[data-preview]'), empty = document.querySelector('[data-empty]'),
-      pdf = document.querySelector('[data-pdf]'), btn = document.querySelector('[data-read]'),
-      say = document.querySelector('[data-status]');
+  var form = document.querySelector('[data-form]'), file = document.querySelector('[data-photo]'), shot = document.querySelector('[data-shot]'),
+      empty = document.querySelector('[data-empty]'), pdf = document.querySelector('[data-pdf]'), btn = document.querySelector('[data-read]'),
+      say = document.querySelector('[data-status]'), ed = document.querySelector('[data-ed]'), cv = document.querySelector('[data-canvas]'),
+      fitBtn = document.querySelector('[data-fit]'), ctx = cv.getContext('2d');
+  var orig = null, src = null, crop = null, lastBox = null, drag = null, edited = false, picked = null;
   function tell(t, bad) { say.textContent = t; say.style.color = bad ? 'var(--red)' : 'var(--soft)'; }
+  // RA96 - Demetri, 20 Dec: "crop and rotate the photo once we have taken it. (Is there like an auto-fit the picture to the frame)".
+  function canvasOf(img) { var c = document.createElement('canvas'); c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height; c.getContext('2d').drawImage(img, 0, 0); return c; }
+  function turn(c, deg) {
+    var o = document.createElement('canvas'), q = ((deg % 360) + 360) % 360; if (!q) { return c; }
+    o.width = q === 180 ? c.width : c.height; o.height = q === 180 ? c.height : c.width;
+    var g = o.getContext('2d'); g.translate(o.width / 2, o.height / 2); g.rotate(q * Math.PI / 180); g.drawImage(c, -c.width / 2, -c.height / 2); return o;
+  }
+  function turnRect(r, W, H, deg) {           // a rect in a W x H picture, after turning the picture deg clockwise
+    var q = ((deg % 360) + 360) % 360;
+    if (q === 90) { return {x: H - (r.y + r.h), y: r.x, w: r.h, h: r.w}; }
+    if (q === 180) { return {x: W - (r.x + r.w), y: H - (r.y + r.h), w: r.w, h: r.h}; }
+    if (q === 270) { return {x: r.y, y: W - (r.x + r.w), w: r.h, h: r.w}; }
+    return r;
+  }
+  var scale = 1;
+  function draw() {
+    if (!src) { return; }
+    var maxW = cv.parentNode.clientWidth || 320, maxH = 360;
+    scale = Math.min(maxW / src.width, maxH / src.height);
+    var dpr = window.devicePixelRatio || 1;
+    cv.style.height = Math.round(src.height * scale) + 'px';
+    cv.width = Math.round(src.width * scale * dpr); cv.height = Math.round(src.height * scale * dpr);
+    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+    ctx.drawImage(src, 0, 0);
+    ctx.fillStyle = 'rgba(15,20,25,.55)';
+    ctx.fillRect(0, 0, src.width, crop.y); ctx.fillRect(0, crop.y + crop.h, src.width, src.height - crop.y - crop.h);
+    ctx.fillRect(0, crop.y, crop.x, crop.h); ctx.fillRect(crop.x + crop.w, crop.y, src.width - crop.x - crop.w, crop.h);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 / scale; ctx.strokeRect(crop.x, crop.y, crop.w, crop.h);
+    var k = 16 / scale; ctx.fillStyle = '#fff';
+    [[crop.x, crop.y], [crop.x + crop.w, crop.y], [crop.x, crop.y + crop.h], [crop.x + crop.w, crop.y + crop.h]].forEach(function (p) { ctx.fillRect(p[0] - k / 2, p[1] - k / 2, k, k); });
+  }
+  function full() { crop = {x: 0, y: 0, w: src.width, h: src.height}; }
+  function load(f) {
+    var img = new Image();
+    img.onload = function () { orig = canvasOf(img); src = orig; full(); ed.hidden = false; shot.hidden = true; edited = false; fitBtn.disabled = !lastBox; draw(); URL.revokeObjectURL(img.src); };
+    img.src = URL.createObjectURL(f);
+  }
+  function pt(e) { var b = cv.getBoundingClientRect(); return {x: (e.clientX - b.left) / scale, y: (e.clientY - b.top) / scale}; }
+  cv.addEventListener('pointerdown', function (e) {
+    if (!src) { return; }
+    var p = pt(e), k = 28 / scale, c = crop, corners = [['nw', c.x, c.y], ['ne', c.x + c.w, c.y], ['sw', c.x, c.y + c.h], ['se', c.x + c.w, c.y + c.h]];
+    var hit = corners.find(function (q) { return Math.abs(p.x - q[1]) < k && Math.abs(p.y - q[2]) < k; });
+    if (hit) { drag = {kind: hit[0]}; } else if (p.x > c.x && p.x < c.x + c.w && p.y > c.y && p.y < c.y + c.h) { drag = {kind: 'move', dx: p.x - c.x, dy: p.y - c.y}; } else { return; }
+    cv.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  cv.addEventListener('pointermove', function (e) {
+    if (!drag) { return; }
+    var p = pt(e), c = crop, W = src.width, H = src.height, min = Math.min(W, H) * 0.12;
+    p.x = Math.max(0, Math.min(W, p.x)); p.y = Math.max(0, Math.min(H, p.y));
+    if (drag.kind === 'move') { c.x = Math.max(0, Math.min(W - c.w, p.x - drag.dx)); c.y = Math.max(0, Math.min(H - c.h, p.y - drag.dy)); }
+    else {
+      var x1 = c.x, y1 = c.y, x2 = c.x + c.w, y2 = c.y + c.h;
+      if (drag.kind[1] === 'w') { x1 = Math.min(p.x, x2 - min); } else { x2 = Math.max(p.x, x1 + min); }
+      if (drag.kind[0] === 'n') { y1 = Math.min(p.y, y2 - min); } else { y2 = Math.max(p.y, y1 + min); }
+      crop = {x: x1, y: y1, w: x2 - x1, h: y2 - y1};
+    }
+    edited = true; draw();
+  });
+  ['pointerup', 'pointercancel'].forEach(function (n) { cv.addEventListener(n, function () { drag = null; }); });
+  document.querySelectorAll('[data-rot]').forEach(function (b) { b.addEventListener('click', function () {
+    var d = +b.getAttribute('data-rot'), W = src.width, H = src.height; crop = turnRect(crop, W, H, d); src = turn(src, d); edited = true; draw();
+  }); });
+  function applyBox(box) {
+    if (!box || !orig) { return; }
+    src = orig; crop = {x: box.left * orig.width, y: box.top * orig.height, w: (box.right - box.left) * orig.width, h: (box.bottom - box.top) * orig.height};
+    if (box.rotate) { crop = turnRect(crop, orig.width, orig.height, box.rotate); src = turn(orig, box.rotate); }
+    edited = true; draw();
+  }
+  fitBtn.addEventListener('click', function () { applyBox(lastBox); });
+  document.querySelector('[data-reset]').addEventListener('click', function () { src = orig; full(); edited = false; draw(); });
+  document.querySelector('[data-again]').addEventListener('click', function () { file.value = ''; file.click(); });
+  window.addEventListener('resize', draw);
+  function result() {                          // the photo as edited, as a File, or the original
+    return new Promise(function (ok) {
+      if (!picked || !src || !edited) { ok(picked); return; }
+      var big = 2200, k = Math.min(1, big / Math.max(crop.w, crop.h)), o = document.createElement('canvas');
+      o.width = Math.round(crop.w * k); o.height = Math.round(crop.h * k);
+      o.getContext('2d').drawImage(src, crop.x, crop.y, crop.w, crop.h, 0, 0, o.width, o.height);
+      o.toBlob(function (b) { ok(b ? new File([b], (picked.name || 'scan').replace(/\.[^.]+$/, '') + '.jpg', {type: 'image/jpeg'}) : picked); }, 'image/jpeg', 0.9);
+    });
+  }
   file.addEventListener('change', function () {
     var f = file.files && file.files[0];
-    tell('');
-    if (!f) { return; }
+    tell(''); if (!f) { return; }
+    picked = f; lastBox = null;
     var isPdf = f.type === 'application/pdf';
-    empty.hidden = true; pdf.hidden = !isPdf; prev.hidden = isPdf;
-    if (!isPdf) { prev.src = URL.createObjectURL(f); }
+    empty.hidden = true; pdf.hidden = !isPdf;
     btn.disabled = isPdf;
-    if (isPdf) { tell('A PDF is kept as the scan, but only a photo can be read - type the details.'); }
+    if (isPdf) { ed.hidden = true; shot.hidden = false; tell('A PDF is kept as the scan, but only a photo can be read or cropped - type the details.'); return; }
+    load(f);
   });
   btn.addEventListener('click', function () {
-    var f = file.files && file.files[0];
-    if (!f) { return; }
+    if (!picked) { return; }
     if (!navigator.onLine) { tell('Reading needs a signal.', true); return; }
-    var fd = new FormData();
-    fd.append('photo', f);
-    fd.append('csrfmiddlewaretoken', form.querySelector('[name=csrfmiddlewaretoken]').value);
     btn.disabled = true; btn.textContent = 'Reading\u2026'; tell('');
-    fetch('{% url "hub:passport_read" %}', {method: 'POST', body: fd, credentials: 'same-origin', cache: 'no-store'})
+    var send = edited ? result() : Promise.resolve(picked);
+    send.then(function (f) {
+      var fd = new FormData();
+      fd.append('photo', f);
+      fd.append('csrfmiddlewaretoken', form.querySelector('[name=csrfmiddlewaretoken]').value);
+      return fetch('{% url "hub:passport_read" %}', {method: 'POST', body: fd, credentials: 'same-origin', cache: 'no-store'});
+    })
       .then(function (r) { return r.json().then(function (j) { return [r.ok, j]; }); })
       .then(function (a) {
         var ok = a[0], j = a[1];
         if (!ok) { tell(j.error || 'It could not be read - type the details.', true); return; }
+        if (j.box && !edited) { lastBox = j.box; fitBtn.disabled = false; applyBox(j.box); }
         var n = 0;
         Object.keys(j.fields).forEach(function (k) {
           var val = j.fields[k], box = form.querySelector('[data-f="' + k + '"]');
@@ -90,14 +189,22 @@
           var el = box.querySelector('input,select');
           el.value = val; box.classList.add('read'); n++;
           el.addEventListener('input', function () { box.classList.remove('read'); }, {once: true});
+          el.addEventListener('change', function () { box.classList.remove('read'); }, {once: true});
         });
-        tell(n ? 'Filled in ' + n + ' field' + (n === 1 ? '' : 's') + ' \u2013 check them, then save.' : 'Nothing could be read - type the details.', !n);
+        tell(n ? 'Filled in ' + n + ' field' + (n === 1 ? '' : 's') + (j.box ? ' and fitted the photo' : '') + ' \u2013 check them, then save.' : 'Nothing could be read - type the details.', !n);
       })
       .catch(function () { tell('It could not be read - type the details.', true); })
       .then(function () { btn.disabled = false; btn.textContent = 'Read again'; });
   });
+  var sending = false;
   form.addEventListener('submit', function (e) {
-    if (!navigator.onLine) { e.preventDefault(); tell('Saving needs a signal.', true); }
+    if (!navigator.onLine) { e.preventDefault(); tell('Saving needs a signal.', true); return; }
+    if (sending || !edited || !picked) { return; }
+    e.preventDefault();
+    result().then(function (f) {
+      try { var dt = new DataTransfer(); dt.items.add(f); file.files = dt.files; } catch (x) {}
+      sending = true; form.submit();
+    });
   });
 })();
 </script>

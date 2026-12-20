@@ -28,6 +28,11 @@
   <span class="p-txt"><span class="p-name">Scanned copy</span><span class="p-sub">{% if d.document_file %}Opens online only &middot; never kept on the phone{% else %}None yet &ndash; add it on the computer{% endif %}</span></span>
   {% if d.document_file %}<a class="p-link" href="{% url 'hub:passport_scan' d.pk %}" target="_blank" rel="noopener" data-scan>View</a>{% endif %}
 </div>
+{% if d.document_file %}
+{# RA96 - Demetri, 20 Dec: "could we add the functionality to email or whatsapp a document ??" The phone's own share sheet - WhatsApp, Gmail, anything - with the scan attached, sent from the phone as the person; nothing is sent from the server and the scan is not kept. #}
+<button type="button" class="p-btn outline" data-send><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='send' %}</svg>Send by WhatsApp or email</button>
+<p class="p-sub" data-send-note role="status" aria-live="polite" style="margin: -4px 4px 0"></p>
+{% endif %}
 {% if can_edit %}
 <form method="post" action="{% url 'hub:passport_status' d.pk %}" style="margin-top: 2px">{% csrf_token %}
   {% if d.status == 'active' %}<input type="hidden" name="to" value="renewal"><button type="submit" class="p-btn"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='refresh' %}</svg>Applied for renewal</button>
@@ -51,6 +56,24 @@
       .then(function (j) { n.textContent = j.number; b.textContent = 'Hide'; shown = true; })
       .catch(function () { n.textContent = 'Needs a signal'; });
   });
+  var send = document.querySelector('[data-send]'), note = document.querySelector('[data-send-note]');
+  if (send) { send.addEventListener('click', function () {
+    if (!navigator.onLine) { note.textContent = 'Sending needs a signal.'; return; }
+    if (!navigator.share) { note.textContent = 'This phone cannot share from here - tap View, then use its share button.'; return; }
+    send.disabled = true; note.textContent = 'Getting the scan\u2026';
+    fetch('{% url "hub:passport_scan" d.pk %}', {credentials: 'same-origin', cache: 'no-store'})
+      .then(function (r) { if (!r.ok) { throw new Error('scan'); } return r.blob(); })
+      .then(function (b) {
+        var ext = (b.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg').replace('+xml', '');
+        var f = new File([b], '{{ holder|slugify }}-{{ d.get_document_type_display|slugify }}.' + ext, {type: b.type});
+        var data = {files: [f], title: '{{ holder|escapejs }} \u2013 {{ d.get_document_type_display|escapejs }}', text: '{{ holder|escapejs }}\u2019s {{ d.get_document_type_display|lower|escapejs }}'};
+        if (navigator.canShare && !navigator.canShare({files: [f]})) { note.textContent = 'This phone cannot attach files when sharing - tap View, then use its share button.'; return; }
+        note.textContent = '';
+        return navigator.share(data);
+      })
+      .catch(function (e) { if (!e || e.name !== 'AbortError') { note.textContent = 'It could not be sent just now.'; } })
+      .then(function () { send.disabled = false; });
+  }); }
   var s = document.querySelector('[data-scan]');
   if (s) { s.addEventListener('click', function (e) { if (!navigator.onLine) { e.preventDefault(); s.textContent = 'Needs a signal'; } }); }
 })();
