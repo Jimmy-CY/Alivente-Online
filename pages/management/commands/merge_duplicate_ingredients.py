@@ -15,10 +15,18 @@ Wrapped in a single transaction — any error rolls everything back.
 Idempotent — already-merged sources are skipped with a warning.
 
 Usage:
-    python manage.py merge_duplicate_ingredients
+    python manage.py merge_duplicate_ingredients --dry-run   # report only
+    python manage.py merge_duplicate_ingredients             # merge
+
+RA88, 19 Dec 2026 - --dry-run: the whole merge runs inside the transaction,
+is reported exactly as it would happen, and is then rolled back, so the
+preview is the real thing rather than a guess. The database read is named
+first, so a local run and a Live run cannot be mistaken for each other, and
+a recipe that lists both the duplicate and the one kept is named (after the
+merge it would show that ingredient twice).
 """
 from django.core.management.base import BaseCommand
-from django.db import transaction
+from django.db import connection, transaction
 
 from pages.models import Ingredient
 
@@ -35,11 +43,37 @@ MERGES = [
 ]
 
 
+class _DryRun(Exception):
+    """Raised at the end of a dry run to roll the transaction back."""
+
+
 class Command(BaseCommand):
     help = "Merge known duplicate ingredients. Idempotent and transactional."
 
-    @transaction.atomic
+    def add_arguments(self, parser):
+        parser.add_argument(
+            '--dry-run', action='store_true',
+            help='Report what would change, then roll everything back.')
+
     def handle(self, *args, **options):
+        dry = options['dry_run']
+        s = connection.settings_dict
+        self.stdout.write('Database: %s %s on %s%s' % (
+            s.get('ENGINE', '').rsplit('.', 1)[-1], s.get('NAME'),
+            s.get('HOST') or 'local',
+            ' - DRY RUN, nothing will be kept' if dry else ''))
+        try:
+            with transaction.atomic():
+                self._merge(dry)
+                if dry:
+                    raise _DryRun()
+        except _DryRun:
+            self.stdout.write(self.style.WARNING(
+                '\nDry run: everything above was rolled back. Run again '
+                'without --dry-run to merge.'))
+
+    def _merge(self, dry):
+        from pages.models import RecipeIngredient
         for source_id, target_id, description in MERGES:
             self.stdout.write(f"\nProcessing: {description}")
 
@@ -57,6 +91,18 @@ class Command(BaseCommand):
                     "(expected on local dev with small dataset)."
                 ))
                 continue
+
+            self.stdout.write('  Keep %d %r (%s)  <-  remove %d %r (%s)' % (
+                target_id, target.name, target.nutrition_source or 'no nutrition',
+                source_id, source.name, source.nutrition_source or 'no nutrition'))
+            both = set(RecipeIngredient.objects.filter(ingredient=source)
+                       .values_list('recipe_id', flat=True)) & set(
+                RecipeIngredient.objects.filter(ingredient=target)
+                .values_list('recipe_id', flat=True))
+            for rid in sorted(both):
+                self.stdout.write(self.style.WARNING(
+                    '  Recipe %s lists both - it will show this ingredient '
+                    'twice; edit it after the merge.' % rid))
 
             # Discover every reverse FK to Ingredient and repoint it
             for rel in Ingredient._meta.related_objects:
@@ -116,6 +162,8 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(
             f"\nAll merges complete. {remaining} ingredients remain in DB."
         ))
+        if dry:
+            return
 
         # Recompute WCIM stats — bulk .update() bypassed the post_save signal
         # on RecipeIngredient, so the stored idf and weighted_total values are

@@ -2015,6 +2015,10 @@ class Ingredient(models.Model):
     # scales these by the ingredient amount (after unit conversion).
     # Set when the ingredient is mapped to a USDA food via the mapping wizard.
     
+    # fdc_id 0 means the nutrition was entered by hand (nutrition_source
+    # 'manual'); the wizard saves it that way. "Mapped" everywhere means
+    # fdc_id is not NULL, so 0 must stay 0 - it is not a placeholder to clean
+    # (decided 20 Dec 2026).
     fdc_id = models.IntegerField(
         null=True, blank=True,
         help_text='USDA FoodData Central food ID (set when mapped to nutrition data)'
