@@ -1,7 +1,7 @@
 {% extends 'travel/m/base.html' %}
 {% comment %} TR-3 - My trips on the phone: yours and the ones shared with you. {% endcomment %}
 {% block title %}Trips - Travel{% endblock %}
-{% block top %}<h1>My trips</h1>{% endblock %}
+{% block top %}{% include 'travel/m/_apps.html' %}<h1>My trips</h1>{% endblock %}
 {% block sub %}<div class="sub">Yours and the ones shared with you</div>{% endblock %}
 {% block content %}
 {% comment %} TR-14, 17 Nov 2026 - List | Calendar (Demetri: "The calendar should just be another view that the user can activate"). {% endcomment %}

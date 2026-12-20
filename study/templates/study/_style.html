@@ -358,6 +358,12 @@
 [data-drag] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .is-dragging { opacity: .55; }
 </style>
+<style>
+/* RA90 - the grid back to the Alivente home screen, inside an installed app. */
+.page-title-h2.sp-has-apps { position: relative; }
+.sp-apps { position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; color: var(--alv-ink); background: var(--alv-line-soft); }
+.sp-apps:focus-visible { outline: 3px solid var(--alv-accent); outline-offset: 2px; }
+</style>
 {% include 'study/_phone.html' %}
 <style>
 /* ---------- RA86, 19 Dec 2026 - the phone app ---------- */

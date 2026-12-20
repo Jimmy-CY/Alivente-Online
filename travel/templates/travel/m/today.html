@@ -1,7 +1,7 @@
 {% extends 'travel/m/base.html' %}
 {% comment %} TR-3 - Today: what is on today and tomorrow while away; the countdown and the first day before. {% endcomment %}
 {% block title %}Today - Travel{% endblock %}
-{% block top %}<h1>{% if on_now %}{{ trip.name }}{% else %}Today{% endif %}</h1>{% endblock %}
+{% block top %}{% include 'travel/m/_apps.html' %}<h1>{% if on_now %}{{ trip.name }}{% else %}Today{% endif %}</h1>{% endblock %}
 {% block sub %}<div class="sub">{{ day|date:"l j F" }}{% if on_now %} · day {{ day_no }} of {{ days }}{% endif %}</div>{% endblock %}
 {% block content %}
 {% include 'travel/m/_requests.html' %}

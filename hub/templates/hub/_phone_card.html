@@ -1,0 +1,29 @@
+{# RA90, 20 Dec 2026 - My Profile: Alivente on your phone. One app for every part this person has; it replaces the Phone app buttons that Travel and Study had. #}
+<style>
+.alv-phone-grid { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 20px; align-items: start; }
+.alv-phone-qr { background: var(--alv-paper); border: 1px solid var(--alv-line); border-radius: var(--alv-radius-sm); padding: 10px; }
+.alv-phone-qr svg { display: block; width: 100%; height: auto; }
+.alv-phone-steps { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.5; }
+.alv-phone-steps li { margin-bottom: 4px; }
+@media screen and (max-width: 768px) { .alv-phone-grid { grid-template-columns: 1fr; } .alv-phone-qr { max-width: 200px; } }
+</style>
+<div class="form-card" id="phone-app">
+    <h3 class="form-section-title"><i class="fas fa-mobile-alt"></i> Alivente on your phone</h3>
+    {% if parts %}
+    <div class="alv-phone-grid">
+        <div class="alv-phone-qr">{{ qr|safe }}</div>
+        <div>
+            <p class="text-muted" style="font-size: 13px; margin: 0 0 10px">One app with {% for p in parts %}{% if not forloop.first %}{% if forloop.last %} and {% else %}, {% endif %}{% endif %}<strong>{{ p.1 }}</strong>{% endfor %} inside. It stays signed in on the phone for 30 days.</p>
+            <ol class="alv-phone-steps">
+                <li><strong>Scan the code</strong> with the phone&rsquo;s camera and tap the link (or type <strong>alivente.online/app/</strong> into Chrome).</li>
+                <li><strong>Sign in</strong> if it asks.</li>
+                <li>Tap <strong>Install Alivente</strong> on the page, or Chrome&rsquo;s <strong>three dots &#8942;</strong> &rarr; <strong>Add to Home screen</strong> (or <strong>Install app</strong>) &rarr; <strong>Install</strong>.</li>
+                <li>On an iPhone: open the link in Safari, tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.</li>
+            </ol>
+            <p class="text-muted" style="font-size: 12.5px; margin: 8px 0 0">Already have Study, Wellness or Travel on the phone on their own? Install Alivente, then remove the old ones when you&rsquo;re happy.</p>
+        </div>
+    </div>
+    {% else %}
+    <p class="alv-empty" style="margin: 0">Nothing to put on your phone yet: the app holds Study, Wellness and Travel, and you have none of them.</p>
+    {% endif %}
+</div>

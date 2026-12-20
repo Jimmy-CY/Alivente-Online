@@ -72,7 +72,7 @@ ASSET_TYPES = {
 # RA11, 22 Nov 2026 - an icon for each kind of thing to do.
 # RA12, 22 Nov 2026 - Good to know; + Spending from a receipt photo.
 # RA13, 22 Nov 2026 - the trip tabs: icons and short names.
-SW_VERSION = 'tv27-1'   # RA48 - Move on Your plan fits the phone
+SW_VERSION = 'tv90-1'   # RA90 - sky blue and the grid back home
 SW_ASSETS = 'bb4962a33dcb'   # RA48
 
 
@@ -648,7 +648,7 @@ def manifest(request):
         # don't want that.") - the installed app stays upright.
         'orientation': 'portrait',
         'background_color': '#F3F5F6',
-        'theme_color': '#0F7480',
+        'theme_color': '#0369A1',  # RA90 - sky blue
         'icons': [
             {'src': '/travel/app/icon-192.png', 'sizes': '192x192',
              'type': 'image/png'},

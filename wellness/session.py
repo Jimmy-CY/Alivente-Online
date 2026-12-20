@@ -43,10 +43,12 @@ FREE = ('/wellness/', '/login/', '/logout/', '/static/', '/media/',
         # shell, and the door the email Worker uses.
         '/travel/m/', '/travel/app/', '/travel/inbound/',
         # RA86, 19 Dec 2026 - the Study Planner phone app, the third.
-        '/study/')
+        '/study/',
+        # RA90, 20 Dec 2026 - the one Alivente app's home screen.
+        '/app/')
 
 # The apps whose pages, opened on a phone, give the session its 30 days.
-LONG_APPS = ('/wellness/', '/travel/m/', '/study/')
+LONG_APPS = ('/wellness/', '/travel/m/', '/study/', '/app/')
 
 
 def main_hour():

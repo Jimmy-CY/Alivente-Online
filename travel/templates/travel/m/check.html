@@ -1,7 +1,7 @@
 {% extends 'travel/m/base.html' %}
 {% comment %} TR-3 - To check on the phone: the same choices as on the computer. {% endcomment %}
 {% block title %}To check - Travel{% endblock %}
-{% block top %}<h1>To check</h1>{% endblock %}
+{% block top %}{% include 'travel/m/_apps.html' %}<h1>To check</h1>{% endblock %}
 {% block sub %}<div class="sub">Read from emails you forwarded or shared</div>{% endblock %}
 {% block content %}
 {% include 'travel/m/_requests.html' %}

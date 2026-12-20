@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     "travel",
     # RA81, 19 Dec 2026 - Study Planner, under Personal, like Travel.
     "study",
+    "hub",          # RA90 - the one Alivente phone app
     # RA18, 23 Nov 2026 - Property Acquisitions: its own app, like CRS -
     # inside the house standard, under Property Operations.
     "acquisitions.apps.AcquisitionsConfig",

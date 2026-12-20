@@ -1079,7 +1079,7 @@ def manifest(request):
 # serving the old one - no Listen, no voice choice - even after a hard
 # reload. A new version is a new address, which nothing has cached.
 # test_ra38_fresh_script.py now pins the files to the version.
-SW_VERSION = 'wl27-1'
+SW_VERSION = 'wl90-1'  # RA90 - the grid back to the Alivente home
 
 
 def service_worker(request):

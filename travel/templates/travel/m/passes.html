@@ -2,7 +2,7 @@
 {% comment %} TR-3 - boarding passes, wallet-style, the barcode drawn again from the airline's own code, kept on the phone for when there is no signal. TR-8, 16 Nov 2026 - three tabs AT THE TOP (Demetri: "Selection is hidden at the bottom"): Next, Coming up, Used. Your own pass first ("Your Boarding Pass must always come first"); swiped sideways only between the people on the same flight. The rules are in travel/boarding.py. {% endcomment %}
 {% block title %}Passes - Travel{% endblock %}
 {% block body_attr %} class="tv-holding"{% endblock %}
-{% block top %}<h1>Passes</h1>{% endblock %}
+{% block top %}{% include 'travel/m/_apps.html' %}<h1>Passes</h1>{% endblock %}
 {% block tabs %}<nav class="tv-seg" role="tablist" aria-label="Boarding passes" data-pass-tabs>
   <a href="?tab=next" role="tab" data-tab="next"{% if tab_open == 'next' %} class="on" aria-selected="true"{% endif %}>Next</a>
   <a href="?tab=coming" role="tab" data-tab="coming"{% if tab_open == 'coming' %} class="on" aria-selected="true"{% endif %}>Coming up{% if coming %} · {{ coming|length }}{% endif %}</a>

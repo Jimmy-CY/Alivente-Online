@@ -772,6 +772,12 @@ class ModuleAccessMiddleware(MiddlewareMixin):
             # manifest, service worker and icons only; every page keeps its
             # check.
             'study/app/',
+            # RA90, 20 Dec 2026 - the one Alivente app's shell: manifest,
+            # service worker and icons. The home screen (app/) is not here:
+            # it needs a sign-in, and each tile its part's permission.
+            'app/manifest.webmanifest',
+            'app/sw.js',
+            'app/a/',
             # RA25, 25 Nov 2026 - ACQUISITIONS' SEARCH DOOR. Claude's search
             # tasks read the scenarios and report listings here, with no
             # session - they are machines, not people. The shared key in the
@@ -790,6 +796,7 @@ class ModuleAccessMiddleware(MiddlewareMixin):
             'help/',
             'personal',              # Landing page — per-tile perms enforce sub-module access
             'notifications/personal',  # Composite — tile/section gates in template
+            'app/',                  # RA90 - the phone home; tiles by permission
         ]
 
     def process_view(self, request, view_func, view_args, view_kwargs):

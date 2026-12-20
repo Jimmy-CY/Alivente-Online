@@ -1,0 +1,100 @@
+"""hub/parts.py - RA90, 20 Dec 2026. The parts of the one Alivente app.
+
+Each part is a tile on the home screen and a shortcut on the icon, shown
+only to someone with its permission (the same permission its pages
+check). A part's line says what is on today; it never breaks the home
+screen - if it cannot be worked out, the tile shows its plain words.
+
+Passports, Celebrations and Recipes join here as their phone versions
+are built (RA92 onwards).
+"""
+import datetime as dt
+import logging
+
+from django.utils import timezone
+
+log = logging.getLogger(__name__)
+
+# key, name, permission, where it opens, icon, colour, plain words
+PARTS = [
+    ('study', 'Study', 'auth.can_access_study_planner', '/study/today/',
+     'study', '#0F7480', 'Lectures, deadlines and study'),
+    ('wellness', 'Wellness', 'auth.can_access_wellness', '/wellness/',
+     'leaf', '#4E7A5E', 'Habits, journal and workouts'),
+    ('travel', 'Travel', 'auth.can_access_travel', '/travel/m/',
+     'plane', '#0369A1', 'Trips, bookings and passes'),
+]
+
+
+def parts_for(user):
+    """The parts this person may open, in home-screen order."""
+    if not user.is_authenticated:
+        return []
+    return [p for p in PARTS if user.has_perm(p[2])]
+
+
+def _study_line(user):
+    from study import calendar as C
+    from study.models import StudyProfile
+    prof = StudyProfile.for_user(user)
+    tz = C.zone(prof.time_zone)
+    now = timezone.now().astimezone(tz)
+    today = now.date()
+    its = [o for o in C.items(user, today, today, tz, prof=prof)
+           if getattr(o, 'kind', 'fixed') != 'due']
+    if not its:
+        return 'Nothing on today'
+    later = sorted((o for o in its if o.end > now), key=lambda o: o.start)
+    if not later:
+        n = len(its)
+        return '%d item%s today, all done' % (n, '' if n == 1 else 's')
+    nxt = later[0]
+    return '%s at %s' % (nxt.title, nxt.start.strftime('%H:%M'))
+
+
+def _wellness_line(user):
+    from wellness import habits as H
+    from wellness.models import Habit, HabitLog
+    today = timezone.localdate()
+    left = 0
+    for h in Habit.objects.filter(user=user, archived_at__isnull=True):
+        done = set(HabitLog.objects.filter(habit=h, done=True)
+                   .values_list('date', flat=True))
+        if H.due_today(h, done, today) and today not in done:
+            left += 1
+    if left:
+        return '%d habit%s left today' % (left, '' if left == 1 else 's')
+    return 'All done for today'
+
+
+def _travel_line(user):
+    from travel.models import trips_for
+    today = timezone.localdate()
+    trips = trips_for(user).filter(end_date__gte=today).exclude(
+        start_date__isnull=True).order_by('start_date')
+    t = trips.first()
+    if t is None:
+        return 'No trip coming up'
+    if t.start_date <= today:
+        return 'On %s now' % t.name
+    days = (t.start_date - today).days
+    if days == 1:
+        return '%s tomorrow' % t.name
+    return '%s in %d days' % (t.name, days)
+
+
+LINES = {'study': _study_line, 'wellness': _wellness_line,
+         'travel': _travel_line}
+
+
+def tiles(user):
+    out = []
+    for key, name, perm, url, icon, colour, words in parts_for(user):
+        line = words
+        try:
+            line = LINES[key](user) or words
+        except Exception:  # noqa: BLE001 - one part must never break home
+            log.warning('Home line for %s failed', key, exc_info=True)
+        out.append({'key': key, 'name': name, 'url': url, 'icon': icon,
+                    'colour': colour, 'line': line})
+    return out

@@ -81,6 +81,10 @@
 /* WL-2 - the installed app is confined to Wellness: no way out to the
    main app. On a computer or in the browser the link stays. */
 .in-app .w-out { display: none !important; }
+/* RA90 - the grid to the Alivente home screen shows only inside an app. */
+.w-apps { display: none !important; }
+.in-app .w-apps { display: inline-flex !important; margin-left: -8px; }
+@media (display-mode: standalone) { .w-apps { display: inline-flex !important; margin-left: -8px; } }
 @media (display-mode: standalone) { .w-out { display: none !important; } }
 html { -webkit-text-size-adjust: 100%; }
 body {

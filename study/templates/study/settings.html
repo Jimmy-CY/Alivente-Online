@@ -103,7 +103,7 @@
                 <select id="sp-remind" name="remind" class="form-control">
                     {% for m in remind_choices %}<option value="{{ m }}"{% if prof.remind_before_min == m %} selected{% endif %}>{% if m %}{{ m }} min before{% else %}No reminder{% endif %}</option>{% endfor %}
                 </select>
-                <small class="form-text">Reminders come to your phone: turn them on from <a href="{% url 'study:phone' %}">Phone app</a>.</small>
+                <small class="form-text">Reminders come to your phone: <a href="{% url 'study:phone' %}">turn them on for this phone</a>.</small>
             </div>
             <div class="sp-checks">
                 <span class="sp-check-row">
