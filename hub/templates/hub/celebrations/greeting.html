@@ -13,7 +13,6 @@
 textarea.msg { resize: vertical; min-height: 96px; }
 .sends { display: flex; gap: 8px; }
 .sendb { flex: 1; min-height: 56px; border: 0; border-radius: 12px; background: var(--acc); color: #fff; font: 600 14px Inter, system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-decoration: none; }
-.sendb[aria-disabled="true"] { background: #C9CDD3; pointer-events: none; }
 {% endblock %}
 {% block main %}
 <div class="hero"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='star' %}</svg><strong{% if e.event_type != 'anniversary' %} lang="el"{% endif %}>{{ big }}</strong><span style="font-size: 14px; color: rgba(255,255,255,.88)">{{ c.name }} &middot; {{ when|date:"j F" }}</span></div>
@@ -22,13 +21,19 @@ textarea.msg { resize: vertical; min-height: 96px; }
 <button type="button" class="msg wait" data-msg="en" aria-pressed="false">Writing one in English&hellip;</button>
 <button type="button" class="msg" data-more style="color: var(--acc); font-weight: 600; display: flex; align-items: center; gap: 8px"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='sparkle' %}</svg>Suggest others</button>
 <label class="f" style="margin-top: 4px"><span>Your message (change anything)</span><textarea class="msg" data-text rows="4"></textarea></label>
+{# RA99 - Demetri, 20 Dec: "I must be able to select Whatsapp, SMS or email, and enter the details (phone number, email) manually". Filled from the contact, changed or typed here, used for this message only. #}
+<h2 class="p-h2">Send to</h2>
+<div class="p-card">
+  <label class="f"><span>Phone (WhatsApp or SMS)</span><input type="tel" data-to-tel value="{{ c.phone }}" placeholder="e.g. 99 123456 or +44 7700 900123" autocomplete="off"></label>
+  <label class="f" style="margin: 0"><span>Email</span><input type="email" data-to-mail value="{{ c.email }}" placeholder="name@example.com" autocomplete="off"></label>
+</div>
 <h2 class="p-h2">Send with</h2>
 <div class="sends">
-  <a class="sendb" data-send="wa" {% if not wa %}aria-disabled="true"{% endif %} target="_blank" rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='chat' %}</svg>WhatsApp</a>
-  <a class="sendb" data-send="sms" {% if not tel %}aria-disabled="true"{% endif %}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='sms' %}</svg>Message</a>
-  <a class="sendb" data-send="mail" {% if not c.email %}aria-disabled="true"{% endif %}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='mail' %}</svg>Email</a>
+  <a class="sendb" data-send="wa" target="_blank" rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='chat' %}</svg>WhatsApp</a>
+  <a class="sendb" data-send="sms" ><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='sms' %}</svg>Message</a>
+  <a class="sendb" data-send="mail" ><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='mail' %}</svg>Email</a>
 </div>
-<p class="note">It opens WhatsApp, Messages or your email with the message ready &ndash; you press send there, as yourself.{% if not tel or not c.email %} Greyed-out buttons need a phone number or email on {{ c.name }}&rsquo;s contact.{% endif %}</p>
+<p class="note">It opens WhatsApp, Messages or your email with the message ready &ndash; you press send there, as yourself. With no number, WhatsApp and Messages let you pick the person there. What you type here is used for this message only{% if not c.phone or not c.email %}; to keep it, add it to {{ c.name }}&rsquo;s contact on the computer{% endif %}.</p>
 {% csrf_token %}
 {% endblock %}
 {% block tabs %}{% include 'hub/celebrations/_tabs.html' %}{% endblock %}
@@ -39,13 +44,20 @@ textarea.msg { resize: vertical; min-height: 96px; }
       boxes = document.querySelectorAll('[data-msg]'), more = document.querySelector('[data-more]'),
       WA = '{{ wa }}', TEL = '{{ tel }}', MAIL = '{{ c.email|escapejs }}', SUBJ = '{{ big|escapejs }}';
   function pick(b) { boxes.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); if (!b.classList.contains('wait')) { text.value = b.textContent; links(); } }
-  function links() {
-    var t = encodeURIComponent(text.value.trim());
-    var wa = document.querySelector('[data-send=wa]'), sms = document.querySelector('[data-send=sms]'), mail = document.querySelector('[data-send=mail]');
-    if (WA) { wa.href = 'https://wa.me/' + WA + '?text=' + t; }
-    if (TEL) { sms.href = 'sms:' + TEL + '?body=' + t; }
-    if (MAIL) { mail.href = 'mailto:' + MAIL + '?subject=' + encodeURIComponent(SUBJ) + '&body=' + t; }
+  var toTel = document.querySelector('[data-to-tel]'), toMail = document.querySelector('[data-to-mail]');
+  function waNumber(p) {                       // as wa.me wants it - the same rule as the server's wa_number
+    var d = (p || '').replace(/\D/g, ''); if (d.indexOf('00') === 0) { d = d.slice(2); }
+    if (d.length === 8) { d = '357' + d; } return (d.length >= 8 && d.length <= 15) ? d : '';
   }
+  function links() {
+    var t = encodeURIComponent(text.value.trim()), tel = (toTel.value || '').replace(/[^\d+]/g, ''), mailTo = (toMail.value || '').trim();
+    var wa = document.querySelector('[data-send=wa]'), sms = document.querySelector('[data-send=sms]'), mail = document.querySelector('[data-send=mail]');
+    var n = waNumber(toTel.value);
+    wa.href = 'https://wa.me/' + (n ? n : '') + '?text=' + t;
+    sms.href = 'sms:' + tel + '?body=' + t;
+    mail.href = 'mailto:' + encodeURIComponent(mailTo).replace('%40', '@') + '?subject=' + encodeURIComponent(SUBJ) + '&body=' + t;
+  }
+  toTel.addEventListener('input', links); toMail.addEventListener('input', links);
   function write(b) {
     var fd = new FormData(); fd.append('csrfmiddlewaretoken', tok); fd.append('lang', b.getAttribute('data-msg'));
     b.classList.add('wait'); b.textContent = b.getAttribute('data-msg') === 'el' ? 'Writing one in Greek\u2026' : 'Writing one in English\u2026';
