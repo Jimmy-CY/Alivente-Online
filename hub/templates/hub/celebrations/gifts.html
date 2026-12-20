@@ -1,0 +1,17 @@
+{% extends 'hub/_phone_base.html' %}
+{# RA94, 20 Dec 2026 - Celebrations: my gifts - to buy now, ideas for later, bought this year. Private to the person who noted them. #}
+{% block title %}Gifts - Celebrations{% endblock %}
+{% block heading %}My gifts{% endblock %}
+{% block sub %}{% if to_buy %}{{ to_buy|length }} to buy soon{% else %}Nothing to buy soon{% endif %}{% if given %} &middot; {{ given|length }} bought in {{ year }}{% endif %}{% endblock %}
+{% block style %}{% include 'hub/celebrations/_style.html' %}{% endblock %}
+{% block main %}
+<h2 class="p-h2">To buy soon</h2>
+<div class="p-card list">{% for g in to_buy %}{% include 'hub/celebrations/_gift.html' %}{% empty %}<div class="p-gift"><span class="p-sub">No ideas for anyone with a day in the next month.</span></div>{% endfor %}</div>
+{% if later %}<h2 class="p-h2">Ideas for later</h2>
+<div class="p-card list">{% for g in later %}{% include 'hub/celebrations/_gift.html' %}{% endfor %}</div>{% endif %}
+<h2 class="p-h2">Bought in {{ year }}</h2>
+<div class="p-card list">{% for g in given %}{% include 'hub/celebrations/_gift.html' with done=1 %}{% empty %}<div class="p-gift"><span class="p-sub">Nothing marked bought yet this year.</span></div>{% endfor %}</div>
+{% if spent %}<p class="note">Spent in {{ year }}: &euro;{{ spent }}</p>{% endif %}
+<p class="note">Add an idea from a person&rsquo;s page. Only you can see your gifts.</p>
+{% endblock %}
+{% block tabs %}{% include 'hub/celebrations/_tabs.html' %}{% endblock %}

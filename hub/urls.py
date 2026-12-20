@@ -1,5 +1,6 @@
 from django.urls import path
 
+from . import celebrations as CS
 from . import passports as PS
 from . import views
 
@@ -28,4 +29,10 @@ urlpatterns = [
     path('passports/add/', PS.add, name='passport_add'),
     path('passports/read/', PS.read_photo, name='passport_read'),
     path('passports/<int:pk>/replace/', PS.replace, name='passport_replace'),
+    # RA94 - Celebrations on the phone
+    path('celebrations/', CS.upcoming, name='celebrations'),
+    path('celebrations/people/', CS.people, name='celebration_people'),
+    path('celebrations/gifts/', CS.gifts, name='celebration_gifts'),
+    path('celebrations/gift/', CS.gift_save, name='celebration_gift'),
+    path('celebrations/<int:pk>/', CS.person, name='celebration_person'),
 ]

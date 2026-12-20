@@ -24,10 +24,13 @@ PARTS = [
     # RA92, 20 Dec 2026
     ('passports', 'Passports', 'auth.can_access_passports',
      'When a document is due for renewal'),
+    # RA94, 20 Dec 2026
+    ('celebrations', 'Celebrations', 'auth.can_access_celebrations',
+     'A week before, the day before and on the day'),
 ]
 # How each part looks on the Notifications page: icon, colour.
 LOOK = {'study': ('study', '#0F7480'), 'wellness': ('leaf', '#4E7A5E'),
-        'passports': ('doc', '#2C4A7C')}
+        'passports': ('doc', '#2C4A7C'), 'celebrations': ('gift', '#9A2C66')}
 NAMES = {p[0]: p[1] for p in PARTS}
 
 

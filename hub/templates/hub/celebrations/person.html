@@ -1,0 +1,51 @@
+{% extends 'hub/_phone_base.html' %}
+{# RA94, 20 Dec 2026 - Celebrations: one person - call or WhatsApp, their days, my gifts for them, the note (design canvas: Celebrations - one person). The Greeting button arrives with RA95. #}
+{% block title %}{{ c.name }} - Celebrations{% endblock %}
+{% block lead %}<a class="p-iconbtn bare" href="{% url 'hub:celebrations' %}" aria-label="Back to Upcoming" data-back><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='back' %}</svg></a>{% endblock %}
+{% block heading %}{{ c.name }}{% endblock %}
+{% block sub %}{{ c.get_relationship_display }}{% if who %} &middot; relevant to {{ who|join:" and " }}{% endif %}{% endblock %}
+{% block style %}{% include 'hub/celebrations/_style.html' %}{% endblock %}
+{% block main %}
+{% with s='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' %}
+<div class="acts">
+  <a class="act{% if not wa %} off{% endif %}" {% if wa %}href="https://wa.me/{{ wa }}" target="_blank" rel="noopener"{% else %}aria-disabled="true"{% endif %}>{{ s|safe }}{% include 'hub/_icon.html' with name='chat' %}</svg>WhatsApp</a>
+  <a class="act{% if not tel %} off{% endif %}" {% if tel %}href="tel:{{ tel }}"{% else %}aria-disabled="true"{% endif %}>{{ s|safe }}{% include 'hub/_icon.html' with name='phone' %}</svg>Call</a>
+  <a class="act" href="#idea" data-idea-open>{{ s|safe }}{% include 'hub/_icon.html' with name='gift' %}</svg>Add idea</a>
+</div>
+{% endwith %}
+{% if not tel %}<p class="note">No phone number yet &ndash; add it under Personal &rarr; Celebrations on the computer.</p>{% endif %}
+<h2 class="p-h2">Days</h2>
+<div class="p-card list">{% for d in days %}<div class="p-row">
+  <span class="p-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='cal' %}</svg></span>
+  <span class="p-txt"><span class="p-name">{{ d.name }}</span><span class="p-sub">{{ d.sub }}</span></span>
+  <span class="p-chip {{ d.colour }}">{{ d.chip }}</span>
+</div>{% empty %}<div class="p-row"><span class="p-sub">No days noted yet.</span></div>{% endfor %}</div>
+<h2 class="p-h2">My gifts</h2>
+<div class="p-card list">{% for g in gifts %}<div class="p-gift">
+  <span class="p-txt"><span class="p-name">{{ g.what }}</span><span class="p-sub">{% if g.given or g.gift %}Bought{% if g.cost is not None %} &middot; &euro;{{ g.cost }}{% endif %}{% else %}Idea{% if g.budget is not None %} &middot; up to &euro;{{ g.budget }}{% endif %}{% endif %} &middot; {{ g.get_occasion_display|lower }} {{ g.year }}</span></span>
+  {% if g.given or g.gift %}<span class="p-chip grey">Bought</span>{% else %}<form method="post" action="{% url 'hub:celebration_gift' %}">{% csrf_token %}<input type="hidden" name="action" value="bought"><input type="hidden" name="gift_id" value="{{ g.pk }}"><input type="hidden" name="next" value="{{ request.path }}"><button type="submit" class="p-link">Bought</button></form>{% endif %}
+</div>{% empty %}<div class="p-gift"><span class="p-sub">No gifts noted for {{ c.name }} yet.</span></div>{% endfor %}</div>
+<form class="p-card" id="idea" method="post" action="{% url 'hub:celebration_gift' %}" data-idea {% if gifts %}hidden{% endif %}>{% csrf_token %}
+  <input type="hidden" name="action" value="idea"><input type="hidden" name="contact_id" value="{{ c.pk }}"><input type="hidden" name="next" value="{{ request.path }}">
+  <label class="f"><span>Gift idea</span><input name="what" maxlength="200" placeholder="e.g. Silk scarf (blue)" required></label>
+  <div class="two">
+    <label class="f"><span>For</span><select name="occasion">{% for k, n in occasions %}<option value="{{ k }}"{% if k == next_occasion %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+    <label class="f"><span>Up to (&euro;)</span><input name="amount" inputmode="decimal" placeholder="optional"></label>
+  </div>
+  <input type="hidden" name="year" value="{{ next_year }}">
+  <button type="submit" class="p-btn">Add the idea</button>
+  <p class="note" style="margin-top: 8px">Only you can see your gifts.</p>
+</form>
+{% if c.notes %}<div class="p-card"><p class="p-sub" style="margin: 0">Note</p><p style="margin: 4px 0 0; font-size: 15px; line-height: 21px; white-space: pre-line">{{ c.notes }}</p></div>{% endif %}
+{% endblock %}
+{% block tabs %}{% include 'hub/celebrations/_tabs.html' %}{% endblock %}
+{% block script %}
+<script>
+(function () {
+  var b = document.querySelector('[data-idea-open]'), f = document.querySelector('[data-idea]');
+  if (b && f) { b.addEventListener('click', function (e) { e.preventDefault(); f.hidden = false; f.scrollIntoView({behavior: 'smooth', block: 'center'}); f.querySelector('[name=what]').focus(); }); }
+  var back = document.querySelector('[data-back]');
+  if (back && document.referrer.indexOf(location.origin + '/app/celebrations/') === 0) { back.addEventListener('click', function (e) { e.preventDefault(); history.back(); }); }
+})();
+</script>
+{% endblock %}

@@ -56,6 +56,15 @@ class Command(BaseCommand):
             self.stdout.write('Passport reminders: %d sent.' % pp)
         except Exception as exc:                          # noqa: BLE001
             self.stdout.write('Passport reminders failed: %s' % exc)
+        # RA94, 20 Dec 2026 - celebrations on the phone. Guarded likewise.
+        try:
+            from hub import celebration_reminders as CR
+            cp = CR.run(timezone.now(), dry_run=opts['dry_run'],
+                        write=self.stdout.write,
+                        push_ok=P.configured() or opts['dry_run'])
+            self.stdout.write('Celebration reminders: %d sent.' % cp)
+        except Exception as exc:                          # noqa: BLE001
+            self.stdout.write('Celebration reminders failed: %s' % exc)
         if not P.configured() and not opts['dry_run']:
             self.stdout.write('Wellness reminders: WELLNESS_VAPID_PUBLIC and '
                               'WELLNESS_VAPID_PRIVATE are not set on this '

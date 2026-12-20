@@ -25,6 +25,9 @@ PARTS = [
     # RA92, 20 Dec 2026
     ('passports', 'Passports', 'auth.can_access_passports', '/app/passports/',
      'doc', '#2C4A7C', 'Documents and renewals'),
+    # RA94, 20 Dec 2026
+    ('celebrations', 'Celebrations', 'auth.can_access_celebrations',
+     '/app/celebrations/', 'gift', '#9A2C66', 'Birthdays, name days and gifts'),
 ]
 
 
@@ -97,8 +100,19 @@ def _passports_line(user):
     return '%d to renew' % len(due)
 
 
+def _celebrations_line(user):
+    from . import celebrations as CS
+    rows = CS.coming(user, ahead=14)
+    if not rows:
+        return 'Nothing in the next two weeks'
+    r = rows[0]
+    kind = CS.KIND.get(r['e'].event_type, 'Celebration').lower()
+    return '%s\u2019s %s %s' % (r['c'].name, kind, CS.in_words(r['left']))
+
+
 LINES = {'study': _study_line, 'wellness': _wellness_line,
-         'travel': _travel_line, 'passports': _passports_line}
+         'travel': _travel_line, 'passports': _passports_line,
+         'celebrations': _celebrations_line}
 
 
 def tiles(user):
