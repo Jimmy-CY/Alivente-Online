@@ -10,7 +10,7 @@
 <nav class="chips" aria-label="Quick filters">{% for k, n in chips %}<a href="?{% if f != k %}f={{ k }}{% endif %}{% if q %}&amp;q={{ q|urlencode }}{% endif %}"{% if f == k %} aria-current="true"{% endif %}>{{ n }}</a>{% endfor %}<a href="?all=1"{% if every and not f and not q %} aria-current="true"{% endif %}>All A&ndash;Z</a></nav>
 {% if results is not None %}
 <h2 class="p-h2">{{ results|length }} recipe{{ results|length|pluralize }}</h2>
-{% if results %}<div class="p-card list">{% for r in results %}{% include 'hub/recipes/_row.html' %}{% endfor %}</div>
+{% if results %}{% regroup results by why|yesno:"also,name" as parts %}{% for part in parts %}{% if part.grouper == 'also' and q %}<h2 class="p-h2">Also, through an ingredient</h2>{% endif %}<div class="p-card list">{% for r in part.list %}{% include 'hub/recipes/_row.html' %}{% endfor %}</div>{% endfor %}
 {% else %}<div class="p-card">Nothing matches{% if q %} &ldquo;{{ q }}&rdquo;{% endif %}. Try one word, or an ingredient.</div>{% endif %}
 {% else %}
 {% if tonight %}

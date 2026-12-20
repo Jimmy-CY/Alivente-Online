@@ -65,6 +65,15 @@ class Command(BaseCommand):
             self.stdout.write('Celebration reminders: %d sent.' % cp)
         except Exception as exc:                          # noqa: BLE001
             self.stdout.write('Celebration reminders failed: %s' % exc)
+        # RB01, 20 Dec 2026 - tomorrow's meals and what to defrost.
+        try:
+            from hub import recipe_reminders as MR
+            mp = MR.run(timezone.now(), dry_run=opts['dry_run'],
+                        write=self.stdout.write,
+                        push_ok=P.configured() or opts['dry_run'])
+            self.stdout.write('Recipe reminders: %d sent.' % mp)
+        except Exception as exc:                          # noqa: BLE001
+            self.stdout.write('Recipe reminders failed: %s' % exc)
         if not P.configured() and not opts['dry_run']:
             self.stdout.write('Wellness reminders: WELLNESS_VAPID_PUBLIC and '
                               'WELLNESS_VAPID_PRIVATE are not set on this '

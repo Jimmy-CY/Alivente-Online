@@ -27,10 +27,14 @@ PARTS = [
     # RA94, 20 Dec 2026
     ('celebrations', 'Celebrations', 'auth.can_access_celebrations',
      'A week before, the day before and on the day'),
+    # RB01, 20 Dec 2026
+    ('recipes', 'Recipes', 'auth.can_access_recipes',
+     'Tomorrow\u2019s meals and what to defrost, each evening'),
 ]
 # How each part looks on the Notifications page: icon, colour.
 LOOK = {'study': ('study', '#0F7480'), 'wellness': ('leaf', '#4E7A5E'),
-        'passports': ('doc', '#2C4A7C'), 'celebrations': ('gift', '#9A2C66')}
+        'passports': ('doc', '#2C4A7C'), 'celebrations': ('gift', '#9A2C66'),
+        'recipes': ('book', '#A8492A')}
 NAMES = {p[0]: p[1] for p in PARTS}
 
 

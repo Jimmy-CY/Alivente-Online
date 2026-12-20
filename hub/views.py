@@ -25,7 +25,7 @@ from django.utils import timezone
 
 from . import parts as P
 
-SW_VERSION = 'ra93-1'
+SW_VERSION = 'rb01-1'
 SHELL = '#0F5F6B'
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets')
 ASSET_TYPES = {

@@ -122,7 +122,7 @@ def documents(request):
         people.setdefault(r['holder'], []).append(r)
     due = sorted((r for r in live if r['due']), key=lambda r: r['left'])
     return render(request, 'hub/passports/documents.html', _ctx(
-        people=list(people.items()), first=due[0] if due else None,
+        people=list(people.items()), first=due[0] if due else None, due=due,
         due_count=len(due), total=len(live),
         inactive=[r for r in all_rows if r['d'].status == 'inactive'],
         can_edit=request.user.has_perm(EDIT), tab='documents'))

@@ -91,19 +91,47 @@ def chips():
 
 
 def search(q, f):
+    """Recipes where every word is in the name or an ingredient.
+
+    RB01 - Demetri, 20 Dec, on "Chicken soup" listing Butternut Soup
+    first: "How does the Search work?" Best first now - the whole phrase in
+    the name, then every word in the name, then the rest - and a recipe
+    found through an ingredient says which ("with chicken stock").
+    """
     rs = Recipe.objects.all()
     words = [w for w in (q or '').split() if w][:5]
     for w in words:
         rs = rs.filter(Q(recipe_name__icontains=w) |
                        Q(recipe_ingredients__ingredient__name__icontains=w))
-    if f == 'quick':
-        rs = [r for r in rs.distinct() if minutes(r) and minutes(r) <= 30]
-        return sorted(rs, key=lambda r: r.recipe_name.lower())
     if f == 'veg':
         rs = rs.filter(is_vegetarian=True)
     elif f and f.startswith('p') and f[1:].isdigit():
         rs = rs.filter(proteins__pk=int(f[1:]))
-    return list(rs.distinct().order_by('recipe_name'))
+    rs = list(rs.distinct().prefetch_related('recipe_ingredients__ingredient'))
+    if f == 'quick':
+        rs = [r for r in rs if minutes(r) and minutes(r) <= 30]
+    phrase = ' '.join(words).lower()
+
+    def rank(r):
+        name = r.recipe_name.lower()
+        r.why = ''
+        if not words:
+            return (0, name)
+        if phrase in name:
+            return (0, name)
+        missing = [w for w in words if w.lower() not in name]
+        if not missing:
+            return (1, name)
+        hits = []
+        for w in missing:
+            for ri in r.recipe_ingredients.all():
+                n = ri.ingredient.name
+                if w.lower() in n.lower() and n not in hits:
+                    hits.append(n)
+                    break
+        r.why = 'with ' + ', '.join(h.lower() for h in hits) if hits else ''
+        return (2, name)
+    return sorted(rs, key=rank)
 
 
 @login_required

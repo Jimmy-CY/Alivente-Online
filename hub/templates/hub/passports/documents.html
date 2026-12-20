@@ -1,19 +1,32 @@
 {% extends 'hub/_phone_base.html' %}
 {# RA92, 20 Dec 2026 - Passports: the family's documents by person, the most urgent renewal on top (design canvas: Passports - documents). #}
 {% block title %}Passports - Alivente{% endblock %}
+{% block style %}
+.due-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; gap: 10px; }
+.due-track::-webkit-scrollbar { display: none; }
+.due-slide { flex: 0 0 100%; scroll-snap-align: start; display: flex; gap: 12px; align-items: flex-start; }
+.due-nav { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--soft); }
+.due-nav button { width: 36px; height: 32px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--acc); display: flex; align-items: center; justify-content: center; }
+.due-nav button:disabled { opacity: .35; }
+{% endblock %}
 {% block heading %}Passports{% endblock %}
 {% block right %}{% if can_edit %}<a class="p-iconbtn" href="{% url 'hub:passport_add' %}" aria-label="Add a document from a photo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">{% include 'hub/_icon.html' with name='plus' %}</svg></a>{% endif %}{% endblock %}
 {% block sub %}{{ total }} document{{ total|pluralize }}{% if due_count %} &middot; {{ due_count }} need{{ due_count|pluralize:"s," }} renewing{% endif %}{% endblock %}
 {% block main %}
-{% if first %}
-<div class="p-card warn" style="display: flex; gap: 12px; align-items: flex-start">
-  <span class="p-ic" style="background: var(--amber-bg); color: var(--amber)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='clock' %}</svg></span>
-  <span style="flex: 1">
-    <strong style="display: block; font-size: 15px; line-height: 20px">Renew {{ first.holder }}&rsquo;s {{ first.kind|lower }}</strong>
-    <span class="p-sub">{% if first.left < 0 %}Expired {{ first.d.expiry_date|date:"j M Y" }}.{% else %}Expires {{ first.d.expiry_date|date:"j M Y" }} &middot; in {{ first.left }} day{{ first.left|pluralize }}.{% if first.d.document_type == 'passport' %} Many countries want 6 months left.{% endif %}{% endif %}</span>
-    {% if can_edit %}<form method="post" action="{% url 'hub:passport_status' first.d.pk %}" style="margin: 4px 0 0">{% csrf_token %}<input type="hidden" name="to" value="renewal"><input type="hidden" name="next" value="{% url 'hub:passports' %}"><button type="submit" class="p-link">Mark as applied for renewal</button></form>{% endif %}
-  </span>
-</div>
+{% if due %}
+{# RB01 - Demetri, 20 Dec: "Why is only Erene's passport renewal showing at the top" / "I want it then to say '1 of 4' or something". Every document that needs renewing, soonest first, one at a time: swipe or tap the arrows. #}
+<section class="due" aria-roledescription="carousel" aria-label="Documents to renew">
+  <div class="due-track" data-due>{% for r in due %}
+  <div class="p-card warn due-slide" role="group" aria-roledescription="slide" aria-label="{{ forloop.counter }} of {{ due|length }}">
+    <span class="p-ic" style="background: var(--amber-bg); color: var(--amber)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='clock' %}</svg></span>
+    <span style="flex: 1; min-width: 0">
+      <a href="{% url 'hub:passport' r.d.pk %}" style="color: inherit; text-decoration: none"><strong style="display: block; font-size: 15px; line-height: 20px">Renew {{ r.holder }}&rsquo;s {{ r.kind|lower }}</strong></a>
+      <span class="p-sub">{% if r.left < 0 %}Expired {{ r.d.expiry_date|date:"j M Y" }}.{% else %}Expires {{ r.d.expiry_date|date:"j M Y" }} &middot; in {{ r.left }} day{{ r.left|pluralize }}.{% if r.d.document_type == 'passport' %} Many countries want 6 months left.{% endif %}{% endif %}</span>
+      {% if can_edit %}<form method="post" action="{% url 'hub:passport_status' r.d.pk %}" style="margin: 4px 0 0">{% csrf_token %}<input type="hidden" name="to" value="renewal"><input type="hidden" name="next" value="{% url 'hub:passports' %}"><button type="submit" class="p-link">Mark as applied for renewal</button></form>{% endif %}
+    </span>
+  </div>{% endfor %}</div>
+  {% if due|length > 1 %}<div class="due-nav"><button type="button" data-due-prev aria-label="Previous"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='back' %}</svg></button><span data-due-count aria-live="polite">1 of {{ due|length }}</span><button type="button" data-due-next aria-label="Next"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='chev' %}</svg></button></div>{% endif %}
+</section>
 {% endif %}
 {% for name, docs in people %}
 <h2 class="p-h2">{{ name }}</h2>
@@ -27,3 +40,16 @@
 {% endif %}
 {% endblock %}
 {% block tabs %}{% include 'hub/passports/_tabs.html' %}{% endblock %}
+{% block script %}
+<script>
+(function () {
+  var t = document.querySelector('[data-due]'), c = document.querySelector('[data-due-count]'); if (!t || !c) { return; }
+  var n = t.children.length, prev = document.querySelector('[data-due-prev]'), next = document.querySelector('[data-due-next]');
+  function at() { return Math.round(t.scrollLeft / (t.children[0].offsetWidth + 10)); }
+  function show() { var i = at(); c.textContent = (i + 1) + ' of ' + n; prev.disabled = i === 0; next.disabled = i === n - 1; }
+  function go(d) { var i = Math.max(0, Math.min(n - 1, at() + d)); t.scrollTo({left: i * (t.children[0].offsetWidth + 10), behavior: 'smooth'}); }
+  prev.addEventListener('click', function () { go(-1); }); next.addEventListener('click', function () { go(1); });
+  t.addEventListener('scroll', function () { window.requestAnimationFrame(show); }); show();
+})();
+</script>
+{% endblock %}
