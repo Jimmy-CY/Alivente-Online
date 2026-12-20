@@ -1,5 +1,5 @@
 {% extends 'hub/_phone_base.html' %}
-{# RA94, 20 Dec 2026 - Celebrations: one person - call or WhatsApp, their days, my gifts for them, the note (design canvas: Celebrations - one person). The Greeting button arrives with RA95. #}
+{# RA94, 20 Dec 2026 - Celebrations: one person - call or WhatsApp, their days, my gifts for them, the note (design canvas: Celebrations - one person). RA95: Greeting and gift ideas from Claude. #}
 {% block title %}{{ c.name }} - Celebrations{% endblock %}
 {% block lead %}<a class="p-iconbtn bare" href="{% url 'hub:celebrations' %}" aria-label="Back to Upcoming" data-back><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='back' %}</svg></a>{% endblock %}
 {% block heading %}{{ c.name }}{% endblock %}
@@ -10,6 +10,7 @@
 <div class="acts">
   <a class="act{% if not wa %} off{% endif %}" {% if wa %}href="https://wa.me/{{ wa }}" target="_blank" rel="noopener"{% else %}aria-disabled="true"{% endif %}>{{ s|safe }}{% include 'hub/_icon.html' with name='chat' %}</svg>WhatsApp</a>
   <a class="act{% if not tel %} off{% endif %}" {% if tel %}href="tel:{{ tel }}"{% else %}aria-disabled="true"{% endif %}>{{ s|safe }}{% include 'hub/_icon.html' with name='phone' %}</svg>Call</a>
+  <a class="act{% if not days %} off{% endif %}" {% if days %}href="{% url 'hub:celebration_greeting' c.pk %}"{% else %}aria-disabled="true"{% endif %}>{{ s|safe }}{% include 'hub/_icon.html' with name='send' %}</svg>Greeting</a>
   <a class="act" href="#idea" data-idea-open>{{ s|safe }}{% include 'hub/_icon.html' with name='gift' %}</svg>Add idea</a>
 </div>
 {% endwith %}
@@ -25,6 +26,11 @@
   <span class="p-txt"><span class="p-name">{{ g.what }}</span><span class="p-sub">{% if g.given or g.gift %}Bought{% if g.cost is not None %} &middot; &euro;{{ g.cost }}{% endif %}{% else %}Idea{% if g.budget is not None %} &middot; up to &euro;{{ g.budget }}{% endif %}{% endif %} &middot; {{ g.get_occasion_display|lower }} {{ g.year }}</span></span>
   {% if g.given or g.gift %}<span class="p-chip grey">Bought</span>{% else %}<form method="post" action="{% url 'hub:celebration_gift' %}">{% csrf_token %}<input type="hidden" name="action" value="bought"><input type="hidden" name="gift_id" value="{{ g.pk }}"><input type="hidden" name="next" value="{{ request.path }}"><button type="submit" class="p-link">Bought</button></form>{% endif %}
 </div>{% empty %}<div class="p-gift"><span class="p-sub">No gifts noted for {{ c.name }} yet.</span></div>{% endfor %}</div>
+<div class="p-card" data-sugg-card>
+  <button type="button" class="p-btn outline" data-sugg><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='sparkle' %}</svg>Suggest gift ideas</button>
+  <div data-sugg-out role="status" aria-live="polite"></div>
+  <p class="note" style="margin-top: 8px">Claude suggests a few from who they are, their note and the occasion &ndash; never a past gift. Tap one to add it as your idea.</p>
+</div>
 <form class="p-card" id="idea" method="post" action="{% url 'hub:celebration_gift' %}" data-idea {% if gifts %}hidden{% endif %}>{% csrf_token %}
   <input type="hidden" name="action" value="idea"><input type="hidden" name="contact_id" value="{{ c.pk }}"><input type="hidden" name="next" value="{{ request.path }}">
   <label class="f"><span>Gift idea</span><input name="what" maxlength="200" placeholder="e.g. Silk scarf (blue)" required></label>
@@ -44,6 +50,33 @@
 (function () {
   var b = document.querySelector('[data-idea-open]'), f = document.querySelector('[data-idea]');
   if (b && f) { b.addEventListener('click', function (e) { e.preventDefault(); f.hidden = false; f.scrollIntoView({behavior: 'smooth', block: 'center'}); f.querySelector('[name=what]').focus(); }); }
+  var sb = document.querySelector('[data-sugg]'), so = document.querySelector('[data-sugg-out]'), tok = document.querySelector('[name=csrfmiddlewaretoken]').value;
+  function add(it, y, occ, btn) {
+    var fd = new FormData(); fd.append('csrfmiddlewaretoken', tok); fd.append('action', 'idea'); fd.append('contact_id', '{{ c.pk }}');
+    fd.append('what', it.idea); fd.append('amount', it.price || ''); fd.append('occasion', occ); fd.append('year', y); fd.append('next', location.pathname);
+    btn.disabled = true; btn.textContent = 'Adding\u2026';
+    fetch('{% url "hub:celebration_gift" %}', {method: 'POST', body: fd, credentials: 'same-origin'}).then(function () { location.reload(); });
+  }
+  if (sb) { sb.addEventListener('click', function () {
+    if (!navigator.onLine) { so.textContent = 'Needs a signal.'; return; }
+    var fd = new FormData(); fd.append('csrfmiddlewaretoken', tok);
+    sb.disabled = true; sb.lastChild.textContent = 'Thinking\u2026'; so.textContent = '';
+    fetch('{% url "hub:celebration_ideas" c.pk %}', {method: 'POST', body: fd, credentials: 'same-origin', cache: 'no-store'})
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j.ideas) { so.textContent = j.error || 'No ideas just now.'; return; }
+        so.innerHTML = '';
+        j.ideas.forEach(function (it) {
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'p-sugg';
+          var t = document.createElement('span'); t.textContent = it.idea; b.appendChild(t);
+          if (it.price) { var p = document.createElement('span'); p.className = 'p-chip grey'; p.textContent = '\u20ac' + it.price; b.appendChild(p); }
+          b.addEventListener('click', function () { add(it, j.year, j.occasion, b); });
+          so.appendChild(b);
+        });
+      })
+      .catch(function () { so.textContent = 'Needs a signal.'; })
+      .then(function () { sb.disabled = false; sb.lastChild.textContent = 'Suggest more'; });
+  }); }
   var back = document.querySelector('[data-back]');
   if (back && document.referrer.indexOf(location.origin + '/app/celebrations/') === 0) { back.addEventListener('click', function (e) { e.preventDefault(); history.back(); }); }
 })();

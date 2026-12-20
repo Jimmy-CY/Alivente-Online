@@ -39,3 +39,23 @@ class AppDevice(models.Model):
 
     def wants(self, part):
         return part not in (self.parts_off or [])
+
+
+class SantaWish(models.Model):
+    """RA95, 20 Dec 2026 - a Secret Santa wish list, written on the phone
+    (design canvas: Celebrations - Secret Santa, approved by Demetri).
+
+    One per person in one Secret Santa. Seen only by that person (who
+    signs in with the same email as their place in it) and by whoever
+    drew them - never by the organiser unless they are one of those two.
+    """
+    person = models.OneToOneField('pages.SantaPerson', on_delete=models.CASCADE,
+                                  related_name='wish')
+    text = models.TextField(max_length=600, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'hub_santa_wishes'
+
+    def __str__(self):
+        return 'Wish list of %s' % self.person

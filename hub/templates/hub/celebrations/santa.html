@@ -1,0 +1,40 @@
+{% extends 'hub/_phone_base.html' %}
+{# RA95, 20 Dec 2026 - Celebrations: Secret Santa (design canvas: Celebrations - Secret Santa). Who you are buying for, their wish list and your own - by your login email's place in a drawn Secret Santa. Only you and whoever drew you see your wish list. Events are still set up and drawn on the computer. #}
+{% block title %}Secret Santa - Celebrations{% endblock %}
+{% block heading %}Secret Santa{% endblock %}
+{% block sub %}{% with f=places.0 %}{% if f %}{{ f.ex.title }}{% if f.ex.event_date %} &middot; {{ f.ex.event_date|date:"D j M" }}{% endif %}{% else %}Nothing drawn for you yet{% endif %}{% endwith %}{% endblock %}
+{% block style %}{% include 'hub/celebrations/_style.html' %}
+.santa { border-radius: 16px; background: var(--acc); color: #fff; padding: 18px 18px 16px; }
+.santa .av { width: 48px; height: 48px; font-size: 18px; background: rgba(255,255,255,.2); color: #fff; }
+.f textarea { width: 100%; min-height: 84px; border: 1px solid #CDD3DA; border-radius: 10px; padding: 10px 12px; font: 400 16px Inter, system-ui, sans-serif; }
+.wish { white-space: pre-line; font-size: 15px; line-height: 21px; margin: 0; }
+{% endblock %}
+{% block main %}
+{% for pl in places %}
+{% if not forloop.first %}<h2 class="p-h2" style="margin-top: 14px">{{ pl.ex.title }}</h2>{% endif %}
+<div class="santa">
+  {% if pl.to %}
+  <p style="margin: 0; font-size: 13px; color: rgba(255,255,255,.85)">You are buying for</p>
+  <div style="display: flex; align-items: center; gap: 12px; margin-top: 8px"><span class="av" aria-hidden="true">{{ pl.ini }}</span><strong style="font-size: 24px; line-height: 30px">{{ pl.to.called }}</strong></div>
+  {% else %}<strong style="font-size: 18px">Drawn &ndash; your name is in the email</strong>{% endif %}
+  <p style="margin: 10px 0 0; font-size: 14px; line-height: 20px; color: rgba(255,255,255,.9)">{% if pl.budget %}Budget {{ pl.budget }} &middot; {% endif %}{% if pl.ex.event_date %}{{ pl.ex.event_date|date:"D j M" }}{% if pl.ex.place %}, {{ pl.ex.place }}{% endif %} &middot; {% endif %}only you can see this</p>
+</div>
+{% if pl.to %}<h2 class="p-h2">{{ pl.to.called }}&rsquo;s wish list</h2>
+<div class="p-card">{% if pl.their_wish %}<p class="wish">{{ pl.their_wish }}</p>{% else %}<span class="p-sub">{{ pl.to.called }} hasn&rsquo;t written one yet{% if not pl.to.email %}{% endif %}.</span>{% endif %}</div>{% endif %}
+<h2 class="p-h2">My wish list</h2>
+<form class="p-card" method="post" action="{% url 'hub:celebration_santa_wish' pl.p.pk %}">{% csrf_token %}
+  <label class="f"><span class="sr" hidden>My wish list</span><textarea name="text" maxlength="600" placeholder="e.g. Padel balls &middot; Greek coffee &middot; a book on Cyprus history" aria-label="My wish list">{{ pl.my_wish }}</textarea></label>
+  <button type="submit" class="p-btn outline">Save my wish list</button>
+  <p class="note" style="margin-top: 8px">Seen only by whoever drew you.</p>
+</form>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--soft); margin: 0 4px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='check' %}</svg>{{ pl.n }} people &middot; {{ pl.filled }} of {{ pl.n }} wish lists written</div>
+{% endfor %}
+{% for ex in organised %}
+<h2 class="p-h2">You organise</h2>
+<div class="p-card"><strong style="display: block; font-size: 15.5px">{{ ex.title }}</strong><span class="p-sub">{{ ex.people.all|length }} people &middot; {% if ex.drawn_at %}drawn {{ ex.drawn_at|date:"j M" }}{% else %}not drawn yet{% endif %}{% if ex.event_date %} &middot; {{ ex.event_date|date:"D j M" }}{% endif %}</span><p class="note" style="margin: 6px 0 0">Set up, draw and email it under Personal &rarr; Celebrations &rarr; Secret Santa on the computer.</p></div>
+{% endfor %}
+{% if not places and not organised %}
+<div class="p-card">No Secret Santa has been drawn for you yet. {% if has_email %}When someone includes you with the email you sign in with and draws, it shows here &ndash; who you are buying for, their wish list, and yours.{% else %}Add your email to My Profile so a Secret Santa that includes you can show here.{% endif %}</div>
+{% endif %}
+{% endblock %}
+{% block tabs %}{% include 'hub/celebrations/_tabs.html' %}{% endblock %}

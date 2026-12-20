@@ -9,7 +9,7 @@
 <h2 class="p-h2">{{ title }}</h2>
 <div class="p-card list">{% for r in rs %}{% include 'hub/celebrations/_event.html' %}{% endfor %}</div>
 {% empty %}
-<div class="p-card">{% if any_people %}Nothing in the next month. <a class="p-link" href="{% url 'hub:celebration_people' %}" style="display: inline; padding: 0; min-height: 0">See everyone</a>{% else %}No one yet. Add people and their days under Personal &rarr; Celebrations on the computer, and they appear here.{% endif %}</div>
+<div class="p-card">{% if any_people %}Nothing in the next month. <a class="p-link" href="{% url 'hub:celebration_people' %}" style="display: inline; padding: 0; min-height: 0">See everyone</a>{% else %}No one yet. Add people under <a class="p-link" href="{% url 'hub:celebration_people' %}" style="display: inline; padding: 0; min-height: 0">People</a>.{% endif %}</div>
 {% endfor %}
 <p class="note">The gift badge is your own &ndash; gifts are private to whoever notes them. Reminders come a week before, the day before and on the day, with Celebrations switched on under the bell on the Alivente home screen.</p>
 {% endblock %}

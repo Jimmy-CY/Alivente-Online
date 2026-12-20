@@ -1,0 +1,65 @@
+{% extends 'hub/_phone_base.html' %}
+{# RA95, 20 Dec 2026 - Celebrations: send a greeting (design canvas: Celebrations - send a greeting). Claude writes one in Greek and one in English; pick, change if you like, and send with WhatsApp, a message or email - from your own phone, as yourself. #}
+{% block title %}Greeting - {{ c.name }}{% endblock %}
+{% block lead %}<a class="p-iconbtn bare" href="{% url 'hub:celebration_person' c.pk %}" aria-label="Back to {{ c.name }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='back' %}</svg></a>{% endblock %}
+{% block heading %}Greeting{% endblock %}
+{% block sub %}{{ c.name }} &middot; {{ what|lower }}, {{ when|date:"D j M" }}{% endblock %}
+{% block style %}{% include 'hub/celebrations/_style.html' %}
+.hero { border-radius: 16px; background: var(--acc); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; min-height: 140px; padding: 16px; }
+.hero strong { font-size: 24px; line-height: 30px; }
+.msg { width: 100%; text-align: left; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font: 400 15px/21px Inter, system-ui, sans-serif; color: var(--ink); min-height: 60px; }
+.msg[aria-pressed="true"] { border: 2px solid var(--acc); padding: 11px 13px; }
+.msg.wait { color: var(--soft); }
+textarea.msg { resize: vertical; min-height: 96px; }
+.sends { display: flex; gap: 8px; }
+.sendb { flex: 1; min-height: 56px; border: 0; border-radius: 12px; background: var(--acc); color: #fff; font: 600 14px Inter, system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-decoration: none; }
+.sendb[aria-disabled="true"] { background: #C9CDD3; pointer-events: none; }
+{% endblock %}
+{% block main %}
+<div class="hero"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='star' %}</svg><strong{% if e.event_type != 'anniversary' %} lang="el"{% endif %}>{{ big }}</strong><span style="font-size: 14px; color: rgba(255,255,255,.88)">{{ c.name }} &middot; {{ when|date:"j F" }}</span></div>
+<h2 class="p-h2">Pick a message</h2>
+<button type="button" class="msg wait" data-msg="el" lang="el" aria-pressed="true">Writing one in Greek&hellip;</button>
+<button type="button" class="msg wait" data-msg="en" aria-pressed="false">Writing one in English&hellip;</button>
+<button type="button" class="msg" data-more style="color: var(--acc); font-weight: 600; display: flex; align-items: center; gap: 8px"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='sparkle' %}</svg>Suggest others</button>
+<label class="f" style="margin-top: 4px"><span>Your message (change anything)</span><textarea class="msg" data-text rows="4"></textarea></label>
+<h2 class="p-h2">Send with</h2>
+<div class="sends">
+  <a class="sendb" data-send="wa" {% if not wa %}aria-disabled="true"{% endif %} target="_blank" rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='chat' %}</svg>WhatsApp</a>
+  <a class="sendb" data-send="sms" {% if not tel %}aria-disabled="true"{% endif %}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='sms' %}</svg>Message</a>
+  <a class="sendb" data-send="mail" {% if not c.email %}aria-disabled="true"{% endif %}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='mail' %}</svg>Email</a>
+</div>
+<p class="note">It opens WhatsApp, Messages or your email with the message ready &ndash; you press send there, as yourself.{% if not tel or not c.email %} Greyed-out buttons need a phone number or email on {{ c.name }}&rsquo;s contact.{% endif %}</p>
+{% csrf_token %}
+{% endblock %}
+{% block tabs %}{% include 'hub/celebrations/_tabs.html' %}{% endblock %}
+{% block script %}
+<script>
+(function () {
+  var tok = document.querySelector('[name=csrfmiddlewaretoken]').value, text = document.querySelector('[data-text]'),
+      boxes = document.querySelectorAll('[data-msg]'), more = document.querySelector('[data-more]'),
+      WA = '{{ wa }}', TEL = '{{ tel }}', MAIL = '{{ c.email|escapejs }}', SUBJ = '{{ big|escapejs }}';
+  function pick(b) { boxes.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); if (!b.classList.contains('wait')) { text.value = b.textContent; links(); } }
+  function links() {
+    var t = encodeURIComponent(text.value.trim());
+    var wa = document.querySelector('[data-send=wa]'), sms = document.querySelector('[data-send=sms]'), mail = document.querySelector('[data-send=mail]');
+    if (WA) { wa.href = 'https://wa.me/' + WA + '?text=' + t; }
+    if (TEL) { sms.href = 'sms:' + TEL + '?body=' + t; }
+    if (MAIL) { mail.href = 'mailto:' + MAIL + '?subject=' + encodeURIComponent(SUBJ) + '&body=' + t; }
+  }
+  function write(b) {
+    var fd = new FormData(); fd.append('csrfmiddlewaretoken', tok); fd.append('lang', b.getAttribute('data-msg'));
+    b.classList.add('wait'); b.textContent = b.getAttribute('data-msg') === 'el' ? 'Writing one in Greek\u2026' : 'Writing one in English\u2026';
+    return fetch('{% url "hub:celebration_greeting_write" e.pk %}', {method: 'POST', body: fd, credentials: 'same-origin', cache: 'no-store'})
+      .then(function (r) { return r.json(); })
+      .then(function (j) { b.classList.remove('wait'); b.textContent = j.text || (j.error || 'Could not write one.'); if (!j.text) { b.classList.add('wait'); } })
+      .catch(function () { b.textContent = 'Needs a signal \u2013 type your own below.'; });
+  }
+  boxes.forEach(function (b) { b.addEventListener('click', function () { pick(b); }); });
+  text.addEventListener('input', links);
+  function all() { return Promise.all(Array.prototype.map.call(boxes, write)).then(function () { var on = document.querySelector('[data-msg][aria-pressed=true]'); if (on) { pick(on); } }); }
+  more.addEventListener('click', all);
+  if (navigator.onLine) { all(); } else { boxes.forEach(function (b) { b.textContent = 'Needs a signal \u2013 type your own below.'; }); }
+  links();
+})();
+</script>
+{% endblock %}

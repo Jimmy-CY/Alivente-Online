@@ -35,4 +35,12 @@ urlpatterns = [
     path('celebrations/gifts/', CS.gifts, name='celebration_gifts'),
     path('celebrations/gift/', CS.gift_save, name='celebration_gift'),
     path('celebrations/<int:pk>/', CS.person, name='celebration_person'),
+    # RA95 - greeting, ideas, adding a person, Secret Santa
+    path('celebrations/<int:pk>/greeting/', CS.greeting, name='celebration_greeting'),
+    path('celebrations/day/<int:pk>/write/', CS.greeting_write, name='celebration_greeting_write'),
+    path('celebrations/<int:pk>/ideas/', CS.ideas, name='celebration_ideas'),
+    path('celebrations/add/', CS.add_person, name='celebration_add'),
+    path('celebrations/nameday/', CS.nameday, name='celebration_nameday'),
+    path('celebrations/santa/', CS.santa, name='celebration_santa'),
+    path('celebrations/santa/<int:pk>/wish/', CS.santa_wish, name='celebration_santa_wish'),
 ]

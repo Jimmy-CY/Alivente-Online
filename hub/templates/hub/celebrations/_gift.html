@@ -1,5 +1,4 @@
-{# RA94 - one of my gifts in a list. #}<div class="p-gift">
-  <span class="av" aria-hidden="true" style="width: 36px; height: 36px; font-size: 13px">{{ g.who|make_list|first|upper }}</span>
-  <span class="p-txt">{% if g.contact_id %}<a href="{% url 'hub:celebration_person' g.contact_id %}" style="color: inherit; text-decoration: none">{% endif %}<span class="p-name">{{ g.what }}</span><span class="p-sub">{{ g.who }} &middot; {{ g.get_occasion_display|lower }}{% if done %}{% if g.cost is not None %} &middot; &euro;{{ g.cost }}{% endif %}{% elif g.budget is not None %} &middot; up to &euro;{{ g.budget }}{% endif %}</span>{% if g.contact_id %}</a>{% endif %}</span>
+{# RA94 - one of my gifts in a list; RA95 - under its person, so the name is not repeated. #}<div class="p-gift">
+  <span class="p-txt"><span class="p-name">{{ g.what }}</span><span class="p-sub">{{ g.get_occasion_display }}{% if g.year != year %} {{ g.year }}{% endif %}{% if done %}{% if g.cost is not None %} &middot; &euro;{{ g.cost }}{% endif %}{% elif g.budget is not None %} &middot; up to &euro;{{ g.budget }}{% endif %}</span></span>
   {% if done %}<span class="p-chip green">Bought</span>{% else %}<form method="post" action="{% url 'hub:celebration_gift' %}">{% csrf_token %}<input type="hidden" name="action" value="bought"><input type="hidden" name="gift_id" value="{{ g.pk }}"><input type="hidden" name="next" value="{% url 'hub:celebration_gifts' %}"><button type="submit" class="p-link">Bought</button></form>{% endif %}
 </div>

@@ -1,0 +1,4 @@
+{# RA95 - one person's gifts in a section of My gifts (Demetri, 20 Dec: grouped by contact). #}<div class="p-card list">
+  {% if grp.contact_id %}<a class="p-who" href="{% url 'hub:celebration_person' grp.contact_id %}">{% else %}<div class="p-who">{% endif %}<span class="av" aria-hidden="true" style="width: 32px; height: 32px; font-size: 12px">{{ grp.ini }}</span><strong>{{ grp.who }}</strong>{% if grp.gifts|length > 1 %}<span class="p-sub" style="margin-left: auto">{{ grp.gifts|length }} gifts</span>{% endif %}{% if grp.contact_id %}</a>{% else %}</div>{% endif %}
+  {% for g in grp.gifts %}{% include 'hub/celebrations/_gift.html' %}{% endfor %}
+</div>

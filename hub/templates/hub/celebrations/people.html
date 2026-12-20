@@ -2,6 +2,7 @@
 {# RA94, 20 Dec 2026 - Celebrations: everyone, A to Z, with a search. #}
 {% block title %}People - Celebrations{% endblock %}
 {% block heading %}People{% endblock %}
+{% block right %}{% if perms.auth.can_edit_celebrations %}<a class="p-iconbtn" href="{% url 'hub:celebration_add' %}" aria-label="Add a person"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">{% include 'hub/_icon.html' with name='plus' %}</svg></a>{% endif %}{% endblock %}
 {% block sub %}{{ people|length }} {{ people|length|pluralize:"person,people" }}{% endblock %}
 {% block style %}{% include 'hub/celebrations/_style.html' %}
 .find { position: relative; }
@@ -18,7 +19,7 @@
 </a>{% endfor %}</div>
 <div class="p-card" data-none hidden>No one by that name.</div>
 {% else %}
-<div class="p-card">No one yet. Add people under Personal &rarr; Celebrations on the computer.</div>
+<div class="p-card">No one yet.{% if perms.auth.can_edit_celebrations %} Tap <strong>+</strong> to add someone &ndash; from your phone&rsquo;s contacts if you like.{% endif %}</div>
 {% endif %}
 {% endblock %}
 {% block tabs %}{% include 'hub/celebrations/_tabs.html' %}{% endblock %}

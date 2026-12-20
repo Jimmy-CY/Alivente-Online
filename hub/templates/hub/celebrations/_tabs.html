@@ -1,6 +1,7 @@
-{# RA94 - Celebrations' tab bar. Secret Santa joins in RA95. #}
+{# RA94 - Celebrations' tab bar; RA95 adds Santa. #}
 <nav class="p-tabs" aria-label="Celebrations"><div class="p-tabs-in">
   <a href="{% url 'hub:celebrations' %}"{% if tab == 'upcoming' %} aria-current="page"{% endif %}><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='cal' %}</svg><span>Upcoming</span></a>
   <a href="{% url 'hub:celebration_people' %}"{% if tab == 'people' %} aria-current="page"{% endif %}><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='users' %}</svg><span>People</span></a>
   <a href="{% url 'hub:celebration_gifts' %}"{% if tab == 'gifts' %} aria-current="page"{% endif %}><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='gift' %}</svg><span>Gifts</span></a>
+  <a href="{% url 'hub:celebration_santa' %}"{% if tab == 'santa' %} aria-current="page"{% endif %}><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='star' %}</svg><span>Santa</span></a>
 </div></nav>

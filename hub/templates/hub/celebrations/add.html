@@ -1,0 +1,73 @@
+{% extends 'hub/_phone_base.html' %}
+{# RA95, 20 Dec 2026 - Celebrations: add a person, from the phone's contacts where the phone allows it, with the name day from the built-in list (Demetri: "Built-in list"). #}
+{% block title %}Add a person - Celebrations{% endblock %}
+{% block lead %}<a class="p-iconbtn bare" href="{% url 'hub:celebration_people' %}" aria-label="Back to People"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='back' %}</svg></a>{% endblock %}
+{% block heading %}Add a person{% endblock %}
+{% block sub %}Their days, and who they matter to{% endblock %}
+{% block style %}{% include 'hub/celebrations/_style.html' %}
+.f textarea { width: 100%; min-height: 70px; border: 1px solid #CDD3DA; border-radius: 10px; padding: 10px 12px; font: 400 16px Inter, system-ui, sans-serif; }
+.chk { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15px; }
+.chk input { width: 20px; height: 20px; accent-color: var(--acc); }
+.hint { background: var(--acc-soft); color: var(--acc); border-radius: 10px; padding: 8px 12px; font-size: 13.5px; line-height: 19px; margin: -4px 0 10px; }
+{% endblock %}
+{% block main %}
+{% if errors %}<div class="p-err" role="alert">{% for e in errors %}<div>{{ e }}</div>{% endfor %}</div>{% endif %}
+<button type="button" class="p-btn outline" data-pick hidden><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='contacts' %}</svg>Choose from my contacts</button>
+<form method="post" novalidate>{% csrf_token %}
+<div class="p-card">
+  <label class="f"><span>Name</span><input name="name" value="{{ v.name }}" autocomplete="off" required data-name></label>
+  <label class="f"><span>Relationship</span><select name="relationship">{% for k, n in relationships %}<option value="{{ k }}"{% if v.relationship == k %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+  <div class="two">
+    <label class="f"><span>Phone</span><input name="phone" value="{{ v.phone }}" type="tel" autocomplete="off"></label>
+    <label class="f"><span>Email</span><input name="email" value="{{ v.email }}" type="email" autocomplete="off"></label>
+  </div>
+</div>
+<div class="p-card" style="margin-top: 10px">
+  <label class="chk"><input type="checkbox" name="has_nameday" value="1" {% if v.has_nameday %}checked{% endif %} data-has>Name day</label>
+  <label class="f"><span>Date</span><input type="date" name="nameday" value="{% if v.nameday %}{{ v.nameday }}{% else %}{{ hint.date }}{% endif %}" data-nd></label>
+  <div class="hint" data-hint {% if not hint %}hidden{% endif %}>{% if hint %}{{ hint.saint }} &middot; {{ hint.words }}.{% if hint.note %} {{ hint.note }}{% endif %}{% endif %}</div>
+  <label class="f"><span>Birthday</span><input type="date" name="birthday" value="{{ v.birthday }}"></label>
+  <label class="chk" style="margin-top: -4px"><input type="checkbox" name="no_year" value="1" {% if v.no_year %}checked{% endif %}>I don&rsquo;t know the year</label>
+</div>
+{% if members %}<div class="p-card" style="margin-top: 10px">
+  <p class="p-sub" style="margin: 0 0 2px">Remind</p>
+  {% for m in members %}<label class="chk"><input type="checkbox" name="who" value="{{ m.pk }}" {% if m.pk|stringformat:"s" in v.who %}checked{% endif %}>{{ m.name }}</label>{% endfor %}
+</div>{% endif %}
+<div class="p-card" style="margin-top: 10px"><label class="f" style="margin: 0"><span>Note (optional)</span><textarea name="notes" maxlength="1000" placeholder="e.g. Prefers a call to a message">{{ v.notes }}</textarea></label></div>
+<button type="submit" class="p-btn" style="margin-top: 12px">Add to Celebrations</button>
+</form>
+{% endblock %}
+{% block tabs %}{% include 'hub/celebrations/_tabs.html' %}{% endblock %}
+{% block script %}
+<script>
+(function () {
+  var name = document.querySelector('[data-name]'), nd = document.querySelector('[data-nd]'), hint = document.querySelector('[data-hint]'),
+      has = document.querySelector('[data-has]'), typed = !!nd.value && !hint.textContent.trim(), timer;
+  nd.addEventListener('input', function () { typed = true; });
+  function look() {
+    var q = name.value.trim(); if (!q) { hint.hidden = true; return; }
+    fetch('{% url "hub:celebration_nameday" %}?name=' + encodeURIComponent(q), {credentials: 'same-origin'})
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j.date) { hint.hidden = false; hint.textContent = 'Not on the name-day list \u2013 type the date if they have one.'; return; }
+        hint.hidden = false; hint.textContent = j.saint + ' \u00b7 ' + j.words + '.' + (j.note ? ' ' + j.note : '');
+        if (!typed) { nd.value = j.date; has.checked = true; }
+      }).catch(function () {});
+  }
+  name.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(look, 350); });
+  var pickBtn = document.querySelector('[data-pick]');
+  if ('contacts' in navigator && 'select' in navigator.contacts) {
+    pickBtn.hidden = false;
+    pickBtn.addEventListener('click', function () {
+      navigator.contacts.select(['name', 'tel', 'email'], {multiple: false}).then(function (got) {
+        if (!got || !got.length) { return; }
+        var c = got[0], f = document.querySelector('form');
+        if (c.name && c.name[0]) { name.value = c.name[0]; look(); }
+        if (c.tel && c.tel[0]) { f.phone.value = c.tel[0]; }
+        if (c.email && c.email[0]) { f.email.value = c.email[0]; }
+      }).catch(function () {});
+    });
+  }
+})();
+</script>
+{% endblock %}
