@@ -1,0 +1,16 @@
+{% extends 'hub/_phone_base.html' %}
+{# RA97, 20 Dec 2026 - Recipes: stamp a saved menu onto the plan, from a day you choose. Menus are saved on the computer. #}
+{% block title %}Use a menu - Recipes{% endblock %}
+{% block lead %}<a class="p-iconbtn bare" href="{% url 'hub:recipe_plan' %}?w={{ onto|date:'Y-m-d' }}" aria-label="Back to the plan"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='back' %}</svg></a>{% endblock %}
+{% block heading %}Use a menu{% endblock %}
+{% block sub %}Its meals are added alongside what is planned{% endblock %}
+{% block style %}{% include 'hub/recipes/_style.html' %}{% endblock %}
+{% block main %}
+{% if menus %}
+<form method="get" class="p-card"><label><span class="p-sub">Starting on</span><input type="date" name="onto" value="{{ onto|date:'Y-m-d' }}" onchange="this.form.submit()" style="width: 100%; min-height: 46px; border: 1px solid #CDD3DA; border-radius: 10px; padding: 0 10px; font: 400 16px Inter, system-ui, sans-serif"></label></form>
+<div class="p-card list">{% for m in menus %}<form method="post" class="p-row" style="margin: 0">{% csrf_token %}<input type="hidden" name="menu_id" value="{{ m.menu_id }}"><input type="hidden" name="onto" value="{{ onto|date:'Y-m-d' }}">
+  <span class="p-txt"><span class="p-name">{{ m.name }}</span><span class="p-sub">{{ m.n }} meal{{ m.n|pluralize }} over {{ m.days }} day{{ m.days|pluralize }}</span></span>
+  <button type="submit" class="p-link">Add</button></form>{% endfor %}</div>
+{% else %}<div class="p-card">No menus saved yet. Save a week as a menu in the Meal planner on the computer, and it shows here.</div>{% endif %}
+{% endblock %}
+{% block tabs %}{% include 'hub/recipes/_tabs.html' %}{% endblock %}

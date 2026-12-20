@@ -1,0 +1,50 @@
+{% extends 'hub/_phone_base.html' %}
+{# RA97, 20 Dec 2026 - Recipes: the week's shopping list by aisle (design canvas: Recipes - shopping list). Ticks are kept with the plan, so everyone shopping from it sees them; they refresh every few seconds. #}
+{% block title %}Shopping - Recipes{% endblock %}
+{% block right %}{% if total %}<button type="button" class="p-iconbtn" data-share aria-label="Send the list"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='send' %}</svg></button>{% endif %}{% endblock %}
+{% block heading %}Shopping{% endblock %}
+{% block sub %}For {{ start|date:"j" }} &ndash; {{ end|date:"j M" }}{% if total %} &middot; <span data-done>{{ done }}</span> of {{ total }} ticked{% endif %}{% endblock %}
+{% block style %}{% include 'hub/recipes/_style.html' %}{% endblock %}
+{% block main %}
+<div class="weeknav"><a href="?w={{ prev }}" aria-label="Last week"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='back' %}</svg></a>{% include 'hub/recipes/_calpick.html' %}<a href="?w={{ next }}" aria-label="Next week"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='chev' %}</svg></a></div>
+{% for aisle, items in aisles %}
+<h2 class="p-h2">{{ aisle }}</h2>
+<div class="p-card" style="padding: 0 14px" data-aisle="{{ aisle }}">{% for x in items %}<label class="item"><input type="checkbox" data-key="{{ x.key }}"{% if x.key in ticked %} checked{% endif %}><span class="box" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">{% include 'hub/_icon.html' with name='check' %}</svg></span><span class="nm">{{ x.name }}{% if x.pantry %} <span class="p-chip green" style="font-size: 11px; padding: 2px 7px; text-decoration: none">in pantry</span>{% endif %}</span><span class="qt">{{ x.qty }}</span></label>{% endfor %}</div>
+{% empty %}
+<div class="p-card">Nothing to buy for this week{% if not skipped %} &ndash; plan some meals and their ingredients appear here{% endif %}.</div>
+{% endfor %}
+{% if skipped %}<p class="note">Items marked <em>in pantry</em> are your pantry staples &ndash; tick them off if you have enough.</p>{% endif %}
+<p class="note">Ticks are shared with everyone shopping from this plan.</p>
+{{ text|json_script:"list-text" }}
+{% csrf_token %}
+{% endblock %}
+{% block tabs %}{% include 'hub/recipes/_tabs.html' %}{% endblock %}
+{% block script %}
+<script>
+(function () {
+  var tok = document.querySelector('[name=csrfmiddlewaretoken]').value, boxes = document.querySelectorAll('[data-key]'), done = document.querySelector('[data-done]'), W = '{{ start|date:"Y-m-d" }}', busy = 0;
+  function count() { if (done) { done.textContent = document.querySelectorAll('[data-key]:checked').length; } }
+  boxes.forEach(function (b) { b.addEventListener('change', function () {
+    count(); busy++;
+    var fd = new FormData(); fd.append('csrfmiddlewaretoken', tok); fd.append('w', W); fd.append('key', b.getAttribute('data-key')); fd.append('on', b.checked ? '1' : '0');
+    fetch('{% url "hub:recipe_shopping_tick" %}', {method: 'POST', body: fd, credentials: 'same-origin'}).catch(function () { b.checked = !b.checked; count(); }).then(function () { busy--; });
+  }); });
+  function pull() {
+    if (busy || document.visibilityState !== 'visible' || !navigator.onLine) { return; }
+    fetch(location.pathname + '?w=' + W + '&state=1', {credentials: 'same-origin', cache: 'no-store'}).then(function (r) { return r.json(); })
+      .then(function (j) { if (busy) { return; } var on = {}; j.ticked.forEach(function (k) { on[k] = 1; }); boxes.forEach(function (b) { b.checked = !!on[b.getAttribute('data-key')]; }); count(); }).catch(function () {});
+  }
+  setInterval(pull, 8000); document.addEventListener('visibilitychange', pull);
+  var sh = document.querySelector('[data-share]');
+  if (sh) { sh.addEventListener('click', function () {
+    var t = JSON.parse(document.getElementById('list-text').textContent);
+    document.querySelectorAll('[data-aisle]').forEach(function (a) {
+      var left = [].filter.call(a.querySelectorAll('[data-key]'), function (b) { return !b.checked; });
+      if (left.length) { t += '\n\n' + a.getAttribute('data-aisle') + left.map(function (b) { var l = b.closest('.item'); return '\n\u2022 ' + l.querySelector('.nm').firstChild.textContent.trim() + ' ' + l.querySelector('.qt').textContent; }).join(''); }
+    });
+    if (navigator.share) { navigator.share({title: 'Shopping list', text: t}).catch(function () {}); }
+    else { location.href = 'https://wa.me/?text=' + encodeURIComponent(t); }
+  }); }
+})();
+</script>
+{% endblock %}

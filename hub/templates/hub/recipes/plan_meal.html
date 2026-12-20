@@ -1,0 +1,40 @@
+{% extends 'hub/_phone_base.html' %}
+{# RA97, 20 Dec 2026 - Recipes: one meal on the plan - servings, move to another day, remove, open or cook. #}
+{% block title %}{% if e.recipe %}{{ e.recipe.recipe_name }}{% else %}{{ e.note }}{% endif %} - Meal plan{% endblock %}
+{% block lead %}<a class="p-iconbtn bare" href="{% url 'hub:recipe_plan' %}?w={{ e.date|date:'Y-m-d' }}" aria-label="Back to the plan"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='back' %}</svg></a>{% endblock %}
+{% block heading %}{% if e.recipe %}{{ e.recipe.recipe_name }}{% else %}{{ e.note }}{% endif %}{% endblock %}
+{% block sub %}{{ when }}, {{ e.date|date:"j F" }}{% endblock %}
+{% block style %}{% include 'hub/recipes/_style.html' %}
+.step { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; }
+.step button { width: 44px; height: 40px; border: 0; background: none; color: var(--acc); font-size: 20px; }
+.step strong { min-width: 30px; text-align: center; font-size: 16px; }
+{% endblock %}
+{% block main %}
+{% if e.recipe %}
+<div class="p-card" style="display: flex; align-items: center; justify-content: space-between"><strong style="font-size: 15px">Servings</strong>
+  {% if can_edit %}<div class="step"><button type="button" data-d="-1" aria-label="Fewer">&minus;</button><strong data-n aria-live="polite">{{ e.servings }}</strong><button type="button" data-d="1" aria-label="More">+</button></div>{% else %}<strong>{{ e.servings }}</strong>{% endif %}</div>
+<div class="two"><a class="p-btn" href="{% url 'hub:recipe_cook' e.recipe.recipe_id %}?s={{ e.servings }}" data-cook><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{% include 'hub/_icon.html' with name='play' %}</svg>Cook</a><a class="p-btn outline" href="{% url 'hub:recipe' e.recipe.recipe_id %}?s={{ e.servings }}" data-open>Recipe</a></div>
+{% endif %}
+{% if can_edit %}
+<form method="post" class="p-card" style="display: flex; gap: 8px; align-items: flex-end">{% csrf_token %}<input type="hidden" name="action" value="move">
+  <label style="flex: 1"><span class="p-sub">Move to</span><input type="date" name="to" value="{{ e.date|date:'Y-m-d' }}" style="width: 100%; min-height: 46px; border: 1px solid #CDD3DA; border-radius: 10px; padding: 0 10px; font: 400 16px Inter, system-ui, sans-serif"></label>
+  <button type="submit" class="p-btn outline" style="width: auto">Move</button>
+</form>
+<form method="post">{% csrf_token %}<input type="hidden" name="action" value="remove"><button type="submit" class="p-btn outline" style="color: var(--red); border-color: var(--red)">Remove from the plan</button></form>
+{% endif %}
+{% endblock %}
+{% block tabs %}{% include 'hub/recipes/_tabs.html' %}{% endblock %}
+{% block script %}
+<script>
+(function () {
+  var n = document.querySelector('[data-n]'); if (!n) { return; }
+  var tok = document.querySelector('[name=csrfmiddlewaretoken]').value, links = document.querySelectorAll('[data-cook],[data-open]');
+  document.querySelectorAll('[data-d]').forEach(function (b) { b.addEventListener('click', function () {
+    var v = Math.max(1, Math.min(99, +n.textContent + +b.getAttribute('data-d')));
+    var fd = new FormData(); fd.append('csrfmiddlewaretoken', tok); fd.append('action', 'servings'); fd.append('servings', v);
+    fetch(location.pathname, {method: 'POST', body: fd, credentials: 'same-origin'}).then(function (r) { return r.json(); })
+      .then(function (j) { n.textContent = j.servings; links.forEach(function (a) { a.href = a.href.split('?')[0] + '?s=' + j.servings; }); }).catch(function () {});
+  }); });
+})();
+</script>
+{% endblock %}

@@ -14,3 +14,27 @@
 .mini span.t { display: block; padding: 8px 10px 10px; }
 .p-row .thumb { width: 52px; height: 52px; border-radius: 10px; }
 .note { font-size: 13px; line-height: 18px; color: var(--soft); margin: 2px 4px 0; }
+.weeknav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.weeknav a { width: 44px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--acc); display: flex; align-items: center; justify-content: center; }
+.weeknav strong { font-size: 15px; }
+.calpick select { min-height: 36px; border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; font: 500 14px Inter, system-ui, sans-serif; background: #fff; }
+.day { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.day:last-child { border-bottom: 0; }
+.day .dd { width: 44px; flex: none; text-align: center; }
+.day .dd span { display: block; font-size: 12px; font-weight: 600; color: var(--soft); text-transform: uppercase; }
+.day .dd strong { display: block; font-size: 19px; line-height: 24px; }
+.day.today .dd span, .day.today .dd strong { color: var(--acc); }
+.day .ms { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.day .ms a { color: var(--ink); text-decoration: none; font-size: 15px; line-height: 21px; display: block; padding: 2px 0; }
+.day .ms a small { color: var(--soft); font-size: 13px; }
+.day .addb { width: 38px; height: 38px; border-radius: 10px; background: var(--acc-soft); color: var(--acc); display: flex; align-items: center; justify-content: center; align-self: center; flex: none; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.item { display: flex; align-items: center; gap: 12px; min-height: 50px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.item:last-child { border-bottom: 0; }
+.item input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.item .box { width: 26px; height: 26px; border-radius: 8px; border: 2px solid #AEB4BD; flex: none; display: flex; align-items: center; justify-content: center; color: #fff; }
+.item input:checked + .box { background: var(--acc); border-color: var(--acc); }
+.item input:focus-visible + .box { outline: 3px solid var(--acc); outline-offset: 2px; }
+.item .nm { flex: 1; font-size: 15.5px; line-height: 20px; }
+.item .qt { font-size: 14px; color: var(--soft); }
+.item input:checked ~ .nm { color: var(--soft); text-decoration: line-through; }

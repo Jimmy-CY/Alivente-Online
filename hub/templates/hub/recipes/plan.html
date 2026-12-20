@@ -1,0 +1,18 @@
+{% extends 'hub/_phone_base.html' %}
+{# RA97, 20 Dec 2026 - Recipes: this week's plan (design canvas: Recipes - this week's plan). The same plan as the computer's Meal planner. #}
+{% block title %}Meal plan - Recipes{% endblock %}
+{% block right %}{% include 'hub/recipes/_calpick.html' %}{% endblock %}
+{% block heading %}Meal plan{% endblock %}
+{% block sub %}{{ start|date:"j M" }} &ndash; {{ end|date:"j M" }}{% if count %} &middot; {{ count }} meal{{ count|pluralize }}{% endif %}{% endblock %}
+{% block style %}{% include 'hub/recipes/_style.html' %}{% endblock %}
+{% block main %}
+<div class="weeknav"><a href="?w={{ prev }}" aria-label="Last week"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='back' %}</svg></a><strong>{% if this_week %}Next 7 days{% else %}From {{ start|date:"D j M" }}{% endif %}</strong>{% if not this_week %}<a href="?" aria-label="This week" style="width: auto; padding: 0 12px; font-weight: 600; font-size: 13.5px">Today</a>{% endif %}<a href="?w={{ next }}" aria-label="Next week"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='chev' %}</svg></a></div>
+<div class="p-card" style="padding: 2px 14px">{% for day in days %}<div class="day{% if day.today %} today{% endif %}">
+  <div class="dd"><span>{{ day.d|date:"D" }}</span><strong>{{ day.d|date:"j" }}</strong></div>
+  <div class="ms">{% for e in day.meals %}<a href="{% url 'hub:recipe_plan_meal' e.meal_entry_id %}">{% if e.recipe %}{{ e.recipe.recipe_name }} <small>&middot; {{ e.servings }}</small>{% else %}<em>{{ e.note }}</em>{% endif %}{% if e.leftover_of_id %} <small>(leftovers)</small>{% endif %}</a>{% empty %}<span class="p-sub" style="padding: 2px 0">Nothing planned</span>{% endfor %}</div>
+  {% if can_edit %}<a class="addb" href="{% url 'hub:recipe_plan_add' %}?d={{ day.d|date:'Y-m-d' }}" aria-label="Add a meal on {{ day.d|date:'l j F' }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">{% include 'hub/_icon.html' with name='plus' %}</svg></a>{% endif %}
+</div>{% endfor %}</div>
+<div class="two"><a class="p-btn" href="{% url 'hub:recipe_shopping' %}?w={{ start|date:'Y-m-d' }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='cart' %}</svg>Shopping list</a>{% if can_edit %}<a class="p-btn outline" href="{% url 'hub:recipe_plan_menu' %}?onto={{ start|date:'Y-m-d' }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='book' %}</svg>Use a menu</a>{% endif %}</div>
+{% if cal.owner_id != request.user.pk %}<p class="note">You are looking at {{ cal.owner.first_name|default:cal.owner.username }}&rsquo;s plan, which is shared with you.</p>{% endif %}
+{% endblock %}
+{% block tabs %}{% include 'hub/recipes/_tabs.html' %}{% endblock %}

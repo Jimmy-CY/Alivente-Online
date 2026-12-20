@@ -59,3 +59,23 @@ class SantaWish(models.Model):
 
     def __str__(self):
         return 'Wish list of %s' % self.person
+
+
+class ShopTick(models.Model):
+    """RA97, 20 Dec 2026 - one line of a week's shopping list ticked off in
+    the shop (design canvas: Recipes - shopping list, "ticked off in the
+    shop and shared between phones"). It belongs to the meal plan and the
+    week, not to the phone or the person, so whoever shops from the same
+    plan sees the same ticks. The key is the item and its amount: if the
+    plan changes the amount, it is a new line to buy."""
+    calendar = models.ForeignKey('pages.MealCalendar', on_delete=models.CASCADE,
+                                 related_name='+')
+    week = models.DateField()
+    key = models.CharField(max_length=200)
+    by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+                           null=True, blank=True, related_name='+')
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'hub_shop_ticks'
+        unique_together = [('calendar', 'week', 'key')]

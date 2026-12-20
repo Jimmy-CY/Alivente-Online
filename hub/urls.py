@@ -2,6 +2,7 @@ from django.urls import path
 
 from . import celebrations as CS
 from . import passports as PS
+from . import recipe_plan as RP
 from . import recipes as RS
 from . import views
 
@@ -47,6 +48,13 @@ urlpatterns = [
     # RA96 - Recipes on the phone
     path('recipes/', RS.find, name='recipes'),
     path('recipes/favourites/', RS.favourite_list, name='recipe_favourites'),
+    # RA97 - the meal plan and the shopping list
+    path('recipes/plan/', RP.plan, name='recipe_plan'),
+    path('recipes/plan/add/', RP.add, name='recipe_plan_add'),
+    path('recipes/plan/meal/<int:pk>/', RP.meal, name='recipe_plan_meal'),
+    path('recipes/plan/menu/', RP.menu, name='recipe_plan_menu'),
+    path('recipes/shopping/', RP.shopping, name='recipe_shopping'),
+    path('recipes/shopping/tick/', RP.tick, name='recipe_shopping_tick'),
     path('recipes/<int:pk>/', RS.recipe, name='recipe'),
     path('recipes/<int:pk>/cook/', RS.cook, name='recipe_cook'),
     path('recipes/<int:pk>/favourite/', RS.favourite, name='recipe_favourite'),

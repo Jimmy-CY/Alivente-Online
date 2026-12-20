@@ -174,11 +174,15 @@ def nutrition(r):
         c = r.nutrition_cache
     except Exception:                                   # noqa: BLE001
         c = None
-    if c is None or c.calories_per_serving is None:
+    # RA97 - Demetri, 20 Dec: "can we make the nutritional values per
+    # 100g and not per serving?" Per 100 g, so recipes compare whatever
+    # their servings - and it does not change with the servings stepper.
+    if c is None or c.calories_per_100g is None:
         return None
-    f = lambda v: None if v is None else round(float(v))  # noqa: E731
-    return {'kcal': f(c.calories_per_serving), 'protein': f(c.protein_per_serving),
-            'carbs': f(c.carbs_per_serving), 'fat': f(c.fat_per_serving),
+    f = lambda v: None if v is None else round(float(v), 1 if float(v) < 10 else 0)  # noqa: E731
+    g = lambda v: None if v is None else ('%g' % f(v))  # noqa: E731
+    return {'kcal': g(c.calories_per_100g), 'protein': g(c.protein_per_100g),
+            'carbs': g(c.carbs_per_100g), 'fat': g(c.fat_per_100g),
             'complete': c.is_complete}
 
 

@@ -1,0 +1,24 @@
+{% extends 'hub/_phone_base.html' %}
+{# RA97, 20 Dec 2026 - Recipes: put a recipe, or a note, on a day of the plan. #}
+{% block title %}Add a meal - Recipes{% endblock %}
+{% block lead %}<a class="p-iconbtn bare" href="{% url 'hub:recipe_plan' %}?w={{ when|date:'Y-m-d' }}" aria-label="Back to the plan"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='back' %}</svg></a>{% endblock %}
+{% block heading %}Add a meal{% endblock %}
+{% block sub %}{{ label }}, {{ when|date:"j F" }}{% endblock %}
+{% block style %}{% include 'hub/recipes/_style.html' %}
+.pick { width: 100%; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; }
+{% endblock %}
+{% block main %}
+<form method="get" role="search"><input type="hidden" name="d" value="{{ when|date:'Y-m-d' }}"><label class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">{% include 'hub/_icon.html' with name='search' %}</svg><input type="search" name="q" value="{{ q }}" placeholder="Search a recipe or an ingredient" aria-label="Search recipes" enterkeyhint="search"></label></form>
+{% if found is not None %}<h2 class="p-h2">{{ found|length }} found</h2>
+<div class="p-card list">{% for r in found %}{% include 'hub/recipes/_pick.html' %}{% empty %}<p class="p-sub" style="padding: 12px 0">Nothing matches &ldquo;{{ q }}&rdquo;.</p>{% endfor %}</div>
+{% else %}
+{% if favs %}<h2 class="p-h2">Favourites</h2><div class="p-card list">{% for r in favs %}{% include 'hub/recipes/_pick.html' %}{% endfor %}</div>{% endif %}
+{% if recent %}<h2 class="p-h2">On the plan lately</h2><div class="p-card list">{% for r in recent %}{% include 'hub/recipes/_pick.html' %}{% endfor %}</div>{% endif %}
+{% endif %}
+<h2 class="p-h2">Or a note</h2>
+<form method="post" class="p-card" style="display: flex; gap: 8px; align-items: center">{% csrf_token %}<input type="hidden" name="d" value="{{ when|date:'Y-m-d' }}">
+  <input name="note" maxlength="200" placeholder="e.g. Eating out, Leftovers" aria-label="A note for the day" style="flex: 1; min-height: 46px; border: 1px solid #CDD3DA; border-radius: 10px; padding: 0 12px; font: 400 16px Inter, system-ui, sans-serif">
+  <button type="submit" class="p-btn" style="width: auto">Add</button>
+</form>
+{% endblock %}
+{% block tabs %}{% include 'hub/recipes/_tabs.html' %}{% endblock %}
