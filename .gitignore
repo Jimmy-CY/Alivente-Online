@@ -57,3 +57,6 @@ live-invoices/
 
 # WL-19, 12 Nov 2026 - progress photos (encrypted) on a laptop; never committed.
 /wellness_private/
+
+# RA89, 20 Dec 2026 - database dumps hold real data; never commit them.
+/Dump*.sql
