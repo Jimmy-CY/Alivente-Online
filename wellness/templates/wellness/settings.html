@@ -43,26 +43,11 @@
 
 {% if tested %}<div class="w-card soft" role="status" style="padding:12px 16px">{% if tested == '0' %}The test could not reach a phone. Turn reminders on again on the phone, then try once more.{% else %}Test sent - it should arrive in a few seconds.{% endif %}</div>{% endif %}
 
-{# WL-4b, 30 Oct 2026 - phone reminders. #}
-<section class="w-card" style="gap:12px" data-push data-key="{{ push_key }}" data-subscribe="{% url 'wellness:push_subscribe' %}">
+{# RA91, 20 Dec 2026 - phone notifications are set in one place for every part: the Alivente app's Notifications page. #}
+<section class="w-card" style="gap:10px">
   <h2 class="w-h2">Reminders on this phone</h2>
-  {% if push_ready %}
-  <p class="w-small w-quiet" style="margin:0">Gentle nudges at the times you choose. On iPhone, reminders work in the Wellness app on your home screen, not in Safari.</p>
-  <button type="button" class="w-btn full" data-push-on>Turn on reminders here</button>
-  <p class="w-small w-quiet" style="margin:0" data-push-state role="status"></p>
-  {% else %}
-  <p class="w-small w-quiet" style="margin:0">Reminders are not switched on for Alivente yet. They arrive with a short setup on the server.</p>
-  {% endif %}
-  {% if devices %}
-  <div class="w-label">Phones that get reminders</div>
-  {% for d in devices %}
-  <div class="w-row" style="padding:0">
-    <span class="w-row-main"><span class="w-row-name">{{ d.label|default:"A phone" }}</span><span class="w-row-sub">Added {{ d.created_at|date:"j M" }}</span></span>
-    <form method="post" action="{% url 'wellness:push_unsubscribe' %}">{% csrf_token %}<input type="hidden" name="device" value="{{ d.pk }}"><button type="submit" class="w-btn ghost">Stop</button></form>
-  </div>
-  {% endfor %}
-  <form method="post" action="{% url 'wellness:push_test' %}">{% csrf_token %}<button type="submit" class="w-btn ghost full">Send me a test</button></form>
-  {% endif %}
+  <p class="w-small w-quiet" style="margin:0">Turn notifications on, and choose which parts may notify each phone, in one place for all of Alivente.</p>
+  <a class="w-btn full" href="{% url 'hub:notifications' %}">Open Notifications</a>
 </section>
 
 <form method="post" class="w-card" style="gap:14px">

@@ -21,4 +21,6 @@ def alivente_phone(context):
         'qr': svg(request.build_absolute_uri('/app/'), 'qr',
                   'Scan to open Alivente on your phone'),
         'parts': P.parts_for(request.user),
+        # RA91 - how many phones have notifications on
+        'phones': request.user.app_devices.count(),
     }, request=request)

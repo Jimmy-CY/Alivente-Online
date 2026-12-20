@@ -25,7 +25,7 @@ from django.utils import timezone
 
 from . import parts as P
 
-SW_VERSION = 'ra90-1'
+SW_VERSION = 'ra91-1'
 SHELL = '#0F5F6B'
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'assets')
 ASSET_TYPES = {
@@ -33,6 +33,7 @@ ASSET_TYPES = {
     'icon-512.png': 'image/png',
     'icon-maskable-512.png': 'image/png',
     'apple-touch-icon.png': 'image/png',
+    'badge-96.png': 'image/png',
 }
 APP_PATHS = ['/app/', '/study/', '/wellness/', '/travel/m/']
 
@@ -103,6 +104,23 @@ self.addEventListener('activate', (e) => {
     k.startsWith('alv-') && k !== PAGES && k !== FILES).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
+// RA91 - every part's notifications arrive here; a tap opens the right page.
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (x) { d = {body: e.data ? e.data.text() : ''}; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Alivente', {
+    body: d.body || '', tag: d.tag || 'alivente', data: {url: d.url || '/app/'},
+    icon: '/app/a/icon-192.png', badge: '/app/a/badge-96.png'}));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || '/app/', self.location.origin).href;
+  e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then((cs) => {
+    const mine = cs.find((c) => c.url.startsWith(self.location.origin));
+    if (mine) { return mine.focus().then((c) => (c && c.navigate ? c.navigate(url) : null)).catch(() => self.clients.openWindow(url)); }
+    return self.clients.openWindow(url);
+  }));
+});
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -145,3 +163,122 @@ def asset(request, name):
         r = HttpResponse(fh.read(), content_type=ASSET_TYPES[name])
     r['Cache-Control'] = 'public, max-age=604800'
     return r
+
+
+# ---------------------------------------------------------------- RA91
+# One notification set-up (Demetri, 20 Dec): one "allow" per phone, a
+# switch per part per phone, a tap opens the right part.
+import json as _json
+
+from django.views.decorators.http import require_POST
+from django.http import JsonResponse
+
+from wellness import push as WP
+
+from . import notify as N
+from .models import AppDevice
+
+
+@login_required
+def notifications(request):
+    parts = N.parts_for(request.user)
+    return render(request, 'hub/notifications.html', {
+        'parts': parts, 'shell': SHELL,
+        'ready': WP.configured(),
+        'key': WP.raw_key_words(WP.public_key()),
+        'phones': AppDevice.objects.filter(user=request.user),
+        'tested': request.GET.get('tested'),
+    })
+
+
+def _body(request):
+    try:
+        return _json.loads(request.body or b'{}')
+    except ValueError:
+        return {}
+
+
+def _mine(request, endpoint):
+    return AppDevice.objects.filter(
+        user=request.user,
+        endpoint_hash=WP.endpoint_hash(endpoint or '')).first()
+
+
+def _state(dev):
+    return {'on': True, 'id': dev.pk, 'label': dev.label,
+            'off': list(dev.parts_off or [])}
+
+
+@login_required
+@require_POST
+def push_subscribe(request):
+    sub = _body(request).get('subscription') or {}
+    endpoint = sub.get('endpoint') or ''
+    keys = sub.get('keys') or {}
+    p256dh, auth = keys.get('p256dh') or '', keys.get('auth') or ''
+    if not endpoint.startswith('https://') or not p256dh or not auth or \
+            len(p256dh) > 255 or len(auth) > 64 or len(endpoint) > 2000:
+        return JsonResponse({'ok': False}, status=400)
+    h = WP.endpoint_hash(endpoint)
+    dev = AppDevice.objects.filter(endpoint_hash=h).first()
+    new = dev is None or dev.user_id != request.user.pk
+    if dev is None:
+        dev = AppDevice(endpoint_hash=h)
+    dev.user = request.user
+    dev.endpoint, dev.p256dh, dev.auth = endpoint, p256dh, auth
+    dev.label = N.label_for(request)[:80]
+    dev.failures = 0
+    if new:
+        dev.parts_off = N.starting_parts_off(request.user)
+    dev.save()
+    return JsonResponse({'ok': True, **_state(dev)})
+
+
+@login_required
+@require_POST
+def push_state(request):
+    dev = _mine(request, _body(request).get('endpoint'))
+    return JsonResponse(_state(dev) if dev else {'on': False})
+
+
+@login_required
+@require_POST
+def push_part(request):
+    data = _body(request)
+    dev = _mine(request, data.get('endpoint'))
+    part = data.get('part')
+    if dev is None or part not in N.NAMES:
+        return JsonResponse({'ok': False}, status=400)
+    off = [p for p in (dev.parts_off or []) if p != part]
+    if not data.get('on'):
+        off.append(part)
+    dev.parts_off = sorted(set(off))
+    dev.save(update_fields=['parts_off'])
+    return JsonResponse({'ok': True, **_state(dev)})
+
+
+@login_required
+@require_POST
+def push_forget(request):
+    """Stop one phone - this one (by endpoint) or another (by id)."""
+    data = _body(request) if request.content_type == 'application/json' \
+        else request.POST
+    qs = AppDevice.objects.filter(user=request.user)
+    if data.get('device'):
+        qs = qs.filter(pk=data.get('device'))
+    else:
+        qs = qs.filter(endpoint_hash=WP.endpoint_hash(
+            data.get('endpoint') or ''))
+    qs.delete()
+    if request.content_type == 'application/json':
+        return JsonResponse({'ok': True})
+    return redirect('hub:notifications')
+
+
+@login_required
+@require_POST
+def push_test(request):
+    n = sum(1 for d in AppDevice.objects.filter(user=request.user)
+            if WP.send(d, 'Alivente', 'Notifications work on this phone.',
+                       '/app/notifications/', 'alivente-test'))
+    return redirect('/app/notifications/?tested=%d' % n)

@@ -121,10 +121,11 @@ def send(device, title, body, url='/wellness/', tag='wellness'):
 
 
 def send_to_user(user, title, body, url='/wellness/', tag='wellness'):
-    """To every phone the person allowed. Returns how many took it."""
-    from .models import PushDevice
-    return sum(1 for d in list(PushDevice.objects.filter(user=user))
-               if send(d, title, body, url, tag))
+    """To every phone the person allowed. Returns how many took it.
+    RA91, 20 Dec 2026 - through hub.notify: the Alivente app's phones whose
+    Wellness switch is on, else the old Wellness phones as before."""
+    from hub import notify
+    return notify.send_to_user(user, 'wellness', title, body, url, tag)
 
 
 def raw_key_words(b64):

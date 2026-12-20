@@ -1,0 +1,178 @@
+<!doctype html>
+{# RA91, 20 Dec 2026 - the one app's Notifications page (design canvas, page One app). For THIS phone: allow once, then a switch per part. Other phones are listed so one can be stopped from here. #}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Notifications - Alivente</title>
+<meta name="theme-color" content="{{ shell }}">
+<link rel="manifest" href="{% url 'hub:manifest' %}" crossorigin="use-credentials">
+<link rel="icon" href="{% url 'hub:asset' 'icon-192.png' %}">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+:root { --ink: #1F2933; --soft: #5B6573; --line: #E3E6EA; --ground: #F3F4F6; --shell: {{ shell }}; --good: #1D6B3F; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--ground); -webkit-text-size-adjust: 100%; }
+.n-app { max-width: 560px; margin: 0 auto; min-height: 100vh; padding: calc(10px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
+.n-back { width: 44px; height: 44px; margin-left: -10px; display: flex; align-items: center; justify-content: center; color: var(--ink); }
+h1 { margin: 2px 0 0; font-size: 26px; line-height: 32px; }
+.n-lead { margin: 4px 0 0; font-size: 14px; line-height: 20px; color: var(--soft); }
+.n-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.n-card.list { padding: 4px 16px; }
+.n-status { display: flex; align-items: center; gap: 10px; font-size: 14.5px; line-height: 20px; }
+.n-status strong { display: block; }
+.n-status .sub { display: block; color: var(--soft); font-size: 13px; }
+.n-btn { min-height: 48px; width: 100%; border: 0; border-radius: 12px; background: var(--shell); color: #fff; font: 600 15.5px Inter, system-ui, sans-serif; }
+.n-link { background: none; border: 0; padding: 8px 0; min-height: 44px; color: var(--shell); font: 600 14px Inter, system-ui, sans-serif; }
+.n-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.n-row:last-child { border-bottom: 0; }
+.n-ic { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex: none; }
+.n-txt { flex: 1; min-width: 0; }
+.n-name { display: block; font-size: 15px; line-height: 20px; font-weight: 600; }
+.n-what { display: block; font-size: 13px; line-height: 18px; color: var(--soft); }
+.n-sw { position: relative; width: 52px; height: 32px; border: 0; border-radius: 999px; background: #C9CED6; flex: none; padding: 0; }
+.n-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: left .15s; }
+.n-sw[aria-checked="true"] { background: var(--shell); }
+.n-sw[aria-checked="true"]::after { left: 23px; }
+.n-sw:disabled { opacity: .45; }
+.n-sw:focus-visible, .n-btn:focus-visible, .n-link:focus-visible { outline: 3px solid var(--shell); outline-offset: 2px; }
+.n-note { margin: 0 4px; font-size: 13px; line-height: 19px; color: var(--soft); }
+.n-h2 { margin: 6px 2px 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--soft); }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .n-sw::after { transition: none; } }
+</style>
+</head>
+<body>
+<main class="n-app" data-n data-key="{{ key }}" data-ready="{% if ready %}1{% endif %}">
+  {% csrf_token %}
+  <header>
+    <a class="n-back" href="{% url 'hub:home' %}" aria-label="Back to the Alivente home screen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></a>
+    <h1>Notifications</h1>
+    <p class="n-lead">For this phone. Each phone keeps its own choices.</p>
+  </header>
+
+  {% if tested %}<div class="n-card" role="status">{% if tested == '0' %}The test could not reach a phone. Turn notifications on again on the phone, then try once more.{% else %}Test sent &ndash; it should arrive in a few seconds.{% endif %}</div>{% endif %}
+
+  {% if not ready %}
+  <div class="n-card">Notifications are not switched on for Alivente yet. They arrive with a short setup on the server.</div>
+  {% elif not parts %}
+  <div class="n-card">None of your parts sends notifications to a phone yet.</div>
+  {% else %}
+  <div class="n-card" data-n-off>
+    <p style="margin: 0 0 12px; font-size: 14.5px; line-height: 21px">Allow Alivente to notify this phone once; then choose below which parts may.</p>
+    <button type="button" class="n-btn" data-n-allow>Turn on notifications on this phone</button>
+    <p class="n-what" data-n-msg role="status" style="margin-top: 8px"></p>
+  </div>
+  <div class="n-card" data-n-on hidden>
+    <div class="n-status">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--good)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      <span style="flex: 1"><strong>Allowed on this phone</strong><span class="sub" data-n-label></span></span>
+      <form method="post" action="{% url 'hub:push_test' %}">{% csrf_token %}<button type="submit" class="n-link">Send a test</button></form>
+    </div>
+  </div>
+  <div class="n-card list" aria-label="Which parts may notify this phone">
+    {% for key, name, perm, what in parts %}
+    <div class="n-row">
+      <span class="n-ic" style="background: {% if key == 'study' %}#0F7480{% elif key == 'wellness' %}#4E7A5E{% else %}{{ shell }}{% endif %}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% if key == 'study' %}{% include 'hub/_icon.html' with name='study' %}{% else %}{% include 'hub/_icon.html' with name='leaf' %}{% endif %}</svg></span>
+      <span class="n-txt"><span class="n-name" id="n-{{ key }}">{{ name }}</span><span class="n-what">{{ what }}</span></span>
+      <button type="button" class="n-sw" role="switch" aria-checked="false" aria-labelledby="n-{{ key }}" data-n-part="{{ key }}" disabled></button>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="n-note">A part switched off sends nothing to this phone. Each part&rsquo;s own settings still choose <em>when</em> &ndash; Study: how long before each item; Wellness: the time of each reminder. On an iPhone, notifications work in the Alivente app on the home screen, not in Safari.</p>
+  <div data-n-on hidden><button type="button" class="n-link" data-n-stop>Stop notifications on this phone</button></div>
+  {% endif %}
+
+  {% if phones|length > 0 %}
+  <p class="n-h2">Phones with notifications</p>
+  <div class="n-card list">
+    {% for d in phones %}
+    <div class="n-row">
+      <span class="n-txt"><span class="n-name">{{ d.label|default:"A phone" }}</span><span class="n-what">Added {{ d.created_at|date:"j M Y" }}{% if d.last_ok_at %} &middot; last reached {{ d.last_ok_at|date:"j M" }}{% endif %}</span></span>
+      <form method="post" action="{% url 'hub:push_forget' %}">{% csrf_token %}<input type="hidden" name="device" value="{{ d.pk }}"><button type="submit" class="n-link">Stop</button></form>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</main>
+<script>
+(function () {
+  var root = document.querySelector('[data-n]');
+  if (!root || !root.dataset.ready || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+    var m = document.querySelector('[data-n-msg]');
+    if (m && root && root.dataset.ready) { m.textContent = 'This browser cannot get notifications. Open Alivente from your home screen.'; }
+    var b = document.querySelector('[data-n-allow]'); if (b && root && root.dataset.ready) { b.disabled = true; }
+    return;
+  }
+  var csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+  var endpoint = null;
+  function post(url, data) {
+    return fetch(url, {method: 'POST', credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
+      body: JSON.stringify(data)}).then(function (r) { return r.json(); });
+  }
+  function show(st) {
+    var on = !!(st && st.on);
+    document.querySelectorAll('[data-n-on]').forEach(function (el) { el.hidden = !on; });
+    document.querySelectorAll('[data-n-off]').forEach(function (el) { el.hidden = on; });
+    var lab = document.querySelector('[data-n-label]'); if (lab && on) { lab.textContent = st.label || ''; }
+    document.querySelectorAll('[data-n-part]').forEach(function (sw) {
+      sw.disabled = !on;
+      sw.setAttribute('aria-checked', on && (st.off || []).indexOf(sw.dataset.nPart) < 0 ? 'true' : 'false');
+    });
+  }
+  function key(b64) {
+    var p = '='.repeat((4 - b64.length % 4) % 4), s = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/'));
+    var out = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) { out[i] = s.charCodeAt(i); } return out;
+  }
+  var ready = navigator.serviceWorker.register('{% url "hub:service_worker" %}', {scope: '/'}).then(function () { return navigator.serviceWorker.ready; });
+  ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+    if (!sub) { show(null); return; }
+    endpoint = sub.endpoint;
+    return post('{% url "hub:push_state" %}', {endpoint: endpoint}).then(show);
+  }).catch(function () { show(null); });
+  var allow = document.querySelector('[data-n-allow]'), msg = document.querySelector('[data-n-msg]');
+  if (allow) {
+    allow.addEventListener('click', function () {
+      allow.disabled = true; if (msg) { msg.textContent = 'Asking the phone…'; }
+      Promise.resolve(window.Notification && Notification.requestPermission ? Notification.requestPermission() : 'granted').then(function (p) {
+        if (p !== 'granted') { throw new Error('denied'); }
+        return ready;
+      }).then(function (reg) {
+        return reg.pushManager.getSubscription().then(function (old) {
+          return old || reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: key(root.dataset.key)});
+        });
+      }).then(function (sub) {
+        endpoint = sub.endpoint;
+        return post('{% url "hub:push_subscribe" %}', {subscription: sub.toJSON()});
+      }).then(function (st) { if (msg) { msg.textContent = ''; } show(st); })
+        .catch(function (e) {
+          allow.disabled = false;
+          if (msg) { msg.textContent = (e && e.message === 'denied') ? 'Notifications are blocked for Alivente in the phone\u2019s settings. Allow them there, then try again.' : 'That did not work. Check the signal and try again.'; }
+        });
+    });
+  }
+  document.querySelectorAll('[data-n-part]').forEach(function (sw) {
+    sw.addEventListener('click', function () {
+      if (!endpoint) { return; }
+      var on = sw.getAttribute('aria-checked') !== 'true';
+      sw.setAttribute('aria-checked', on ? 'true' : 'false');
+      post('{% url "hub:push_part" %}', {endpoint: endpoint, part: sw.dataset.nPart, on: on}).then(show)
+        .catch(function () { sw.setAttribute('aria-checked', on ? 'false' : 'true'); });
+    });
+  });
+  var stop = document.querySelector('[data-n-stop]');
+  if (stop) {
+    stop.addEventListener('click', function () {
+      ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+        var ep = sub ? sub.endpoint : endpoint;
+        return post('{% url "hub:push_forget" %}', {endpoint: ep}).then(function () { return sub ? sub.unsubscribe() : null; });
+      }).then(function () { window.location.reload(); });
+    });
+  }
+})();
+</script>
+</body>
+</html>

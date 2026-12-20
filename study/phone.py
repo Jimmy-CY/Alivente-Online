@@ -14,7 +14,6 @@ import json
 import os
 
 from django.http import Http404, HttpResponse, JsonResponse
-from django.shortcuts import render
 from django.views.decorators.http import require_POST
 
 from wellness import push as WP
@@ -158,14 +157,11 @@ def asset(request, name):
 
 @study_view
 def phone_page(request):
-    from travel.barcodes import svg
-    return render(request, 'study/phone.html', {
-        'qr': svg(request.build_absolute_uri('/study/today/'), 'qr',
-                  'Scan to open the Study Planner on your phone'),
-        'push_ready': WP.configured(),
-        'push_key': WP.raw_key_words(WP.public_key()),
-        'devices': PushDevice.objects.filter(user=request.user).count(),
-    })
+    # RA91, 20 Dec 2026 - notifications are set in one place for every
+    # part: the Alivente app's Notifications page.
+    from django.shortcuts import redirect
+    return redirect('hub:notifications')
+
 
 
 # ------------------------------------------------------------------ push
@@ -222,5 +218,8 @@ def push_test(request):
 
 
 def send_to_user(user, title, body, url='/study/today/', tag='study'):
-    return sum(1 for d in list(PushDevice.objects.filter(user=user))
-               if WP.send(d, title, body, url, tag))
+    """RA91, 20 Dec 2026 - through hub.notify: the Alivente app's phones
+    whose Study switch is on, else the old Study phones as before."""
+    from hub import notify
+    return notify.send_to_user(user, 'study', title, body, url, tag)
+

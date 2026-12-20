@@ -91,8 +91,10 @@ class Shell(TestCase):
         _user('erene')
         self.client.login(username='erene', password='pw-x-123')
         r = self.client.get('/study/phone/')
-        self.assertContains(r, 'Put the Study Planner on your phone')
-        self.assertContains(r, '<svg')
+        # RA91, 20 Dec 2026 - notifications are set in one place now: the
+        # Alivente app's Notifications page (installing is on My Profile).
+        self.assertEqual((r.status_code, r['Location']),
+                         (302, '/app/notifications/'))
 
 
 class Push(TestCase):

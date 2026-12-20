@@ -8,7 +8,6 @@ screen - if it cannot be worked out, the tile shows its plain words.
 Passports, Celebrations and Recipes join here as their phone versions
 are built (RA92 onwards).
 """
-import datetime as dt
 import logging
 
 from django.utils import timezone
