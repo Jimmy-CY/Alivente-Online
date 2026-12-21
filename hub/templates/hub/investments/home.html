@@ -8,6 +8,7 @@
 {% block main %}
 {% for m in messages %}<div class="p-msg">{{ m }}</div>{% endfor %}
 {% if failed %}<div class="warn">{{ failed }} price{{ failed|pluralize }} could not be fetched just now &ndash; the last known {{ failed|pluralize:"is,are" }} shown.</div>{% endif %}
+{% if pf.no_rate or pf.no_price %}<div class="warn">Not in the totals yet: {% for p in pf.no_rate %}{{ p.inst.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if pf.no_rate %} (no exchange rate yet){% endif %}{% if pf.no_rate and pf.no_price %}; {% endif %}{% for p in pf.no_price %}{{ p.inst.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if pf.no_price %} (no price yet){% endif %}. <a href="?refresh=1" style="color: inherit; font-weight: 600">Try again</a></div>{% endif %}
 {% if not pf.all %}
 <div class="p-card"><strong>No shares yet.</strong><p class="note" style="margin: 6px 0 0">{% if perms.auth.can_edit_investments %}Tap <strong>Add</strong> to find a share and enter your first trade.{% else %}Nothing has been added yet.{% endif %}</p></div>
 {% else %}

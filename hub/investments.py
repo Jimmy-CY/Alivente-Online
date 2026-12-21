@@ -48,13 +48,12 @@ def holding(request, pk):
     pos = engine.positions(request.user).get(inst.id)
     if pos is None:
         return redirect('hub:investments')
-    market.refresh([inst])
+    code = request.GET.get('r', '1Y')
+    start, end = IV._range(code, pos.trades[0].date)
+    market.refresh([inst], since=start)
     base = Settings.for_user(request.user).base_currency
     market.ensure_fx({inst.currency, base}, pos.trades[0].date)
     pos.value_at(market.Rates(base))
-    code = request.GET.get('r', '1Y')
-    start, end = IV._range(code, pos.trades[0].date)
-    market.ensure_history(inst, start)
     bars = list(inst.bars.filter(date__gte=start, date__lte=end).values_list('date', 'close'))
     marks = [(t.date, t.kind) for t in pos.trades if t.kind in (Trade.BUY, Trade.SELL)]
     accounts = sorted({t.account.name for t in pos.trades})
@@ -106,19 +105,18 @@ def value(request):
     if trades:
         start, end = IV._range(code, trades[0].date)
         start = max(start, trades[0].date)
-        for p in engine.positions(user, until=end).values():
-            market.ensure_history(p.inst, start)
+        idx = market.index('^GSPC', 'S&P 500')
+        market.refresh([p.inst for p in engine.positions(user, until=end).values()] + [idx],
+                       since=start - dt.timedelta(days=7))
         market.ensure_fx({t.instrument.currency for t in trades} | {base, 'USD'}, start - dt.timedelta(days=7))
-        s = engine.series(user, start, end, points=60)
-        chart = charts.line([(d, v) for d, v, _ in s], second=[(d, i) for d, _, i in s],
-                            width=360, height=170, label='Value against what you put in')
-        ret = engine.period_return(user, start, end)
         try:
-            idx = market.add_instrument('^GSPC', {'name': 'S&P 500', 'kind': 'index'})
-            market.ensure_history(idx, start - dt.timedelta(days=7))
+            s = engine.series(user, start, end, points=60)
+            chart = charts.line([(d, v) for d, v, _ in s], second=[(d, i) for d, _, i in s],
+                                width=360, height=170, label='Value against what you put in')
+            ret = engine.period_return(user, start, end)
             sp = engine.index_return(idx, base, start, end)
         except Exception:
-            sp = None
+            IV.log.exception('investments: the phone value chart failed')
     pf = engine.Portfolio(user)
     return render(request, 'hub/investments/value.html', _ctx(
         chart=chart, ret=ret, sp=sp, pf=pf, r=code, ranges=['3M', '6M', '1Y', '5Y', 'All'], tab='value'))

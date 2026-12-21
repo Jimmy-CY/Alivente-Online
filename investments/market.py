@@ -29,7 +29,9 @@ log = logging.getLogger(__name__)
 
 CACHE_MINUTES = 5            # a price younger than this is not asked for again
 FX_CHECK_MINUTES = 60        # the ECB publishes once a day, around 16:00 CET
-TIMEOUT = 12
+TIMEOUT = 6
+PAGE_SECONDS = 10           # a page waits for prices this long at most
+HISTORY_PER_MINUTE = 6    # long price histories fetched per minute, at most
 
 # Yahoo quotes some markets in the minor unit: London in pence (GBp), etc.
 MINOR = {'GBp': ('GBP', Decimal('0.01')), 'GBX': ('GBP', Decimal('0.01')),
@@ -83,9 +85,9 @@ class Yahoo:
         import yfinance as yf
         t = yf.Ticker(symbol)
         if start:
-            h = t.history(start=start.isoformat(), interval='1d', auto_adjust=False, actions=False)
+            h = t.history(start=start.isoformat(), interval='1d', auto_adjust=False, actions=False, timeout=TIMEOUT)
         else:
-            h = t.history(period='7d', interval='1d', auto_adjust=False, actions=False)
+            h = t.history(period='7d', interval='1d', auto_adjust=False, actions=False, timeout=TIMEOUT)
         m = t.history_metadata or {}
         bars = []
         for idx, row in h.iterrows():
@@ -104,19 +106,45 @@ class Yahoo:
                 'open': bool(reg and reg.get('start', 0) <= now <= reg.get('end', 0)),
                 'bars': bars}
 
+    def profile(self, symbol):
+        """A company's sector and country (RB06.1 - the reports split by them)."""
+        import yfinance as yf
+        i = yf.Ticker(symbol).info or {}
+        return {'sector': i.get('sector') or '', 'country': i.get('country') or ''}
+
     def ecb(self, currencies, start):
         """{(currency, date): units per euro} from the ECB since `start`."""
         import requests
         url = ('https://data-api.ecb.europa.eu/service/data/EXR/D.%s.EUR.SP00.A'
                % '+'.join(sorted(currencies)))
         r = requests.get(url, params={'startPeriod': start.isoformat(), 'format': 'csvdata'},
-                         timeout=TIMEOUT, headers={'Accept': 'text/csv'})
+                         timeout=TIMEOUT)
         r.raise_for_status()
         out = {}
         for row in csv.DictReader(io.StringIO(r.text)):
             v = D(row.get('OBS_VALUE'))
             if v:
                 out[(row['CURRENCY'], dt.date.fromisoformat(row['TIME_PERIOD']))] = v
+        return out
+
+
+    def fx(self, currencies, start):
+        """{(currency, date): units per euro} from Yahoo (EURUSD=X etc.) -
+        the fallback when the ECB does not answer."""
+        from concurrent.futures import wait
+        ex = ThreadPoolExecutor(max_workers=6)
+        futs = {ex.submit(self.quote, 'EUR%s=X' % c, start): c for c in currencies}
+        done, _late = wait(futs, timeout=PAGE_SECONDS)
+        ex.shutdown(wait=False, cancel_futures=True)
+        out = {}
+        for f, c in futs.items():
+            if f not in done or f.exception() is not None:
+                continue
+            q = f.result()
+            for d, v in q.get('bars') or []:
+                out[(c, d)] = v
+            if q.get('price') and q.get('time'):
+                out[(c, q['time'].date())] = q['price']
         return out
 
 
@@ -147,6 +175,23 @@ def search(q):
     return rows
 
 
+def _save_bars(inst, bars):
+    """Daily closes in a few queries, not one per day (RB06.1: a year for
+    eleven shares was 5,000 queries on the first open after the import).
+    New days are added together; days already held are updated only when
+    the close changed - in practice the last day or two."""
+    if not bars:
+        return
+    have = dict(PriceBar.objects.filter(instrument=inst, date__gte=min(d for d, _ in bars))
+                .values_list('date', 'close'))
+    new = [PriceBar(instrument=inst, date=d, close=c) for d, c in bars if d not in have]
+    if new:
+        PriceBar.objects.bulk_create(new, batch_size=500, ignore_conflicts=True)
+    for d, c in bars:
+        if d in have and have[d] != c:
+            PriceBar.objects.filter(instrument=inst, date=d).update(close=c)
+
+
 def _apply(inst, data, since=None):
     """Store what the provider returned on the instrument and its bars."""
     raw = data.get('currency') or ''
@@ -155,9 +200,8 @@ def _apply(inst, data, since=None):
         inst.currency = ccy
     if data.get('exchange'):
         inst.exchange = data['exchange'][:60]
-    bars = [(d, c * scale) for d, c in data.get('bars') or []]
-    for d, c in bars:
-        PriceBar.objects.update_or_create(instrument=inst, date=d, defaults={'close': c})
+    bars = [(d, (c * scale).quantize(Decimal('0.000001'))) for d, c in data.get('bars') or []]
+    _save_bars(inst, bars)
     if since and (inst.history_from is None or since < inst.history_from):
         inst.history_from = since
     price = data.get('price')
@@ -191,38 +235,80 @@ def add_instrument(symbol, picked=None):
     return inst
 
 
-def refresh(instruments, force=False):
+INDEX_CCY = {'^GSPC': 'USD', '^STOXX': 'EUR', '^STOXX50E': 'EUR', '^FTSE': 'GBP', '^GDAXI': 'EUR'}
+
+
+def index(symbol, name):
+    """An index for comparison - made without asking the network; its
+    prices come with the next refresh."""
+    inst, _ = Instrument.objects.get_or_create(
+        symbol=symbol, defaults={'name': name, 'kind': 'index', 'currency': INDEX_CCY.get(symbol, 'USD')})
+    return inst
+
+
+def refresh(instruments, force=False, since=None):
+    """RB06.1: never raises - see _refresh."""
+    try:
+        return _refresh(instruments, force, since)
+    except Exception:
+        log.exception('investments: refresh failed')
+        return len(instruments)
+
+
+def _refresh(instruments, force=False, since=None):
     """Bring the prices of these instruments up to date - those not asked
-    for in the last few minutes - several at once. Never raises: a failed
-    one keeps its last price. Returns how many could not be fetched."""
+    for in the last few minutes - and, with `since`, their daily closes from
+    then (one request per share does both). All at once, and for
+    PAGE_SECONDS at most (RB06.1: the first open after the import waited
+    on eleven shares one by one): what has not answered by then is left for
+    the next open, the page shows the last known price. Returns how many
+    could not be fetched."""
+    from concurrent.futures import wait
     cut = timezone.now() - dt.timedelta(minutes=CACHE_MINUTES)
-    todo = [i for i in instruments if force or not i.checked_at or i.checked_at < cut]
-    if not todo:
-        return 0
-
-    # The database is read here, in this thread; the threads only talk to
-    # the provider (a thread would open a connection of its own and keep it).
     jobs = []
-    for inst in todo:
-        last = PriceBar.objects.filter(instrument=inst).order_by('-date').values_list('date', flat=True).first()
-        jobs.append((inst, (last - dt.timedelta(days=5)) if last else None))
-
-    def get(job):
-        inst, start = job
-        try:
-            return inst, PROVIDER.quote(inst.symbol, start=start), None
-        except Exception as e:
-            return inst, None, e
-
-    with ThreadPoolExecutor(max_workers=6) as ex:
-        results = list(ex.map(get, jobs))
-    failed = 0
-    for inst, data, err in results:
-        if err or not data:
-            failed += 1
-            log.warning('investments price %s failed: %s', inst.symbol, err)
+    for inst in instruments:
+        need_hist = bool(since) and (inst.history_from is None or inst.history_from > since)
+        stale = force or not inst.checked_at or inst.checked_at < cut
+        if not (need_hist or stale):
             continue
-        _apply(inst, data)
+        if need_hist:
+            start = since
+        else:
+            last = PriceBar.objects.filter(instrument=inst).order_by('-date').values_list('date', flat=True).first()
+            start = (last - dt.timedelta(days=5)) if last else None
+        jobs.append((inst, start, need_hist))
+    def get(job):
+        inst, start, _h = job
+        return PROVIDER.quote(inst.symbol, start=start)
+
+    # RB06.1: a share with no sector or country gets them from Yahoo, once a
+    # day at most until it has them (typed ones are never replaced).
+    prof = [i for i in instruments if i.kind == 'share' and not (i.sector and i.country)
+            and not cache.get('inv_prof:' + i.symbol)]
+    ex = ThreadPoolExecutor(max_workers=8)
+    futs = {ex.submit(get, j): j for j in jobs}
+    pfuts = {ex.submit(PROVIDER.profile, i.symbol): i for i in prof}
+    done, _late = wait(list(futs) + list(pfuts), timeout=PAGE_SECONDS)
+    ex.shutdown(wait=False, cancel_futures=True)
+    for f, inst in pfuts.items():
+        cache.set('inv_prof:' + inst.symbol, 1, 86400)
+        if f in done and f.exception() is None:
+            got = f.result()
+            changed = []
+            for k in ('sector', 'country'):
+                if not getattr(inst, k) and got.get(k):
+                    setattr(inst, k, got[k][:60])
+                    changed.append(k)
+            if changed:
+                inst.save(update_fields=changed)
+    failed = 0
+    for f, (inst, start, need_hist) in futs.items():
+        if f not in done or f.exception() is not None:
+            failed += 1
+            log.warning('investments price %s failed: %s', inst.symbol,
+                        f.exception() if f in done else 'too slow')
+            continue
+        _apply(inst, f.result(), since=start if need_hist else None)
     return failed
 
 
@@ -230,6 +316,12 @@ def ensure_history(inst, since):
     """Daily closes from `since` - fetched once, then topped up by refresh()."""
     if inst.history_from and inst.history_from <= since:
         return True
+    # RB06.1: never more than a few long fetches in one page; the rest
+    # follow on the next open (a chart drawn from what is there meanwhile).
+    budget = cache.get('inv_hist_budget', 0)
+    if budget >= HISTORY_PER_MINUTE:
+        return False
+    cache.set('inv_hist_budget', budget + 1, 60)
     try:
         _apply(inst, PROVIDER.quote(inst.symbol, start=since), since=since)
         return True
@@ -239,34 +331,73 @@ def ensure_history(inst, since):
 
 
 # ---- exchange rates ---------------------------------------------------------
-def ensure_fx(currencies, since):
-    """ECB rates for these currencies from `since`, stored; topped up at
-    most once an hour. Never raises."""
+def ensure_fx(currencies, since, force=False):
+    """ECB rates for these currencies from `since`, stored. RB06.1: never
+    raises; after a failure not tried again for ten minutes (unless forced -
+    the Refresh button), so a service that is down never holds every page."""
+    try:
+        plan = fx_plan(currencies, since, force)
+        if plan is None:
+            return True
+        if plan is False:
+            return False
+        return fx_save(plan, fx_fetch(plan))
+    except Exception:
+        log.exception('investments: exchange rates failed')
+        return False
+
+
+def fx_plan(currencies, since, force=False):
+    """What to ask for - reads the database only. None: nothing needed;
+    False: not now (failed lately); else (currencies, start)."""
     want = sorted({c for c in currencies if c and c != 'EUR'})
     if not want:
-        return True
-    have = {c: FxRate.objects.filter(currency=c).order_by('date').values_list('date', flat=True)
-            for c in want}
+        return None
+    if cache.get('inv_fx_fail') and not force:
+        return False
     starts = []
     for c in want:
-        first = have[c].first()
+        first = FxRate.objects.filter(currency=c).order_by('date').values_list('date', flat=True).first()
         if first is None or first > since:
             starts.append(since)
     key = 'inv_fx_checked:' + ','.join(want)
     if not starts and cache.get(key):
-        return True
+        return None
     start = min(starts) if starts else min(
         (FxRate.objects.filter(currency=c).order_by('-date').values_list('date', flat=True).first() or since)
         for c in want) - dt.timedelta(days=3)
+    return (want, start)
+
+
+def fx_fetch(plan):
+    """The network only - safe in a thread. The ECB, and Yahoo's rates when
+    the ECB does not answer. {} when neither does."""
+    want, start = plan
     try:
         rows = PROVIDER.ecb(want, start)
+        if rows:
+            return rows
+        raise ValueError('the ECB returned no rates')
     except Exception as e:
-        log.warning('investments ECB rates failed: %s', e)
-        cache.set(key, 1, 600)             # not asked again for ten minutes
+        log.warning('investments ECB rates failed: %s - trying Yahoo', e)
+    try:
+        return PROVIDER.fx(want, start) or {}
+    except Exception as e:
+        log.warning('investments Yahoo rates failed too: %s', e)
+        return {}
+
+
+def fx_save(plan, rows):
+    """Store what came back - in the request's own thread."""
+    want, start = plan
+    if not rows:
+        cache.set('inv_fx_fail', 1, 600)       # not asked again for ten minutes
         return False
-    for (c, d), v in rows.items():
-        FxRate.objects.update_or_create(currency=c, date=d, defaults={'per_eur': v})
-    cache.set(key, 1, FX_CHECK_MINUTES * 60)
+    have = set(FxRate.objects.filter(currency__in=want, date__gte=start).values_list('currency', 'date'))
+    FxRate.objects.bulk_create([FxRate(currency=c, date=d, per_eur=Decimal(v).quantize(Decimal('0.00000001')))
+                                for (c, d), v in rows.items() if (c, d) not in have],
+                               batch_size=500, ignore_conflicts=True)
+    cache.set('inv_fx_checked:' + ','.join(want), 1, FX_CHECK_MINUTES * 60)
     return True
 
 

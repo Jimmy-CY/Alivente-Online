@@ -29,6 +29,9 @@ from django.views.decorators.http import require_POST
 from . import charts, engine, market
 from .models import CURRENCIES, Account, Instrument, Settings, Trade
 
+import logging
+log = logging.getLogger(__name__)
+
 VIEW = 'auth.can_access_investments'
 EDIT = 'auth.can_edit_investments'
 RANGES = [('1M', 30), ('3M', 91), ('6M', 182), ('1Y', 365), ('5Y', 1826), ('All', None)]
@@ -62,15 +65,39 @@ def _range(code, first):
     return start, today
 
 
-def refresh_for(user, force=False):
+def refresh_for(user, force=False, since=None):
     """Prices for what is held, and today's ECB rates. Returns the number of
-    prices that could not be fetched."""
+    prices that could not be fetched. RB06.1: never raises - a page always
+    opens with the prices it has."""
+    try:
+        return _refresh_for(user, force, since)
+    except Exception:
+        log.exception('investments: refreshing prices failed')
+        return 1
+
+
+def _refresh_for(user, force=False, since=None):
+    """Prices and exchange rates at the same time, not one after the other
+    (RB06.1): the page waits for the slower of the two, about PAGE_SECONDS
+    at most. The threads only fetch; everything is saved here."""
+    from concurrent.futures import ThreadPoolExecutor
     p = engine.positions(user)
     insts = [x.inst for x in p.values() if x.open]
-    failed = market.refresh(insts, force=force)
     base = Settings.for_user(user).base_currency
     ccys = {i.currency for i in insts} | {base}
-    market.ensure_fx(ccys, timezone.localdate() - dt.timedelta(days=10))
+    plan = market.fx_plan(ccys, (since or timezone.localdate()) - dt.timedelta(days=10), force)
+    ex, f = None, None
+    if plan:
+        ex = ThreadPoolExecutor(max_workers=1)
+        f = ex.submit(market.fx_fetch, plan)
+    failed = market.refresh(insts, force=force, since=since)
+    if f is not None:
+        try:
+            market.fx_save(plan, f.result(timeout=market.PAGE_SECONDS))
+        except Exception:
+            log.warning('investments: exchange rates were too slow this time')
+            market.fx_save(plan, {})
+        ex.shutdown(wait=False, cancel_futures=True)
     return failed
 
 
@@ -78,7 +105,8 @@ def refresh_for(user, force=False):
 @login_required
 @permission_required(VIEW, raise_exception=True)
 def portfolio(request):
-    failed = refresh_for(request.user, force=request.GET.get('refresh') == '1')
+    year_ago = timezone.localdate() - dt.timedelta(days=365)
+    failed = refresh_for(request.user, force=request.GET.get('refresh') == '1', since=year_ago)
     accounts = Account.objects.filter(owner=request.user)
     account = None
     if request.GET.get('account', '').isdigit():
@@ -87,14 +115,17 @@ def portfolio(request):
     first = engine.trades_for(request.user, account)
     chart = ''
     if first:
-        today = timezone.localdate()
-        start = max(first[0].date, today - dt.timedelta(days=365))
-        for p in pf.holdings:
-            market.ensure_history(p.inst, start)
-        market.ensure_fx({p.inst.currency for p in pf.holdings} | {pf.base}, start)
-        s = engine.series(request.user, start, today, points=60, account=account)
-        chart = charts.line([(d, v) for d, v, _ in s], second=[(d, i) for d, _, i in s],
-                            width=700, height=170, label='Value over the last year')
+        # RB06.1: the chart is extra - whatever goes wrong with it, the
+        # portfolio still shows.
+        try:
+            today = timezone.localdate()
+            start = max(first[0].date, today - dt.timedelta(days=365))
+            s = engine.series(request.user, start, today, points=60, account=account)
+            chart = charts.line([(d, v) for d, v, _ in s], second=[(d, i) for d, _, i in s],
+                                width=700, height=170, label='Value over the last year')
+        except Exception:
+            log.exception('investments: the portfolio chart failed')
+            chart = ''
     return render(request, 'investments/portfolio.html', {
         'pf': pf, 'accounts': accounts, 'account': account, 'failed': failed, 'chart': chart,
         'can_edit': _can_edit(request.user), 'by_ccy': pf.split('currency'),
@@ -109,14 +140,13 @@ def holding(request, pk):
     if pos is None:
         messages.info(request, 'You have no trades in %s.' % inst.name)
         return redirect('investments:portfolio')
-    market.refresh([inst])
+    code = request.GET.get('r', '1Y')
+    start, end = _range(code, pos.trades[0].date)
+    market.refresh([inst], since=start)
     base = Settings.for_user(request.user).base_currency
     rates = market.Rates(base)
     market.ensure_fx({inst.currency, base}, pos.trades[0].date)
     pos.value_at(rates)
-    code = request.GET.get('r', '1Y')
-    start, end = _range(code, pos.trades[0].date)
-    market.ensure_history(inst, start)
     bars = list(inst.bars.filter(date__gte=start, date__lte=end).values_list('date', 'close'))
     marks = [(t.date, t.kind) for t in pos.trades if t.kind in (Trade.BUY, Trade.SELL)]
     chart = charts.line(bars, marks=marks, width=700, height=260,
@@ -411,22 +441,23 @@ def reports(request):
     chart, compare, ret = '', [], None
     if trades:
         s0 = max(start, trades[0].date)
-        for p in engine.positions(user, until=end).values():
-            market.ensure_history(p.inst, s0)
+        idx = [market.index(sym, name) for sym, name in INDICES]
+        market.refresh([p.inst for p in engine.positions(user, until=end).values()] + idx,
+                       since=s0 - dt.timedelta(days=7))
         ccys = {t.instrument.currency for t in trades} | {pf.base, 'USD'}
         market.ensure_fx(ccys, s0 - dt.timedelta(days=7))
-        s = engine.series(user, s0, end, points=80)
-        chart = charts.line([(d, v) for d, v, _ in s], second=[(d, i) for d, _, i in s],
-                            width=460, height=190, label='Value against what you put in')
-        ret = engine.period_return(user, s0, end)
-        for sym, name in INDICES:
+        try:
+            s = engine.series(user, s0, end, points=80)
+            chart = charts.line([(d, v) for d, v, _ in s], second=[(d, i) for d, _, i in s],
+                                width=460, height=190, label='Value against what you put in')
+            ret = engine.period_return(user, s0, end)
+        except Exception:
+            log.exception('investments: the reports chart failed')
+        for inst in idx:
             try:
-                inst = market.add_instrument(sym, {'name': name, 'kind': 'index'})
-                market.ensure_history(inst, s0 - dt.timedelta(days=7))
-                market.ensure_fx({inst.currency}, s0 - dt.timedelta(days=7))
-                compare.append((name, engine.index_return(inst, pf.base, s0, end)))
+                compare.append((inst.name, engine.index_return(inst, pf.base, s0, end)))
             except Exception:
-                compare.append((name, None))
+                compare.append((inst.name, None))
     rep = engine.period_report(user, start, end)
     months = engine.dividends_by_month(user, year)
     labels = [dt.date(2000, m, 1).strftime('%B') for m in range(1, 13)]

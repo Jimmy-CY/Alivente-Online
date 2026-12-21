@@ -19,6 +19,11 @@
 
   {% if failed %}<div class="inv-warn"><i class="fas fa-exclamation-triangle"></i> {{ failed }} price{{ failed|pluralize }} could not be fetched just now &ndash; the last known price{{ failed|pluralize }} {{ failed|pluralize:"is,are" }} shown.</div>{% endif %}
 
+  {% if pf.no_rate or pf.no_price %}<div class="inv-warn"><i class="fas fa-exclamation-triangle"></i> <strong>Not in the totals yet:</strong>
+    {% for p in pf.no_rate %}{{ p.inst.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if pf.no_rate %} &ndash; no {{ pf.no_rate.0.inst.currency }}{% if pf.no_rate|length > 1 %}/other{% endif %} exchange rate could be fetched yet{% endif %}{% if pf.no_rate and pf.no_price %}; {% endif %}
+    {% for p in pf.no_price %}{{ p.inst.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if pf.no_price %} &ndash; no price yet{% endif %}.
+    <a href="?refresh=1">Try again</a></div>{% endif %}
+
   {% if not pf.all %}
     <div class="inv-empty">
       <p class="mb-2"><strong>No trades yet.</strong></p>

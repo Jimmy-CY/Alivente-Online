@@ -139,6 +139,9 @@ class Portfolio:
         self.value = sum((p.value for p in h if p.value is not None), Z)
         self.invested = sum((p.cost_base for p in h), Z)
         self.priced = all(p.value is not None for p in h)
+        # RB06.1: said on the page - never left out of the totals quietly
+        self.no_price = [p for p in h if p.price is None]
+        self.no_rate = [p for p in h if p.price is not None and p.fx_now is None]
         known = [p for p in h if p.value is not None]
         self.unrealised = sum((p.unrealised for p in known), Z)
         cost_known = sum((p.cost_base for p in known), Z)

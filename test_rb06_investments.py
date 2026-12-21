@@ -44,6 +44,9 @@ class Fake:
                     'price': D('130'), 'prev': D('129')},
     }
 
+    def profile(self, symbol):
+        return {'sector': 'Technology', 'country': 'United States'}
+
     def search(self, q):
         return [{'symbol': 'SHEL.L', 'name': 'Shell plc', 'exchange_code': 'LSE', 'exchange': 'London',
                  'kind': 'share', 'sector': 'Energy', 'industry': ''},
@@ -167,6 +170,7 @@ class Pages(Base):
         self.assertContains(r, 'Apple Inc.')
         self.assertContains(r, '+10.0%')                          # today
         inst = Instrument.objects.get(symbol='AAPL')
+        self.assertEqual((inst.sector, inst.country), ('Technology', 'United States'))   # filled from Yahoo
         r = self.client.get('/investments/holding/%d/' % inst.pk)
         self.assertContains(r, 'of the gain, the currency')
         self.assertContains(r, 'mk-buy')
@@ -233,6 +237,29 @@ class Pages(Base):
         for url in ('/app/investments/%d/' % inst.pk, '/app/investments/value/', '/app/investments/dividends/',
                     '/app/investments/add/', '/app/investments/add/?symbol=AAPL'):
             self.assertEqual(self.client.get(url).status_code, 200, url)
+
+    def test_ecb_down_yahoo_rates_and_a_warning(self):
+        # RB06.1 - the ECB failing must not leave a share out of the totals quietly
+        self.buy('AAPL', 10, 100, fx=D('0.90'))
+        real = Fake.ecb
+        Fake.ecb = lambda self, c, s: (_ for _ in ()).throw(ConnectionError('ECB down'))
+        Fake.fx = lambda self, c, s: {(x, TODAY): D('1.10') for x in c}
+        try:
+            r = self.client.get('/investments/')
+        finally:
+            Fake.ecb = real
+        self.assertNotContains(r, 'Not in the totals yet')
+        self.assertEqual(FxRate.objects.filter(currency='USD').count(), 1)
+        FxRate.objects.all().delete()
+        cache.clear()
+        Fake.fx = lambda self, c, s: {}
+        Fake.ecb = lambda self, c, s: {}
+        try:
+            r = self.client.get('/investments/')
+        finally:
+            Fake.ecb = real
+        self.assertContains(r, 'Not in the totals yet')
+        self.assertContains(r, 'no USD exchange rate')
 
     def test_base_currency_change_converts_again(self):
         self.buy('AAPL', 10, 100, fx=D('0.90'))
