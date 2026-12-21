@@ -8,7 +8,7 @@
 {% block main %}
 {% for m in messages %}<div class="p-msg">{{ m }}</div>{% endfor %}
 <div style="display: flex; align-items: baseline; justify-content: space-between"><span style="font-size: 26px; font-weight: 700">{{ inst.last_price|price:inst.currency }}</span>{% if inst.prev_close %}<span class="{{ p.today|tone }}" style="font-weight: 600">{{ p.today_pct|pct }} today</span>{% endif %}</div>
-<div class="chips">{% for x in ranges %}<a href="?r={{ x }}"{% if x == r %} aria-current="true"{% endif %}>{{ x }}</a>{% endfor %}</div>
+<div class="chips">{% for x in ranges %}<a href="?r={{ x }}{% if request.GET.from == 'dividends' %}&amp;from=dividends{% endif %}"{% if x == r %} aria-current="true"{% endif %}>{{ x }}</a>{% endfor %}</div>
 <div class="p-card" style="padding: 10px 12px">{{ chart }}<div class="key"><span class="good">&#9650; buy</span><span class="bad">&#9660; sell</span></div></div>
 <div class="p-card two">
   <div><span>Shares</span><strong>{{ p.qty|qty }}</strong></div>

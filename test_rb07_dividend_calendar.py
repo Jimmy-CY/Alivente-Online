@@ -109,6 +109,7 @@ class Calendar(Base):
         self.assertContains(self.client.get('/investments/dividends/?fresh=1'), '?from=dividends')
         r = self.client.get('/investments/holding/%d/?fresh=1&from=dividends' % self.inst.pk)
         self.assertContains(r, 'Back to the dividend calendar')
+        self.assertContains(r, '?r=5Y&amp;from=dividends')              # the chart's ranges keep it
         r = self.client.get('/investments/holding/%d/?fresh=1' % self.inst.pk)
         self.assertContains(r, 'Back to the Share Tracker')
         r = self.client.get('/app/investments/%d/?fresh=1&from=dividends' % self.inst.pk)

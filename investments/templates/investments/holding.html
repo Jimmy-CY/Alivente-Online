@@ -23,7 +23,7 @@
         {% if inst.prev_close %}<span class="{{ p.today|tone }}" style="font-weight: 600">{{ p.today_pct|pct }} today</span>{% endif %}
         <span class="inv-asof">{% if inst.price_at %}{{ inst.price_at|date:"j M, H:i" }} &middot; about 15 minutes late{% endif %}{% if inst.market_open %} &middot; market open{% endif %}<span data-updating hidden> &middot; <strong>Updating&hellip;</strong></span></span>
       </div>
-      <div class="inv-chips">{% for x in ranges %}<a href="?r={{ x }}" class="{% if x == r %}on{% endif %}">{{ x }}</a>{% endfor %}</div>
+      <div class="inv-chips">{% for x in ranges %}<a href="?r={{ x }}{% if request.GET.from == 'dividends' %}&amp;from=dividends{% endif %}" class="{% if x == r %}on{% endif %}">{{ x }}</a>{% endfor %}</div>
       <div class="inv-side">{{ chart }}<div class="inv-key"><span style="color: var(--alv-good-ink)">&#9650; your buys</span><span style="color: var(--alv-bad-ink)">&#9660; your sells</span></div></div>
     </div>
     <div>
