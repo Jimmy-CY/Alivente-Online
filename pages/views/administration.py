@@ -108,11 +108,20 @@ def personal_page(request):
 
 
 @login_required
-@permission_required('auth.can_access_crs', raise_exception=True)
 def compliance_page(request):
     """RA68, 9 Dec 2026 - Compliance, its own menu item after Personal: the
-    CRS, FATCA, DAC6 and DAC8 tiles, behind the one Compliance right."""
-    return render(request, "compliance.html")
+    CRS, FATCA, DAC6 and DAC8 tiles, behind the one Compliance right.
+
+    RB06, 21 Dec 2026 - and an INVESTMENTS tab (the Share Tracker), behind
+    its own right. Each tab shows only with its right; the page opens with
+    either, and ?tab=investments opens on the second."""
+    crs = request.user.has_perm('auth.can_access_crs')
+    inv = request.user.has_perm('auth.can_access_investments')
+    if not (crs or inv):
+        from django.core.exceptions import PermissionDenied
+        raise PermissionDenied
+    tab = 'investments' if (inv and (request.GET.get('tab') == 'investments' or not crs)) else 'compliance'
+    return render(request, "compliance.html", {'show_compliance': crs, 'show_investments': inv, 'tab': tab})
 
 
 @login_required

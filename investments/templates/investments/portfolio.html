@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% load invest %}
+{# RB06, 21 Dec 2026 - Investments: the Share Tracker, the portfolio. Prices are refreshed as the page opens (Yahoo, about 15 minutes late); every value is in the base currency. #}
+{% block title %}Share Tracker{% endblock %}
+{% block content %}
+<div class="container-fluid inv my-4">
+
+  <!-- Header -->
+  <h2 class="page-title-h2">SHARE TRACKER</h2>
+  <div class="page-action-buttons">
+    {% if can_edit %}<a href="{% url 'investments:trade_add' %}" class="btn action-primary"><i class="fas fa-plus"></i> Add a trade</a>{% endif %}
+    <a href="{% url 'investments:reports' %}" class="btn action-secondary"><i class="fas fa-chart-pie"></i> Reports</a>
+    <a aria-label="Back to Compliance" href="{% url 'compliance_page' %}?tab=investments" class="btn action-back">
+      <i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
+  </div>
+  <p class="page-note inv-asof">{% if pf.as_of %}Prices as of {{ pf.as_of|date:"H:i" }}{% if pf.as_of|date:"Ymd" != now_ymd %} on {{ pf.as_of|date:"j M" }}{% endif %} &middot; about 15 minutes late{% endif %}
+    {% if pf.holdings %}&middot; {% if pf.open_markets %}{{ pf.open_markets|length }} market{{ pf.open_markets|length|pluralize }} open{% else %}markets closed &ndash; last close shown{% endif %} &middot; <a href="?refresh=1{% if account %}&amp;account={{ account.pk }}{% endif %}">Refresh</a>{% endif %}
+    &middot; all in {{ pf.base }}</p>
+
+  {% if failed %}<div class="inv-warn"><i class="fas fa-exclamation-triangle"></i> {{ failed }} price{{ failed|pluralize }} could not be fetched just now &ndash; the last known price{{ failed|pluralize }} {{ failed|pluralize:"is,are" }} shown.</div>{% endif %}
+
+  {% if not pf.all %}
+    <div class="inv-empty">
+      <p class="mb-2"><strong>No trades yet.</strong></p>
+      <p class="mb-0">{% if can_edit %}Add your first trade &ndash; search for the share by its ticker or name, then enter the quantity, price and date &ndash; or <a href="{% url 'investments:import' %}">import the holdings you already have</a> from a file.{% else %}Nothing has been added yet.{% endif %}</p>
+    </div>
+  {% else %}
+  <div class="inv-stats">
+    <div class="inv-stat"><div class="l">Portfolio value</div><div class="v">{{ pf.value|money:pf.base }}</div></div>
+    <div class="inv-stat"><div class="l">Today</div><div class="v {{ pf.today|tone }}">{{ pf.today|signed:pf.base }} &middot; {{ pf.today_pct|pct }}</div></div>
+    <div class="inv-stat"><div class="l">Invested</div><div class="v">{{ pf.invested|money:pf.base }}</div></div>
+    <div class="inv-stat"><div class="l">Total gain</div><div class="v {{ pf.unrealised|tone }}">{{ pf.unrealised|signed:pf.base }} &middot; {{ pf.pct|pct }}</div></div>
+    <div class="inv-stat"><div class="l">Realised + dividends</div><div class="v">{{ pf.realised|money:pf.base }} + {{ pf.dividends|money:pf.base }}</div></div>
+  </div>
+
+  <div>
+    <div>
+      <div class="alv-card mb-2">
+        <div class="alv-card-head"><i class="fas fa-briefcase"></i><span class="alv-card-title">Holdings</span><span class="alv-card-aside alv-tag">{{ pf.holdings|length }}</span></div>
+        <div class="alv-card-body p-0" style="overflow-x: auto">
+          <table class="inv-table">
+            <thead><tr><th>Holding</th><th class="l">Ccy</th><th>Qty</th><th>Avg cost</th><th>Price</th><th>Paid {{ pf.base }}</th><th>Value {{ pf.base }}</th><th>Total gain</th><th>%</th><th>Today</th></tr></thead>
+            <tbody>
+            {% for p in pf.holdings %}
+              <tr>
+                <td><a class="name" href="{% url 'investments:holding' p.inst.pk %}">{{ p.inst.name }}</a><span class="sub">{{ p.inst.ticker }} &middot; {{ p.inst.exchange }}</span></td>
+                <td class="l">{{ p.inst.currency }}</td>
+                <td>{{ p.qty|qty }}</td>
+                <td>{{ p.avg_cost|price:p.inst.currency }}</td>
+                <td>{{ p.price|price:p.inst.currency }}</td>
+                <td>{{ p.cost_base|money:pf.base }}</td>
+                <td class="b">{{ p.value|money:pf.base }}</td>
+                <td class="b {{ p.unrealised|tone }}">{{ p.unrealised|signed:pf.base }}</td>
+                <td class="b {{ p.unrealised|tone }}">{{ p.pct|pct }}</td>
+                <td class="b {{ p.today|tone }}">{{ p.today|signed:pf.base }} &middot; {{ p.today_pct|pct }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="10" class="l">Nothing held just now &ndash; see the closed positions below.</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="inv-filter">
+        <span>Accounts:</span>
+        <a href="?" class="{% if not account %}on{% endif %}">All</a>
+        {% for a in accounts %}<a href="?account={{ a.pk }}" class="{% if account.pk == a.pk %}on{% endif %}">{{ a.name }}</a>{% endfor %}
+        <span>&middot;</span><a href="{% url 'investments:accounts' %}">Accounts</a>
+        <a href="{% url 'investments:settings' %}">Settings</a>
+        {% if can_edit %}<a href="{% url 'investments:import' %}">Import holdings</a>{% endif %}
+      </div>
+      {% if pf.closed %}
+      <details class="mt-3">
+        <summary class="inv-asof">Closed positions ({{ pf.closed|length }})</summary>
+        <table class="inv-table mt-2">
+          <thead><tr><th>Holding</th><th>Realised</th><th>Dividends</th></tr></thead>
+          <tbody>{% for p in pf.closed %}<tr><td><a class="name" href="{% url 'investments:holding' p.inst.pk %}">{{ p.inst.name }}</a><span class="sub">{{ p.inst.ticker }} &middot; {{ p.inst.exchange }}</span></td><td class="{{ p.realised|tone }}">{{ p.realised|signed:pf.base }}</td><td>{{ p.div_net|money:pf.base }}</td></tr>{% endfor %}</tbody>
+        </table>
+      </details>
+      {% endif %}
+    </div>
+
+    <div class="inv-pair">
+      <aside class="inv-side">
+        <h3>Value over the last year</h3>
+        {{ chart }}
+        <div class="inv-key"><span><i class="l1"></i> Value</span><span><i class="l2"></i> Put in</span></div>
+      </aside>
+      <aside class="inv-side">
+        <h3>By currency</h3>
+        {% for n, v, p in by_ccy %}<div class="inv-bar"><span class="n">{{ n }}</span><span class="t"><span style="width: {{ p|floatformat:0 }}%"></span></span><span class="p">{{ p|floatformat:0 }}%</span></div>{% endfor %}
+        <p class="inv-asof mt-2 mb-0">More in <a href="{% url 'investments:reports' %}">Reports</a>.</p>
+      </aside>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% include "investments/_style.html" %}
+{% endblock %}

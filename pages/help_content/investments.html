@@ -1,0 +1,82 @@
+<!--
+  ===========================================================================
+  ALIVENTE ONLINE - HELP CONTENT: INVESTMENTS - THE SHARE TRACKER (RB06, 21 Dec 2026)
+  ===========================================================================
+  Compliance > INVESTMENTS tab > Share Tracker, and the Investments tile in
+  the Alivente app. Shown only with can_access_investments.
+
+  Parsed by pages/services/help_renderer.py. Restart Django to pick up edits.
+  ===========================================================================
+-->
+
+<section data-module-slug="investments"
+         data-module-group="Compliance"
+         data-module-permission="can_access_investments"
+         data-module-name="Investments &ndash; Share Tracker"
+         data-module-icon="fa-chart-line"
+         data-module-category="Compliance"
+         data-module-subtitle="Your shares and funds: what they cost, what they are worth today, the gain, dividends and the year for the tax return">
+
+  <article data-tab-slug="inv-overview"
+           data-tab-name="Overview"
+           data-tab-icon="fa-info-circle">
+    <h6 style="font-weight:700; color:#2c3e50; margin-bottom:16px; border-bottom:2px solid #0e7c8b; padding-bottom:6px;"><i class="fas fa-chart-line" style="color:#0e7c8b;"></i> What is the Share Tracker?</h6>
+    <p style="font-size:14px; color:#6c757d; line-height:1.7;">It keeps your share and fund trades &mdash; buys, sells, dividends and splits &mdash; and works out what each holding cost, what it is worth now, the gain in money and in %, and today&rsquo;s change, for each share and for the whole portfolio. Open it from <strong>Compliance &rarr; INVESTMENTS &rarr; Share Tracker</strong>, or the <strong>Investments</strong> tile in the Alivente app. It needs the <em>Investments</em> permission: <strong>Can access</strong> to see it, <strong>Can edit</strong> to add or change trades. Everything in it is your own &ndash; nobody else sees your trades.</p>
+    <h6 style="font-weight:600; color:#2c3e50; margin:14px 0 8px;">Where the prices come from</h6>
+    <ul style="font-size:13px; color:#2c3e50; line-height:1.8; padding-left:18px;">
+      <li><strong>Share prices</strong> come from Yahoo Finance and are about <strong>15 minutes late</strong>. They are fetched as the page opens (and at most every few minutes); <strong>Refresh</strong> fetches them again. The page says when the prices are from and whether the markets are open &ndash; when a market is closed, its last close is shown.</li>
+      <li><strong>Exchange rates</strong> are the European Central Bank&rsquo;s daily reference rates.</li>
+      <li>Yahoo is free but unofficial: now and then it stops answering for a while. Your trades and costs never depend on it &ndash; only today&rsquo;s values do, and the last known price is shown with its time.</li>
+    </ul>
+  </article>
+
+  <article data-tab-slug="inv-portfolio"
+           data-tab-name="The portfolio"
+           data-tab-icon="fa-briefcase">
+    <h6 style="font-weight:700; color:#2c3e50; margin-bottom:12px;">The figures</h6>
+    <ul style="font-size:13px; color:#2c3e50; line-height:1.8; padding-left:18px;">
+      <li><strong>Paid</strong> &ndash; what the shares you still hold cost, fees included, in your base currency at the rate of each trade&rsquo;s own day. It never changes afterwards.</li>
+      <li><strong>Average cost</strong> &ndash; what one share cost you on average, in its own currency. A sale takes shares out at this average cost.</li>
+      <li><strong>Value</strong> &ndash; shares held &times; the latest price &times; today&rsquo;s exchange rate.</li>
+      <li><strong>Total gain</strong> &ndash; value less paid, in money and in %. For a share in another currency, the holding page splits it into what the <em>share price</em> did and what the <em>currency</em> did.</li>
+      <li><strong>Today</strong> &ndash; the change since the previous close, in money and in %.</li>
+      <li><strong>Realised</strong> &ndash; the profit or loss on what you have sold: what a sale brought in, less its fees, less the average cost of the shares sold.</li>
+      <li><strong>Dividends</strong> &ndash; what was paid, less the tax withheld.</li>
+    </ul>
+    <p style="font-size:13px; color:#6c757d;">Under the table: show one <strong>account</strong> only, <strong>Accounts</strong> (your brokers and banks), <strong>Settings</strong> (the base currency) and the <strong>closed positions</strong> &ndash; shares you have sold completely, with what they made.</p>
+  </article>
+
+  <article data-tab-slug="inv-trades"
+           data-tab-name="Adding a trade"
+           data-tab-icon="fa-plus">
+    <ol style="font-size:13px; color:#2c3e50; line-height:1.8; padding-left:18px;">
+      <li><strong>Add a trade</strong>, then type a ticker or a company name. Every listing shows its exchange and currency &ndash; Shell is in London (GBP), New York (USD) and Frankfurt (EUR). Pick the one your broker bought.</li>
+      <li>Choose <strong>Buy</strong>, <strong>Sell</strong>, <strong>Dividend</strong> or <strong>Split</strong>.
+        <ul>
+          <li><strong>Buy / Sell</strong> &ndash; quantity, price per share and fees, in the share&rsquo;s currency. You cannot sell more than you held on that day.</li>
+          <li><strong>Dividend</strong> &ndash; the amount paid before tax, the tax withheld, and the currency it was paid in.</li>
+          <li><strong>Split</strong> &ndash; e.g. 4 new shares for every 1: the number of shares changes, never what they cost.</li>
+        </ul></li>
+      <li>The date, and the account it is in. The first time, you add the broker or bank first.</li>
+      <li>The <strong>rate</strong> is the ECB&rsquo;s for that day unless you type your own (your bank&rsquo;s). The form shows what the trade comes to in your base currency before you save.</li>
+    </ol>
+    <p style="font-size:13px; color:#6c757d;">On a holding&rsquo;s page, the pencil beside a trade changes or deletes it. <strong>Sector and country</strong> sets what the reports split by.</p>
+  </article>
+
+  <article data-tab-slug="inv-reports"
+           data-tab-name="Reports"
+           data-tab-icon="fa-chart-pie">
+    <ul style="font-size:13px; color:#2c3e50; line-height:1.8; padding-left:18px;">
+      <li><strong>Value against what you put in</strong> for the year, with your return beside the S&amp;P 500 and the STOXX Europe 600 in your base currency. Your return takes out money you put in or took out during the year and counts dividends.</li>
+      <li><strong>By holding, sector, country and currency</strong> &ndash; today&rsquo;s holdings at today&rsquo;s prices.</li>
+      <li><strong>Dividends by month</strong>.</li>
+      <li><strong>The year for the tax return</strong> &ndash; realised profit, dividends gross, tax withheld, net, and fees. <strong>Export for the accountant</strong> gives an Excel workbook with every sale and every dividend line by line, with the rate each was converted at.</li>
+    </ul>
+  </article>
+
+  <article data-tab-slug="inv-phone"
+           data-tab-name="On your phone"
+           data-tab-icon="fa-mobile-alt">
+    <p style="font-size:14px; color:#6c757d; line-height:1.7;">In the Alivente app, the <strong>Investments</strong> tile (only with the permission) shows the portfolio&rsquo;s value and today&rsquo;s change. <strong>Portfolio</strong> lists each holding with its <strong>total</strong> gain and <strong>today</strong>&rsquo;s change; tap one for its chart (your buys &#9650; and sells &#9660;), figures and trades. <strong>Value</strong> draws the portfolio against what you put in, with the S&amp;P 500. <strong>Add</strong> finds a share and saves a trade. <strong>Dividends</strong> lists the year&rsquo;s dividends. Changing or deleting a trade is on the computer. These pages are never kept on the phone for reading without a signal.</p>
+  </article>
+</section>

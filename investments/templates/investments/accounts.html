@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{# RB06 - the brokers and banks that hold your shares. An account with trades can be set aside, not deleted. #}
+{% block title %}Accounts - Share Tracker{% endblock %}
+{% block content %}
+<div class="container inv my-4">
+  <h2 class="page-title-h2">ACCOUNTS</h2>
+  <div class="page-action-buttons">
+    <a aria-label="Back to the Share Tracker" href="{% url 'investments:portfolio' %}" class="btn action-back"><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
+  </div>
+  <p class="page-note">The brokers and banks that hold your shares &ndash; each trade belongs to one.</p>
+  {% if can_edit %}
+  <form method="post" class="alv-card mb-3">{% csrf_token %}
+    <div class="alv-card-head"><i class="fas fa-plus"></i><span class="alv-card-title">Add an account</span></div>
+    <div class="alv-card-body inv-grid2" style="grid-template-columns: 1fr 1fr auto; align-items: end">
+      <div class="inv-field"><label for="an">Name</label><input id="an" name="name" maxlength="80" placeholder="e.g. Interactive Brokers" required></div>
+      <div class="inv-field"><label for="ao">Note</label><input id="ao" name="note" maxlength="200" placeholder="optional"></div>
+      <button class="btn action-primary" type="submit">Add</button>
+    </div>
+  </form>
+  {% endif %}
+  <div class="alv-card"><div class="alv-card-head"><i class="fas fa-university"></i><span class="alv-card-title">Your accounts</span><span class="alv-card-aside alv-tag">{{ accounts|length }}</span></div>
+    <div class="alv-card-body p-0">
+      <table class="inv-table">
+        <thead><tr><th>Name</th><th class="l">Note</th><th>Trades</th>{% if can_edit %}<th></th>{% endif %}</tr></thead>
+        <tbody>
+        {% for a, n in accounts %}
+          <tr{% if not a.active %} style="opacity: .6"{% endif %}>
+            {% if can_edit %}
+            <td colspan="2"><form method="post" class="d-flex" style="gap: 8px">{% csrf_token %}<input type="hidden" name="pk" value="{{ a.pk }}">
+              <span class="inv-field" style="flex: 1"><input name="name" value="{{ a.name }}" aria-label="Name" maxlength="80"></span>
+              <span class="inv-field" style="flex: 1"><input name="note" value="{{ a.note }}" aria-label="Note" maxlength="200"></span>
+              <button class="btn action-secondary" type="submit">Save</button></form></td>
+            {% else %}<td>{{ a.name }}</td><td class="l">{{ a.note }}</td>{% endif %}
+            <td>{{ n }}</td>
+            {% if can_edit %}<td><form method="post">{% csrf_token %}<input type="hidden" name="pk" value="{{ a.pk }}"><input type="hidden" name="toggle" value="1"><button class="btn action-more" type="submit">{% if a.active %}Set aside{% else %}Use again{% endif %}</button></form></td>{% endif %}
+          </tr>
+        {% empty %}<tr><td colspan="4" class="l">No accounts yet.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div></div>
+</div>
+{% include "investments/_style.html" %}
+{% endblock %}

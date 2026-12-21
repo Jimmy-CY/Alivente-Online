@@ -15,15 +15,36 @@
   </a>
 </div>
 
-<div class="admin-tabs">
-  <div class="admin-tab compliance-tab active" id="tab-compliance">
+{# RB06, 21 Dec 2026 - a second tab, INVESTMENTS (the Share Tracker), behind its own right; each tab shows only with its right. #}
+<div class="admin-tabs" role="tablist">
+  {% if show_compliance %}
+  <div class="admin-tab compliance-tab{% if tab == 'compliance' %} active{% endif %}" id="tab-compliance" role="tab" tabindex="0" data-panel="compliance-panel" aria-selected="{% if tab == 'compliance' %}true{% else %}false{% endif %}">
     <i class="fas fa-landmark"></i>
     <span>COMPLIANCE</span>
   </div>
+  {% endif %}
+  {% if show_investments %}
+  <div class="admin-tab investments-tab{% if tab == 'investments' %} active{% endif %}" id="tab-investments" role="tab" tabindex="0" data-panel="investments-panel" aria-selected="{% if tab == 'investments' %}true{% else %}false{% endif %}">
+    <i class="fas fa-chart-line"></i>
+    <span>INVESTMENTS</span>
+  </div>
+  {% endif %}
 </div>
 
 <div class="tab-content-container">
-  <div id="compliance-panel" class="tab-panel compliance-panel active">
+  {% if show_investments %}
+  <div id="investments-panel" class="tab-panel investments-panel{% if tab == 'investments' %} active{% endif %}">
+    <div class="admin-grid">
+      <!-- Share Tracker - RB06, 21 Dec 2026 -->
+      <a href="{% url 'investments:portfolio' %}" class="admin-btn btn-personal">
+        <i class="fas fa-chart-line"></i>
+        <h6>Share Tracker</h6>
+      </a>
+    </div>
+  </div>
+  {% endif %}
+  {% if show_compliance %}
+  <div id="compliance-panel" class="tab-panel compliance-panel{% if tab == 'compliance' %} active{% endif %}">
     <div class="admin-grid">
 
       <!-- CRS Reporting -->
@@ -55,7 +76,20 @@
 
     </div>
   </div>
+  {% endif %}
 </div>
+
+<script>
+  // RB06 - the two tabs: a click (or Enter) shows its panel.
+  document.querySelectorAll('.admin-tabs .admin-tab[data-panel]').forEach(function (t) {
+    function go() {
+      document.querySelectorAll('.admin-tabs .admin-tab').forEach(function (x) { x.classList.toggle('active', x === t); x.setAttribute('aria-selected', x === t); });
+      document.querySelectorAll('.tab-content-container .tab-panel').forEach(function (p) { p.classList.toggle('active', p.id === t.dataset.panel); });
+    }
+    t.addEventListener('click', go);
+    t.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  });
+</script>
 
 <style>    /* B-1, 5 Oct 2026 - 4 literal(s) on this page became a var().
        Each one was already the byte-identical value of the

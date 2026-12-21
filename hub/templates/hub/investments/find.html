@@ -1,0 +1,40 @@
+{% extends "hub/_phone_base.html" %}{% load invest %}
+{# RB06 - Investments in the app: add a trade, step 1 - find the share or fund. #}
+{% block title %}Add a trade - Investments{% endblock %}
+{% block heading %}Add a trade{% endblock %}
+{% block sub %}Find the share or fund{% endblock %}
+{% block style %}{% include 'hub/investments/_style.html' %}{% endblock %}
+{% block main %}
+{% for m in messages %}<div class="warn">{{ m }}</div>{% endfor %}
+<label class="find"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='search' %}</svg><input type="search" id="q" placeholder="Ticker or company name" aria-label="Ticker or company name" autocomplete="off"></label>
+<div class="p-card list res" id="res" hidden></div>
+<p class="note" id="msg">Every listing shows its exchange and currency &ndash; pick the one your broker bought.</p>
+{% if held %}<p class="p-h2">One you hold</p>
+<div class="p-card list res">{% for i in held %}<a href="?symbol={{ i.symbol|urlencode }}"><b>{{ i.name }}</b><small>{{ i.ticker }} &middot; {{ i.exchange }} &middot; {{ i.currency }}</small></a>{% endfor %}</div>{% endif %}
+{% endblock %}
+{% block tabs %}{% include 'hub/investments/_tabs.html' %}{% endblock %}
+{% block script %}<script>
+(function () {
+  var q = document.getElementById('q'), box = document.getElementById('res'), msg = document.getElementById('msg'), t, n = 0;
+  var KIND = {share: 'share', etf: 'ETF', fund: 'fund', index: 'index'};
+  function esc(s) { var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+  q.addEventListener('input', function () { clearTimeout(t); t = setTimeout(go, 300); });
+  function go() {
+    var v = q.value.trim(), me = ++n;
+    if (v.length < 2) { box.hidden = true; return; }
+    msg.textContent = 'Searching\u2026';
+    fetch('{% url "investments:search" %}?q=' + encodeURIComponent(v), {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+      if (me !== n) return;
+      box.innerHTML = '';
+      if (j.error || !j.items.length) { box.hidden = true; msg.textContent = j.error || 'Nothing by that name or ticker.'; return; }
+      j.items.forEach(function (it) {
+        var p = new URLSearchParams({symbol: it.symbol, name: it.name, kind: it.kind, sector: it.sector || '', country: it.country || ''});
+        var a = document.createElement('a'); a.href = '?' + p;
+        a.innerHTML = '<b>' + esc(it.name) + '</b><small>' + esc(it.symbol) + ' \u00b7 ' + esc(it.exchange) + (it.currency ? ' \u00b7 ' + esc(it.currency) : '') + ' \u00b7 ' + esc(KIND[it.kind] || '') + '</small>';
+        box.appendChild(a);
+      });
+      box.hidden = false; msg.textContent = 'Pick the listing your broker bought.';
+    }).catch(function () { if (me === n) msg.textContent = 'The search is not answering just now. Try again in a minute.'; });
+  }
+})();
+</script>{% endblock %}

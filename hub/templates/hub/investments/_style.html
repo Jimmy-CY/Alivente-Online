@@ -1,0 +1,49 @@
+{# RB06 - shared by the Investments screens. #}
+.good { color: var(--green); } .bad { color: var(--red); }
+.hero .l { font-size: 13px; color: var(--soft); }
+.hero .v { font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -.01em; }
+.hero .d { font-size: 14px; font-weight: 600; margin-top: 2px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; font-size: 13.5px; }
+.two span { color: var(--soft); display: block; font-size: 12.5px; }
+.two strong { display: block; font-size: 14.5px; }
+.hrow { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; min-height: 44px; }
+.hrow:last-child { border-bottom: 0; }
+.hrow .t { flex: 1; min-width: 0; }
+.hrow .t b { display: block; font-size: 15px; line-height: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hrow .t small { display: block; font-size: 12.5px; color: var(--soft); }
+.hrow .n { text-align: right; white-space: nowrap; font-size: 12.5px; line-height: 17px; }
+.hrow .n b { display: block; font-size: 15px; line-height: 20px; }
+.hrow .n em { font-style: normal; color: var(--soft); }
+.hrow .n .good, .hrow .n .bad { font-weight: 600; }
+.note { font-size: 12.5px; line-height: 17px; color: var(--soft); margin: 0 4px; }
+.warn { background: var(--amber-bg); color: var(--amber); border-radius: 12px; padding: 10px 14px; font-size: 13.5px; }
+.chips { display: flex; gap: 6px; }
+.chips a { min-height: 32px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 999px; background: var(--grey-bg); color: var(--soft); font-size: 13px; font-weight: 600; text-decoration: none; }
+.chips a[aria-current="true"] { background: var(--acc); color: #fff; }
+.inv-chart { display: block; color: var(--acc); overflow: visible; }
+.inv-chart .ln-2 { stroke: #8A94A3; } .inv-chart .ax, .inv-bars .ax { fill: var(--soft); }
+.inv-chart .mk-buy { fill: var(--green); } .inv-chart .mk-sell { fill: var(--red); }
+.inv-bars { color: var(--acc); display: block; }
+.key { display: flex; gap: 14px; font-size: 12.5px; color: var(--soft); margin-top: 6px; }
+.key i { display: inline-block; width: 14px; height: 3px; background: var(--acc); vertical-align: middle; }
+.key i.d { height: 0; border-top: 2px dashed #8A94A3; background: none; }
+.tr { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--ink); text-decoration: none; }
+.tr:last-child { border-bottom: 0; }
+.tr small { color: var(--soft); font-size: 12.5px; }
+.tr .r { text-align: right; }
+.find { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; background: #fff; border: 1px solid var(--line); border-radius: 12px; color: var(--soft); }
+.find input { flex: 1; border: 0; outline: 0; font: 400 16px Inter, system-ui, sans-serif; background: transparent; color: var(--ink); min-height: 44px; }
+.res a { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.res a:last-child { border-bottom: 0; }
+.res b { display: block; font-size: 15px; } .res small { color: var(--soft); font-size: 12.5px; }
+.seg { display: flex; gap: 4px; padding: 4px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.seg label { flex: 1; text-align: center; padding: 9px 0; border-radius: 9px; font-size: 14px; font-weight: 600; color: var(--soft); cursor: pointer; }
+.seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.seg label:has(input:checked) { background: var(--acc); color: #fff; }
+.seg label:has(input:focus-visible) { outline: 3px solid var(--acc); outline-offset: 2px; }
+.fld label { display: block; font-size: 12.5px; font-weight: 600; color: var(--soft); margin: 0 2px 4px; }
+.fld input, .fld select { width: 100%; min-height: 46px; padding: 0 12px; background: #fff; border: 1px solid var(--line); border-radius: 10px; font: 400 16px Inter, system-ui, sans-serif; color: var(--ink); box-sizing: border-box; }
+.fld .err { color: var(--red); font-size: 13px; margin: 3px 2px 0; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.total { padding: 10px 14px; border-radius: 12px; background: var(--acc-soft); font-size: 14px; line-height: 20px; }
+.total small { color: var(--soft); font-size: 12.5px; }

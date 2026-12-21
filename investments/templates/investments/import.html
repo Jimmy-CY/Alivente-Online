@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load invest %}
+{# RB06, 21 Dec 2026 - Import holdings: opening balances from a file. Read and shown first; nothing is saved until "Import these". #}
+{% block title %}Import holdings - Share Tracker{% endblock %}
+{% block content %}
+<div class="container-fluid inv my-4">
+  <h2 class="page-title-h2">IMPORT HOLDINGS</h2>
+  <div class="page-action-buttons">
+    <a aria-label="Back to the Share Tracker" href="{% url 'investments:portfolio' %}" class="btn action-back"><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
+  </div>
+  <p class="page-note">Shares you bought before the Share Tracker: each line becomes one Buy at its average cost on its date. The file is checked and shown first &ndash; nothing is saved until <strong>Import these</strong>.</p>
+
+  {% if not rows %}
+  <form method="post" enctype="multipart/form-data" class="alv-card">{% csrf_token %}
+    <div class="alv-card-head"><i class="fas fa-file-csv"></i><span class="alv-card-title">The file</span></div>
+    <div class="alv-card-body">
+      {% for p in problems %}<div class="inv-warn">{{ p }}</div>{% endfor %}
+      <div class="inv-field"><label for="ff">A CSV file (from Excel: Save As &rarr; CSV)</label><input type="file" id="ff" name="file" accept=".csv,text/csv"></div>
+      <div class="inv-field mt-3"><label for="ft">&hellip; or paste it here</label><textarea id="ft" name="text" rows="8" style="width: 100%; font-family: monospace; border: 1px solid var(--alv-line); border-radius: var(--alv-radius-sm); padding: 8px">{{ text }}</textarea></div>
+      <p class="inv-asof mt-2 mb-0">A header row, then one line per holding: <code>{{ columns|join:", " }}</code>. <strong>symbol</strong> as Yahoo writes it (SHEL.L, AAPL, NESN.SW); <strong>avg_price</strong> in the share&rsquo;s own currency &ndash; pounds for London, not pence; <strong>date</strong> as 2025-03-14 or 14/03/2025; <strong>cost_base</strong> (what it cost in {{ base }}, optional) sets the rate so the cost comes out exactly; without it, the ECB rate of the day is used. A missing account is added.</p>
+    </div>
+    <div class="d-flex justify-content-end p-3"><button type="submit" class="btn action-primary">Check the file</button></div>
+  </form>
+  {% else %}
+  <form method="post">{% csrf_token %}
+    <textarea name="text" hidden>{{ text }}</textarea>
+    <div class="alv-card">
+      <div class="alv-card-head"><i class="fas fa-search"></i><span class="alv-card-title">Check before importing</span><span class="alv-card-aside alv-tag">{{ ok }} of {{ rows|length }} ready</span></div>
+      <div class="alv-card-body p-0" style="overflow-x: auto">
+        <table class="inv-table">
+          <thead><tr><th>Line</th><th class="l">Symbol</th><th class="l">Date</th><th class="l">Account</th><th>Shares</th><th>Avg price</th><th>Cost {{ base }}</th><th>Rate</th><th class="l">Check</th></tr></thead>
+          <tbody>
+          {% for r in rows %}
+            <tr>
+              <td>{{ r.line }}</td><td class="l"><strong>{{ r.symbol }}</strong>{% if r.name %}<span class="sub">{{ r.name }}</span>{% endif %}</td>
+              <td class="l">{{ r.date|date:"d/m/Y" }}</td><td class="l">{{ r.account }}</td>
+              <td>{{ r.quantity|qty }}</td><td>{{ r.avg_price|price:r.currency }}</td>
+              <td>{% if r.cost_base %}{{ r.cost_base|money:base }}{% else %}<span class="inv-asof">at the ECB rate</span>{% endif %}</td>
+              <td>{{ r.rate|rate }}</td>
+              <td class="l">{% if r.problems %}<span class="bad">{{ r.problems|join:" " }}</span>{% elif r.duplicate %}<span class="inv-asof">Already imported &ndash; skipped</span>{% else %}<span class="good">Ready</span>{% endif %}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <p class="inv-asof mt-2">Total cost of the {{ ok }} ready: <strong>{{ total|money:base }}</strong>{% if ok < rows|length %} &middot; the others are not imported &ndash; fix the file and check it again{% endif %}. On import, each share is looked up on Yahoo; one Yahoo prices in another currency than the file is left out and named.</p>
+    <div class="d-flex justify-content-between">
+      <a href="{% url 'investments:import' %}" class="btn action-secondary">Another file</a>
+      {% if ok %}<button type="submit" name="confirm" value="1" class="btn action-primary">Import these {{ ok }}</button>{% endif %}
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% include "investments/_style.html" %}
+{% endblock %}

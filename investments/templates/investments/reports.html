@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load invest %}
+{# RB06, 21 Dec 2026 - Investments: reports - value against what you put in and two indices, the splits, dividends by month, and the year for the tax return (Excel export). #}
+{% block title %}Reports - Share Tracker{% endblock %}
+{% block content %}
+<div class="container-fluid inv my-4">
+  <h2 class="page-title-h2">INVESTMENT REPORTS</h2>
+  <div class="page-action-buttons">
+    <a href="{% url 'investments:export' %}?year={{ year }}" class="btn action-primary"><i class="fas fa-file-excel"></i> Export {{ year }} for the accountant</a>
+    <a aria-label="Back to the Share Tracker" href="{% url 'investments:portfolio' %}" class="btn action-back"><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
+  </div>
+  <div class="inv-chips" style="justify-content: center">{% for y in years %}<a href="?year={{ y }}" class="{% if y == year %}on{% endif %}">{{ y }}</a>{% endfor %}</div>
+
+  <div class="inv-rep">
+    <section class="inv-side" style="grid-column: span 2">
+      <h3>{{ year }}: value against what you put in</h3>
+      {% if chart %}{{ chart }}<div class="inv-key"><span><i class="l1"></i> Value</span><span><i class="l2"></i> Put in</span></div>
+      <p class="inv-asof mt-2 mb-0">Your return <strong class="{{ ret|tone }}">{{ ret|pct }}</strong>{% for n, r in compare %} &middot; {{ n }} in {{ pf.base }} <strong>{{ r|pct }}</strong>{% endfor %}</p>
+      <p class="inv-asof mb-0" style="font-size: .78rem">Your return takes out the money you put in or took out during the period, and counts dividends.</p>
+      {% else %}<p class="inv-asof">No trades in {{ year }}.</p>{% endif %}
+    </section>
+    <section class="inv-side"><h3>{{ year }} for the tax return</h3>
+      <table class="inv-table">
+        <tr><td>Realised profit</td><td class="b {{ rep.realised|tone }}">{{ rep.realised|money2:rep.base }}</td></tr>
+        <tr><td>Dividends, gross</td><td class="b">{{ rep.div_gross|money2:rep.base }}</td></tr>
+        <tr><td>Tax withheld</td><td class="b">{{ rep.div_tax|money2:rep.base }}</td></tr>
+        <tr><td>Dividends, net</td><td class="b">{{ rep.div_net|money2:rep.base }}</td></tr>
+        <tr><td>Fees paid</td><td class="b">{{ rep.fees|money2:rep.base }}</td></tr>
+      </table>
+      <p class="inv-asof mt-2 mb-0">{{ rep.sales|length }} sale{{ rep.sales|length|pluralize }} and {{ rep.dividends|length }} dividend{{ rep.dividends|length|pluralize }}, line by line, in the export.</p>
+    </section>
+    {% for title, rows in splits %}
+    <section class="inv-side"><h3>{{ title }}</h3>
+      {% for n, v, p in rows %}<div class="inv-bar"><span class="n" title="{{ n }}">{{ n }}</span><span class="t"><span style="width: {{ p|floatformat:0 }}%"></span></span><span class="p">{{ p|floatformat:0 }}%</span></div>{% empty %}<p class="inv-asof">Nothing held.</p>{% endfor %}
+    </section>
+    {% endfor %}
+    <section class="inv-side" style="grid-column: span 2"><h3>Dividends by month, {{ year }} &middot; {{ div_total|money:pf.base }} net</h3>{{ div_chart }}</section>
+  </div>
+  <p class="inv-asof mt-3">The splits are today&rsquo;s holdings at today&rsquo;s prices. Sector and country are set on each holding (<em>Sector and country</em>).</p>
+</div>
+{% include "investments/_style.html" %}
+<style>
+  .inv-rep { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 1000px) { .inv-rep { grid-template-columns: 1fr; } .inv-rep > * { grid-column: auto !important; } }
+  .inv-bars { display: block; }
+</style>
+{% endblock %}

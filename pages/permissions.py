@@ -56,6 +56,10 @@ MODULE_PERMISSIONS = [
     # AN EDIT TIER, like the other business modules: Demetri wants to be
     # able to give someone view-only access to the search and its results.
     {'codename': 'can_access_acquisitions',   'edit_codename': 'can_edit_acquisitions',   'label': 'Acquisitions',          'icon': 'fa-search-location'},
+    # RB06, 21 Dec 2026 - Investments, the Share Tracker: its own pair, apart
+    # from Compliance (Demetri) - the INVESTMENTS tab of the Compliance page
+    # and the Investments tile in the Alivente app show only with it.
+    {'codename': 'can_access_investments',    'edit_codename': 'can_edit_investments',    'label': 'Investments',           'icon': 'fa-chart-line'},
 ]
 
 # `can_access_fsr` is checked in the Issues module and granted to the Property

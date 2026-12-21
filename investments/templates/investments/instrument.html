@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{# RB06 - a listing's name, sector and country: the reports split the portfolio by them. #}
+{% block title %}{{ inst.name }} - Share Tracker{% endblock %}
+{% block content %}
+<div class="container inv my-4">
+  <h2 class="page-title-h2">SECTOR AND COUNTRY</h2>
+  <div class="page-action-buttons">
+    <a aria-label="Back to the holding" href="{% url 'investments:holding' inst.pk %}" class="btn action-back"><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
+  </div>
+  <p class="page-note">{{ inst.symbol }} &middot; {{ inst.exchange }} &middot; {{ inst.currency }}. The reports split your portfolio by sector and country; for a fund, &ldquo;Fund&rdquo; and &ldquo;Global&rdquo; are fine.</p>
+  <form method="post">{% csrf_token %}
+    <div class="alv-card"><div class="alv-card-head"><i class="fas fa-tag"></i><span class="alv-card-title">{{ inst.name }}</span></div>
+      <div class="alv-card-body inv-grid2">
+        <div class="inv-field" style="grid-column: 1 / -1"><label for="n">Name</label><input id="n" name="name" value="{{ inst.name }}" maxlength="160"></div>
+        <div class="inv-field"><label for="s">Sector</label><input id="s" name="sector" value="{{ inst.sector }}" maxlength="60" placeholder="e.g. Technology"></div>
+        <div class="inv-field"><label for="c">Country</label><input id="c" name="country" value="{{ inst.country }}" maxlength="60" placeholder="e.g. United States"></div>
+      </div></div>
+    <div class="d-flex justify-content-end mt-3"><button class="btn action-primary" type="submit">Save</button></div>
+  </form>
+</div>
+{% include "investments/_style.html" %}
+{% endblock %}

@@ -899,8 +899,12 @@ class ModuleAccessMiddleware(MiddlewareMixin):
             ('dac8', 'auth.can_access_crs'),
             # RA62 - DAC6 Reporting: the same permission again.
             ('dac6', 'auth.can_access_crs'),
-            # RA68 - the Compliance page, its own menu item.
-            ('compliance', 'auth.can_access_crs'),
+            # RA68 - the Compliance page, its own menu item. RB06: it is
+            # opened by Compliance OR Investments (its two tabs), so the
+            # page checks that itself (pages/views/administration.py).
+
+            # ---------- INVESTMENTS (RB06, 21 Dec 2026) ----------
+            ('investments', 'auth.can_access_investments'),
 
             # ---------- WELLNESS (WL-1, 30 Oct 2026) ----------
             # No trailing slash: the path is matched with its slash

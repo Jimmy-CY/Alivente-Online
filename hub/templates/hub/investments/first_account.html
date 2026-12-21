@@ -1,0 +1,14 @@
+{% extends "hub/_phone_base.html" %}{% load invest %}
+{# RB06 - Investments in the app: before the first trade, the broker or bank that holds the shares. #}
+{% block title %}Add a trade - Investments{% endblock %}
+{% block heading %}Add a trade{% endblock %}
+{% block sub %}First, where are the shares held?{% endblock %}
+{% block style %}{% include 'hub/investments/_style.html' %}{% endblock %}
+{% block main %}
+<form method="post" style="display: flex; flex-direction: column; gap: 10px">{% csrf_token %}
+  <div class="fld"><label for="an">Broker or bank</label><input id="an" name="account_name" maxlength="80" placeholder="e.g. Interactive Brokers" required></div>
+  <p class="note">Each trade belongs to one account. More can be added on the computer (Share Tracker &rarr; Accounts).</p>
+  <button class="p-btn" type="submit">Add and continue</button>
+</form>
+{% endblock %}
+{% block tabs %}{% include 'hub/investments/_tabs.html' %}{% endblock %}

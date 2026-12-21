@@ -94,6 +94,7 @@ urlpatterns = [
     # RA90, 20 Dec 2026 - the one Alivente phone app: home screen, manifest
     # and service worker (scope /).
     path("app/", include("hub.urls")),
+    path("investments/", include("investments.urls")),   # RB06 - the Share Tracker
     # PK-1, 30 Oct 2026 - passkeys. Under login/ (public, like the
     # password form) and my-profile/ (login only), so the middleware's
     # existing rules already cover them.

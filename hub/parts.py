@@ -31,6 +31,9 @@ PARTS = [
     # RA96, 20 Dec 2026
     ('recipes', 'Recipes', 'auth.can_access_recipes', '/app/recipes/',
      'book', '#A8492A', 'What shall we cook?'),
+    # RB06, 21 Dec 2026 - the Share Tracker; only with its own right.
+    ('investments', 'Investments', 'auth.can_access_investments', '/app/investments/',
+     'chart', '#24584A', 'Your shares, today'),
 ]
 
 
@@ -121,7 +124,23 @@ def _recipes_line(user):
     return 'What shall we cook?'
 
 
-LINES = {'recipes': _recipes_line, 'study': _study_line, 'wellness': _wellness_line,
+def _investments_line(user):
+    """From the prices last fetched - the home screen never waits for Yahoo."""
+    from investments import engine
+    from investments.templatetags.invest import money, pct
+    pf = engine.Portfolio(user)
+    if not pf.holdings:
+        return 'No shares yet'
+    if not pf.priced:                      # no price or rate yet: no false total
+        n = len(pf.holdings)
+        return '%d holding%s' % (n, '' if n == 1 else 's')
+    out = money(pf.value, pf.base)
+    if pf.today_pct is not None:
+        out += ' \u00b7 %s today' % pct(pf.today_pct)
+    return out
+
+
+LINES = {'investments': _investments_line, 'recipes': _recipes_line, 'study': _study_line, 'wellness': _wellness_line,
          'travel': _travel_line, 'passports': _passports_line,
          'celebrations': _celebrations_line}
 

@@ -1,0 +1,17 @@
+{% extends "hub/_phone_base.html" %}{% load invest %}
+{# RB06 - Investments in the app: dividends this year, by month and one by one. #}
+{% block title %}Dividends - Investments{% endblock %}
+{% block heading %}Dividends {{ year }}{% endblock %}
+{% block sub %}{{ rep.div_net|money2:base }} net &middot; {{ rep.div_tax|money2:base }} tax withheld{% endblock %}
+{% block style %}{% include 'hub/investments/_style.html' %}{% endblock %}
+{% block main %}
+<div class="chips"><a href="?year={{ year|add:-1 }}">{{ year|add:-1 }}</a><a href="?year={{ year }}" aria-current="true">{{ year }}</a></div>
+<div class="p-card" style="padding: 12px">{{ chart }}</div>
+<div class="p-card list">
+{% for d in rows %}
+  <a class="tr" href="{% url 'hub:investment' d.t.instrument_id %}"><span><strong>{{ d.t.instrument.name }}</strong><br><small>{{ d.t.date|date:"j M Y" }} &middot; {{ d.t.account.name }}</small></span>
+  <span class="r">{{ d.net|money2:base }}<br><small>{{ d.t.amount|money2:d.t.currency }} &minus; tax {{ d.t.tax|money2:d.t.currency }}</small></span></a>
+{% empty %}<p class="note" style="padding: 10px 0">No dividends in {{ year }}.</p>{% endfor %}
+</div>
+{% endblock %}
+{% block tabs %}{% include 'hub/investments/_tabs.html' %}{% endblock %}

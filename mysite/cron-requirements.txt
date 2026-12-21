@@ -24,6 +24,8 @@ asn1crypto==1.5.1
 attrs==25.3.0
 babel==2.17.0
 beautifulsoup4>=4.12.0,<5.0
+# RB06, 21 Dec 2026 - the Share Tracker's prices (Yahoo Finance; no key).
+yfinance>=1.0,<2.0
 billiard==4.2.1
 celery==5.4.0
 # PK-1, 30 Oct 2026 - passkeys (webauthn) need cbor2 and pyOpenSSL.

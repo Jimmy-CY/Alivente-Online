@@ -1,6 +1,7 @@
 from django.urls import path
 
 from . import celebrations as CS
+from . import investments as IN
 from . import passports as PS
 from . import recipe_more as RM
 from . import recipe_plan as RP
@@ -10,6 +11,12 @@ from . import views
 app_name = 'hub'
 
 urlpatterns = [
+    # RB06, 21 Dec 2026 - Investments (the Share Tracker)
+    path('investments/', IN.home, name='investments'),
+    path('investments/add/', IN.add, name='investment_add'),
+    path('investments/value/', IN.value, name='investment_value'),
+    path('investments/dividends/', IN.dividends, name='investment_dividends'),
+    path('investments/<int:pk>/', IN.holding, name='investment'),
     path('', views.home, name='home'),
     path('manifest.webmanifest', views.manifest, name='manifest'),
     path('sw.js', views.service_worker, name='service_worker'),

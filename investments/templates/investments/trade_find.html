@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{# RB06, 21 Dec 2026 - Investments: add a trade, step 1 - find the share or fund by its ticker or name (live, Yahoo). Every listing shows its exchange and currency. #}
+{% block title %}Add a trade - Share Tracker{% endblock %}
+{% block content %}
+<div class="container inv my-4">
+
+  <!-- Header -->
+  <h2 class="page-title-h2">ADD A TRADE</h2>
+  <div class="page-action-buttons">
+    <a aria-label="Back to the Share Tracker" href="{% url 'investments:portfolio' %}" class="btn action-back">
+      <i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
+  </div>
+  <p class="page-note">Find the share or fund by its ticker or company name. Pick the listing your broker bought &ndash; its exchange sets the currency.</p>
+
+  {% if held %}
+  <div class="alv-card mb-3">
+    <div class="alv-card-head"><i class="fas fa-briefcase"></i><span class="alv-card-title">One you hold</span></div>
+    <div class="alv-card-body inv-filter" style="margin: 0">
+      {% for i in held %}<a href="?symbol={{ i.symbol|urlencode }}">{{ i.name }} <span class="inv-asof">{{ i.ticker }}</span></a>{% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="alv-card">
+    <div class="alv-card-head"><i class="fas fa-search"></i><span class="alv-card-title">Find the share or fund</span></div>
+    <div class="alv-card-body">
+      <div class="inv-field"><input type="search" id="q" placeholder="e.g. Shell, AAPL, Vanguard All-World" aria-label="Ticker or company name" autocomplete="off" autofocus></div>
+      <p class="inv-asof mt-2 mb-2" id="msg">Type at least two letters.</p>
+      <table class="inv-table" id="res" hidden>
+        <thead><tr><th>Name</th><th class="l">Ticker</th><th class="l">Exchange</th><th class="l">Currency</th><th class="l">Type</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% include "investments/_style.html" %}
+<style>#res tbody tr { cursor: pointer; } #res td a { font-weight: 600; color: var(--alv-ink-strong); }</style>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+  (function () {
+    var q = document.getElementById('q'), msg = document.getElementById('msg'), tab = document.getElementById('res'), body = tab.querySelector('tbody'), t, n = 0;
+    var KIND = {share: 'Share', etf: 'ETF', fund: 'Fund', index: 'Index'};
+    function esc(s) { var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+    q.addEventListener('input', function () { clearTimeout(t); t = setTimeout(go, 300); });
+    function go() {
+      var v = q.value.trim(), me = ++n;
+      if (v.length < 2) { tab.hidden = true; msg.textContent = 'Type at least two letters.'; return; }
+      msg.textContent = 'Searching\u2026';
+      fetch('{% url "investments:search" %}?q=' + encodeURIComponent(v), {credentials: 'same-origin'})
+        .then(function (r) { return r.json(); }).then(function (j) {
+          if (me !== n) return;
+          body.innerHTML = '';
+          if (j.error) { tab.hidden = true; msg.textContent = j.error; return; }
+          if (!j.items.length) { tab.hidden = true; msg.textContent = 'Nothing by that name or ticker.'; return; }
+          j.items.forEach(function (it) {
+            var p = new URLSearchParams({symbol: it.symbol, name: it.name, kind: it.kind, sector: it.sector || '', country: it.country || ''});
+            var tr = document.createElement('tr');
+            tr.innerHTML = '<td class="l"><a href="?' + p + '">' + esc(it.name) + '</a></td><td class="l">' + esc(it.symbol) + '</td><td class="l">' + esc(it.exchange) + '</td><td class="l">' + esc(it.currency || '?') + '</td><td class="l">' + esc(KIND[it.kind] || '') + '</td>';
+            tr.addEventListener('click', function () { location.search = p.toString(); });
+            body.appendChild(tr);
+          });
+          tab.hidden = false; msg.textContent = 'Pick one.';
+        }).catch(function () { if (me === n) msg.textContent = 'The search is not answering just now. Try again in a minute.'; });
+    }
+  })();
+</script>
+{% endblock %}

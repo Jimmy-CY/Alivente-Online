@@ -1,0 +1,20 @@
+{% extends "hub/_phone_base.html" %}{% load invest %}
+{# RB06 - Investments in the app: value over time against what was put in, with the S&P 500 for comparison. #}
+{% block title %}Value - Investments{% endblock %}
+{% block heading %}Value over time{% endblock %}
+{% block sub %}Your portfolio against what you put in{% endblock %}
+{% block style %}{% include 'hub/investments/_style.html' %}{% endblock %}
+{% block main %}
+<div class="chips">{% for x in ranges %}<a href="?r={{ x }}"{% if x == r %} aria-current="true"{% endif %}>{{ x }}</a>{% endfor %}</div>
+{% if chart %}
+<div class="p-card" style="padding: 12px">{{ chart }}<div class="key"><span><i></i> Value</span><span><i class="d"></i> Put in</span></div></div>
+<div class="p-card two">
+  <div><span>Your return</span><strong class="{{ ret|tone }}">{{ ret|pct }}</strong></div>
+  <div><span>S&amp;P 500 in {{ pf.base }}</span><strong>{{ sp|pct }}</strong></div>
+  <div><span>Realised profit</span><strong class="{{ pf.realised|tone }}">{{ pf.realised|signed:pf.base }}</strong></div>
+  <div><span>Dividends, net</span><strong>{{ pf.dividends|money:pf.base }}</strong></div>
+</div>
+<p class="note">Your return takes out the money you put in or took out in the period, and counts dividends. Realised profit and dividends are since the start.</p>
+{% else %}<div class="p-card">No trades yet.</div>{% endif %}
+{% endblock %}
+{% block tabs %}{% include 'hub/investments/_tabs.html' %}{% endblock %}

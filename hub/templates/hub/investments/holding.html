@@ -1,0 +1,35 @@
+{% extends "hub/_phone_base.html" %}{% load invest %}
+{# RB06 - Investments in the app: one holding. #}
+{% block title %}{{ inst.name }} - Investments{% endblock %}
+{% block lead %}<a class="p-iconbtn bare" href="{% url 'hub:investments' %}" aria-label="Back to the portfolio"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='back' %}</svg></a>{% endblock %}
+{% block heading %}{{ inst.name }}{% endblock %}
+{% block sub %}{{ inst.ticker }} &middot; {{ inst.exchange }} &middot; {{ inst.currency }}{% endblock %}
+{% block style %}{% include 'hub/investments/_style.html' %}{% endblock %}
+{% block main %}
+{% for m in messages %}<div class="p-msg">{{ m }}</div>{% endfor %}
+<div style="display: flex; align-items: baseline; justify-content: space-between"><span style="font-size: 26px; font-weight: 700">{{ inst.last_price|price:inst.currency }}</span>{% if inst.prev_close %}<span class="{{ p.today|tone }}" style="font-weight: 600">{{ p.today_pct|pct }} today</span>{% endif %}</div>
+<div class="chips">{% for x in ranges %}<a href="?r={{ x }}"{% if x == r %} aria-current="true"{% endif %}>{{ x }}</a>{% endfor %}</div>
+<div class="p-card" style="padding: 10px 12px">{{ chart }}<div class="key"><span class="good">&#9650; buy</span><span class="bad">&#9660; sell</span></div></div>
+<div class="p-card two">
+  <div><span>Shares</span><strong>{{ p.qty|qty }}</strong></div>
+  <div><span>Average cost</span><strong>{{ p.avg_cost|price:inst.currency }}</strong></div>
+  <div><span>Paid</span><strong>{{ p.cost_base|money:base }}</strong></div>
+  <div><span>Worth now</span><strong>{{ p.value|money:base }}</strong></div>
+  <div><span>Total gain</span><strong class="{{ p.unrealised|tone }}">{{ p.unrealised|signed:base }} &middot; {{ p.pct|pct }}</strong></div>
+  <div><span>Today</span><strong class="{{ p.today|tone }}">{{ p.today|signed:base }} &middot; {{ p.today_pct|pct }}</strong></div>
+  {% if inst.currency != base %}<div><span>of the gain, the currency</span><strong class="{{ p.currency_effect|tone }}">{{ p.currency_effect|signed:base }}</strong></div>{% endif %}
+  <div><span>Dividends, net</span><strong>{{ p.div_net|money:base }}</strong></div>
+  {% if p.realised %}<div><span>Realised</span><strong class="{{ p.realised|tone }}">{{ p.realised|signed:base }}</strong></div>{% endif %}
+  <div><span>Account{{ accounts|length|pluralize }}</span><strong>{{ accounts|join:", " }}</strong></div>
+</div>
+<p class="p-h2">Trades</p>
+<div class="p-card list">
+{% for t in trades %}
+  <div class="tr"><span><strong>{{ t.get_kind_display }}</strong>{% if t.kind == 'buy' or t.kind == 'sell' %} {{ t.quantity|qty }}{% elif t.kind == 'split' %} {{ t.ratio_to }} for {{ t.ratio_from }}{% endif %}<br><small>{{ t.date|date:"j M Y" }} &middot; {{ t.account.name }}</small></span>
+  <span class="r">{% if t.kind == 'buy' or t.kind == 'sell' %}{{ t.price|price:t.currency }}<br><small>{{ t|trade_base|money:base }}{% if t.fees %} &middot; fees {{ t.fees|money2:t.currency }}{% endif %}</small>{% elif t.kind == 'dividend' %}{{ t.amount|money2:t.currency }}<br><small>net {{ t|trade_base|money2:base }}</small>{% endif %}</span></div>
+{% endfor %}
+</div>
+{% if perms.auth.can_edit_investments %}<a class="p-btn outline" href="{% url 'hub:investment_add' %}?symbol={{ inst.symbol|urlencode }}">Add a trade in {{ inst.ticker }}</a>{% endif %}
+<p class="note">To change or delete a trade, use the Share Tracker on the computer.</p>
+{% endblock %}
+{% block tabs %}{% include 'hub/investments/_tabs.html' %}{% endblock %}

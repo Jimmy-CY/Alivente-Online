@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{# RB06 - the base currency every value is shown in. Changing it converts every trade again at the ECB rate of its own day. #}
+{% block title %}Settings - Share Tracker{% endblock %}
+{% block content %}
+<div class="container inv my-4">
+  <h2 class="page-title-h2">SETTINGS</h2>
+  <div class="page-action-buttons">
+    <a aria-label="Back to the Share Tracker" href="{% url 'investments:portfolio' %}" class="btn action-back"><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
+  </div>
+  <form method="post">{% csrf_token %}
+    <div class="alv-card"><div class="alv-card-head"><i class="fas fa-coins"></i><span class="alv-card-title">Base currency</span></div>
+      <div class="alv-card-body">
+        <div class="inv-field" style="max-width: 240px"><label for="bc">Show every value in</label>
+          <select id="bc" name="base_currency"{% if not can_edit %} disabled{% endif %}>{% for c in currencies %}<option{% if c == s.base_currency %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
+        <p class="inv-asof mt-2 mb-0">What each trade cost is turned into this currency at the European Central Bank rate of the trade&rsquo;s own day, and kept. Changing it converts every trade again at the ECB rate of its day &ndash; a rate you typed yourself is replaced.</p>
+      </div></div>
+    {% if can_edit %}<div class="d-flex justify-content-end mt-3"><button class="btn action-primary" type="submit">Save</button></div>{% endif %}
+  </form>
+</div>
+{% include "investments/_style.html" %}
+{% endblock %}

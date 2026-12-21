@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% load invest %}
+{# RB06, 21 Dec 2026 - Investments: a trade - buy, sell, dividend or split. The money is turned into the base currency at the ECB rate of the trade's own day (or a rate you type - your bank's), and that never changes afterwards. #}
+{% block title %}{% if t.pk %}Change a trade{% else %}Add a trade{% endif %} - Share Tracker{% endblock %}
+{% block content %}
+<div class="container inv my-4">
+
+  <!-- Header -->
+  <h2 class="page-title-h2">{% if t.pk %}CHANGE A TRADE{% else %}ADD A TRADE{% endif %}</h2>
+  <div class="page-action-buttons">
+    <a aria-label="Back" href="{% if t.pk %}{% url 'investments:holding' inst.pk %}{% else %}{% url 'investments:trade_add' %}{% endif %}" class="btn action-back">
+      <i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
+  </div>
+  <p class="page-note"><strong>{{ inst.name }}</strong> &middot; {{ inst.symbol }} &middot; {{ inst.exchange }} &middot; prices in {{ inst.currency }}{% if inst.last_price %} &middot; last {{ inst.last_price|price:inst.currency }}{% endif %}</p>
+
+  <form method="post" id="tf" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="symbol" value="{{ inst.symbol }}">
+    <div class="alv-card">
+      <div class="alv-card-head"><i class="fas fa-exchange-alt"></i><span class="alv-card-title">The trade</span></div>
+      <div class="alv-card-body">
+        <div class="inv-seg" role="radiogroup" aria-label="Kind of trade">
+          {% for k, label in kinds %}<label><input type="radio" name="kind" value="{{ k }}"{% if t.kind == k %} checked{% endif %}>{{ label }}</label>{% endfor %}
+        </div>
+        <div class="inv-grid2">
+          <div class="inv-field"><label for="f-date">Date</label><input type="date" id="f-date" name="date" value="{{ t.date|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}">{% if errors.date %}<div class="err">{{ errors.date }}</div>{% endif %}</div>
+          <div class="inv-field"><label for="f-acc">Account</label><select id="f-acc" name="account">{% for a in accounts %}<option value="{{ a.pk }}"{% if t.account_id == a.pk %} selected{% endif %}>{{ a.name }}</option>{% endfor %}</select>{% if errors.account %}<div class="err">{{ errors.account }}</div>{% endif %}</div>
+
+          <div class="inv-field k-bs"><label for="f-q">Quantity</label><input id="f-q" name="quantity" inputmode="decimal" value="{% if P %}{{ P.quantity }}{% elif t.pk %}{{ t.quantity|qty }}{% endif %}">{% if errors.quantity %}<div class="err">{{ errors.quantity }}</div>{% endif %}</div>
+          <div class="inv-field k-bs"><label for="f-p">Price per share ({{ inst.currency }})</label><input id="f-p" name="price" inputmode="decimal" value="{% if P %}{{ P.price }}{% elif t.pk %}{{ t.price|qty }}{% endif %}">{% if errors.price %}<div class="err">{{ errors.price }}</div>{% endif %}</div>
+          <div class="inv-field k-bs"><label for="f-f">Fees ({{ inst.currency }})</label><input id="f-f" name="fees" inputmode="decimal" value="{% if P %}{{ P.fees }}{% elif t.pk %}{{ t.fees|qty }}{% endif %}" placeholder="0">{% if errors.fees %}<div class="err">{{ errors.fees }}</div>{% endif %}</div>
+
+          <div class="inv-field k-d"><label for="f-a">Dividend paid, before tax</label><input id="f-a" name="amount" inputmode="decimal" value="{% if P %}{{ P.amount }}{% elif t.pk %}{{ t.amount|qty }}{% endif %}">{% if errors.amount %}<div class="err">{{ errors.amount }}</div>{% endif %}</div>
+          <div class="inv-field k-d"><label for="f-t">Tax withheld</label><input id="f-t" name="tax" inputmode="decimal" value="{% if P %}{{ P.tax }}{% elif t.pk %}{{ t.tax|qty }}{% endif %}" placeholder="0">{% if errors.tax %}<div class="err">{{ errors.tax }}</div>{% endif %}</div>
+          <div class="inv-field k-d"><label for="f-c">Paid in</label><select id="f-c" name="currency">{% for c in currencies %}<option{% if c == t.currency %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
+
+          <div class="inv-field k-s"><label for="f-rt">New shares</label><input id="f-rt" name="ratio_to" inputmode="numeric" value="{% if P %}{{ P.ratio_to }}{% elif t.pk %}{{ t.ratio_to }}{% endif %}" placeholder="4"></div>
+          <div class="inv-field k-s"><label for="f-rf">for every</label><input id="f-rf" name="ratio_from" inputmode="numeric" value="{% if P %}{{ P.ratio_from }}{% elif t.pk %}{{ t.ratio_from }}{% endif %}" placeholder="1">{% if errors.ratio %}<div class="err">{{ errors.ratio }}</div>{% endif %}</div>
+
+          <div class="inv-field k-m"><label for="f-fx">Rate: {{ base }} for 1 <span data-ccy>{{ t.currency }}</span></label><input id="f-fx" name="fx_rate" inputmode="decimal" value="{% if P %}{{ P.fx_rate }}{% elif t.pk %}{{ t.fx_rate|rate }}{% endif %}" placeholder="the ECB rate for the day">{% if errors.fx_rate %}<div class="err">{{ errors.fx_rate }}</div>{% endif %}</div>
+          <div class="inv-field"><label for="f-n">Note</label><input id="f-n" name="note" maxlength="200" value="{% if P %}{{ P.note }}{% else %}{{ t.note }}{% endif %}"></div>
+        </div>
+        <div class="inv-total k-m" data-total></div>
+        <p class="inv-asof k-s mt-2 mb-0">A split changes how many shares you hold, never what they cost: 4 new shares for every 1 turns 10 into 40.</p>
+      </div>
+    </div>
+    <div class="d-flex justify-content-between mt-3">
+      {% if t.pk %}<button type="submit" name="delete" value="1" class="btn action-danger" formnovalidate onclick="return confirm('Delete this trade?')"><i class="fas fa-trash"></i> Delete</button>{% else %}<span></span>{% endif %}
+      <button type="submit" class="btn action-primary">Save the trade</button>
+    </div>
+  </form>
+</div>
+{% include "investments/_style.html" %}
+{% endblock %}
+{% block extra_scripts %}
+<script>
+  (function () {
+    var f = document.getElementById('tf'), base = '{{ base }}', inst = '{{ inst.currency }}', total = f.querySelector('[data-total]'), rate = null, t;
+    var SYM = {EUR: '\u20ac', USD: '$', GBP: '\u00a3'};
+    function kind() { var c = f.querySelector('input[name=kind]:checked'); return c ? c.value : 'buy'; }
+    function ccy() { return kind() === 'dividend' ? f.currency.value : inst; }
+    function num(n) { var v = parseFloat((f[n].value || '').replace(/,/g, '')); return isNaN(v) ? 0 : v; }
+    function fmt(v, c) { return (SYM[c] || c + ' ') + v.toLocaleString('en-GB', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
+    function show() {
+      var k = kind();
+      f.querySelectorAll('.k-bs').forEach(function (e) { e.hidden = !(k === 'buy' || k === 'sell'); });
+      f.querySelectorAll('.k-d').forEach(function (e) { e.hidden = k !== 'dividend'; });
+      f.querySelectorAll('.k-s').forEach(function (e) { e.hidden = k !== 'split'; });
+      f.querySelectorAll('.k-m').forEach(function (e) { e.hidden = k === 'split' || (ccy() === base && e.classList.contains('inv-field')); });
+      f.querySelector('[data-ccy]').textContent = ccy();
+      sum();
+    }
+    function sum() {
+      var k = kind(), c = ccy(), v;
+      if (k === 'split') return;
+      if (k === 'dividend') v = num('amount') - num('tax');
+      else v = num('quantity') * num('price') + (k === 'buy' ? num('fees') : -num('fees'));
+      var r = parseFloat(f.fx_rate.value) || rate, label = k === 'buy' ? 'Cost' : (k === 'sell' ? 'Proceeds' : 'Net dividend');
+      if (!v) { total.innerHTML = ''; return; }
+      var s = label + ' <strong>' + fmt(v, c) + '</strong>';
+      if (c !== base && r) s += ' = <strong>' + fmt(v * r, base) + '</strong> <small>at ' + r.toFixed(4) + (f.fx_rate.value ? ', your rate' : ', the ECB rate for the day') + '</small>';
+      else if (c !== base) s += ' <small>&middot; the ECB rate is fetched when you save</small>';
+      total.innerHTML = s;
+    }
+    function getRate() {
+      var c = ccy(); rate = null;
+      if (c === base) { sum(); return; }
+      fetch('{% url "investments:rate" %}?c=' + c + '&d=' + f.date.value, {credentials: 'same-origin'}).then(function (r) { return r.json(); })
+        .then(function (j) { rate = j.rate ? parseFloat(j.rate) : null; sum(); }).catch(sum);
+    }
+    f.addEventListener('change', function (e) { if (e.target.name === 'kind' || e.target.name === 'date' || e.target.name === 'currency') { show(); getRate(); } });
+    f.addEventListener('input', function () { clearTimeout(t); t = setTimeout(sum, 150); });
+    show(); getRate();
+  })();
+</script>
+{% endblock %}
