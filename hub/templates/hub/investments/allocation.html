@@ -1,0 +1,22 @@
+{% extends "hub/_phone_base.html" %}{% load invest %}
+{# RB07.3 - Investments in the app: where the money is today - by holding, sector, country and currency (in place of Value over time). #}
+{% block title %}Allocation - Investments{% endblock %}
+{% block heading %}Allocation{% endblock %}
+{% block sub %}{{ pf.value|money:pf.base }} at today&rsquo;s prices<span data-updating hidden> &middot; updating&hellip;</span>{% endblock %}
+{% block style %}{% include 'hub/investments/_style.html' %}{% endblock %}
+{% block main %}
+{% if pf.holdings %}
+{% for title, icon, rows in splits %}
+<p class="p-h2">{{ title }}</p>
+<div class="p-card list">
+{% for n, v, p, w in rows %}
+  <div class="arow"><div class="top"><span class="n">{{ n }}</span><span class="pc">{{ p|floatformat:1 }}%</span></div>
+  <div class="bot"><span class="t"><span style="width: {{ w|floatformat:1 }}%"></span></span><span class="v">{{ v|money:pf.base }}</span></div></div>
+{% endfor %}
+</div>
+{% endfor %}
+<p class="note">Each holding at today&rsquo;s price and exchange rate, as a share of the portfolio. Sector and country come from Yahoo, or as set on the holding on the computer.</p>
+{% else %}<div class="p-card">No holdings yet.</div>{% endif %}
+{% endblock %}
+{% block tabs %}{% include 'hub/investments/_tabs.html' %}{% endblock %}
+{% block script %}{% include 'hub/investments/_later.html' %}{% endblock %}

@@ -3,7 +3,7 @@
 /app/investments/              the portfolio - value, today, each holding's total and today
 /app/investments/<id>/         one holding - chart with buys and sells, figures, trades
 /app/investments/add/          add a trade: search, then the details (Edit investments)
-/app/investments/value/        value over time against what was put in, and the S&P 500
+/app/investments/allocation/   where the money is: by holding, sector, country, currency (RB07.3, was Value)
 /app/investments/dividends/    dividends this year, by month
 
 The same arithmetic as the computer (investments/engine.py). Only with
@@ -96,31 +96,13 @@ def add(request):
 
 @login_required
 @permission_required(VIEW, raise_exception=True)
-def value(request):
-    user = request.user
-    trades = engine.trades_for(user)
-    base = Settings.for_user(user).base_currency
-    code = request.GET.get('r', '1Y')
-    chart, ret, sp, later_url, fig = '', None, None, '', None
-    if trades:
-        start, end = IV._range(code, trades[0].date)
-        start = max(start, trades[0].date)
-        idx = market.index('^GSPC', 'S&P 500')
-        later_url = IV.later(request, [p.inst for p in engine.positions(user, until=end).values()],
-                             since=start - dt.timedelta(days=7), extra=[idx], dividends=True)
-        try:
-            s = engine.series(user, start, end, points=60)
-            chart = charts.line([(d, v) for d, v, _ in s], second=[(d, i) for d, _, i in s],
-                                width=360, height=200, label='Value against what you put in', unit=base)
-            fig = engine.period_figures(user, start, end)
-            ret = fig['pct'] if fig else None
-            sp = engine.index_return(idx, base, start, end)
-        except Exception:
-            IV.log.exception('investments: the phone value chart failed')
-    pf = engine.Portfolio(user)
-    return render(request, 'hub/investments/value.html', _ctx(
-        chart=chart, ret=ret, sp=sp, pf=pf, fig=fig, r=code, ranges=['3M', '6M', '1Y', '5Y', 'All'], tab='value',
-        later=later_url))
+def allocation(request):
+    """RB07.3 - in place of Value over time: where the money is today, by
+    holding, sector, country and currency (the computer's Allocation)."""
+    pf = engine.Portfolio(request.user)
+    return render(request, 'hub/investments/allocation.html', _ctx(
+        pf=pf, splits=IV.allocation(pf), tab='allocation',
+        later=IV.later(request, [p.inst for p in pf.holdings])))
 
 
 @login_required
@@ -132,5 +114,5 @@ def dividends(request):
     cal = C.build(request.user)
     return render(request, 'hub/investments/dividends.html', _ctx(
         base=cal['base'], cal=cal, tab='dividends',
-        chart=charts.bars([v for _, v in cal['next_months']], [l for l, _ in cal['next_months']]),
+        chart=charts.bars([v for _, v in cal['next_months']], [l for l, _ in cal['next_months']], tips=cal['next_tips']),
         later=IV.later(request, cal['held'], dividends=True)))

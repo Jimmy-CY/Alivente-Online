@@ -59,3 +59,12 @@
 .sortc { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; margin: 0 -14px; padding: 0 14px; }
 .sortc::-webkit-scrollbar { display: none; }
 .sortc a { flex: none; }
+.arow { padding: 9px 0; border-bottom: 1px solid var(--line); }
+.arow:last-child { border-bottom: 0; }
+.arow .top { display: flex; justify-content: space-between; gap: 10px; font-size: 14.5px; }
+.arow .n { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.arow .pc { font-weight: 700; }
+.arow .bot { display: flex; align-items: center; gap: 10px; margin-top: 5px; }
+.arow .t { flex: 1; height: 7px; border-radius: 999px; background: var(--grey-bg); overflow: hidden; }
+.arow .t span { display: block; height: 100%; border-radius: 999px; background: var(--acc); }
+.arow .v { font-size: 12.5px; color: var(--soft); min-width: 74px; text-align: right; }

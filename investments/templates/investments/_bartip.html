@@ -1,0 +1,38 @@
+{# RB07.3 - the bar chart's hover / tap box: which companies make up a bar. Used on the computer and the phone. #}
+<div class="bar-tip" data-bar-tip aria-live="polite"><span class="hint">Hover over a bar &ndash; or tap it &ndash; to see its companies.</span></div>
+<style>
+  .bar-tip { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--alv-surface, var(--grey-bg)); font-size: 13.5px; line-height: 1.55; min-height: 44px; }
+  .bar-tip .hint { color: var(--alv-ink-soft, var(--soft)); }
+  .bar-tip b { display: block; font-weight: 700; }
+  .bar-tip .ln { display: flex; justify-content: space-between; gap: 12px; }
+  .inv-bars [data-tip] { cursor: pointer; }
+  .inv-bars rect.on { opacity: .75; }
+</style>
+<script>
+(function () {
+  document.querySelectorAll('[data-bar-tip]').forEach(function (box) {
+    var svg = box.previousElementSibling && box.previousElementSibling.querySelector ? (box.previousElementSibling.matches('svg') ? box.previousElementSibling : box.previousElementSibling.querySelector('svg.inv-bars')) : null;
+    if (!svg) return;
+    var hint = box.innerHTML, on = null;
+    function esc(t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+    function show(el) {
+      var lines = (el.getAttribute('data-tip') || '').split('\n');
+      var html = '<b>' + esc(lines[0]) + '</b>';
+      for (var i = 1; i < lines.length; i++) {
+        var m = lines[i].match(/^(.*) (\S+)$/);
+        html += m ? '<span class="ln"><span>' + esc(m[1]) + '</span><span>' + esc(m[2]) + '</span></span>' : '<span class="ln">' + esc(lines[i]) + '</span>';
+      }
+      box.innerHTML = html;
+      var x = el.getAttribute('x'), bar = null;
+      svg.querySelectorAll('rect:not(.hit)').forEach(function (r) { r.classList.remove('on'); });
+      var tip = el.getAttribute('data-tip');
+      svg.querySelectorAll('rect:not(.hit)').forEach(function (r) { if (r.getAttribute('data-tip') === tip) bar = r; });
+      if (bar) bar.classList.add('on');
+      on = tip;
+    }
+    svg.addEventListener('mouseover', function (ev) { var t = ev.target.closest('[data-tip]'); if (t) show(t); });
+    svg.addEventListener('click', function (ev) { var t = ev.target.closest('[data-tip]'); if (t) show(t); });
+    svg.addEventListener('mouseleave', function () { if (window.matchMedia('(hover: hover)').matches) { box.innerHTML = hint; svg.querySelectorAll('rect.on').forEach(function (r) { r.classList.remove('on'); }); } });
+  });
+})();
+</script>

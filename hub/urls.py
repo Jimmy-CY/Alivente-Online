@@ -1,3 +1,4 @@
+from django.views.generic import RedirectView
 from django.urls import path
 
 from . import celebrations as CS
@@ -14,7 +15,8 @@ urlpatterns = [
     # RB06, 21 Dec 2026 - Investments (the Share Tracker)
     path('investments/', IN.home, name='investments'),
     path('investments/add/', IN.add, name='investment_add'),
-    path('investments/value/', IN.value, name='investment_value'),
+    path('investments/allocation/', IN.allocation, name='investment_allocation'),
+    path('investments/value/', RedirectView.as_view(pattern_name='hub:investment_allocation'), name='investment_value'),   # RB07.3: old bookmark
     path('investments/dividends/', IN.dividends, name='investment_dividends'),
     path('investments/<int:pk>/', IN.holding, name='investment'),
     path('', views.home, name='home'),

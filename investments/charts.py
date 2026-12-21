@@ -148,21 +148,32 @@ def line(points, second=None, marks=(), width=600, height=180, colour='currentCo
     return mark_safe(''.join(out))
 
 
-def bars(values, labels, height=120, colour='currentColor'):
+def bars(values, labels, height=120, colour='currentColor', tips=None, width=30):
+    """Bars with a letter (month) or year under each. RB07.3: `tips` - one
+    text per bar (lines split by \\n) - shown, with investments/_bartip.html on
+    the page, in a box under the chart on hover or tap.
+    `width` - the room per bar (wider on the computer)."""
     vals = [float(v) for v in values]
     top = max(vals) or 1
     n = len(vals)
-    W = n * 30
+    W = n * width
+    bw = round(width * 0.73)
     out = ['<svg class="inv-bars" viewBox="0 0 %d %d" width="100%%" height="%d" role="img" aria-label="Dividends by month">'
            % (W, height + 16, height + 16)]
     for i, v in enumerate(vals):
         h = round(v / top * (height - 4), 1)
-        out.append('<rect x="%d" y="%s" width="22" height="%s" rx="3" fill="%s"><title>%s</title></rect>'
-                   % (i * 30 + 4, height - h, h, colour, escape(labels[i])))
+        tip = tips[i] if tips else labels[i]
+        if tips:     # the whole column answers the pointer, even a short bar
+            out.append('<rect class="hit" x="%d" y="0" width="%d" height="%d" fill="transparent" data-tip="%s"></rect>'
+                       % (i * width, width, height, escape(tip)))
+        out.append('<rect x="%d" y="%s" width="%d" height="%s" rx="3" fill="%s"%s>%s</rect>'
+                   % (i * width + (width - bw) // 2, height - h, bw, h, colour,
+                      (' data-tip="%s"' % escape(tip)) if tips else '',
+                      '' if tips else '<title>%s</title>' % escape(tip)))
         lab = labels[i] if labels[i].isdigit() else labels[i][:1]      # a year whole, a month by its letter
         if lab.isdigit() and len(labels) > 8:
             lab = "'" + lab[2:]
         out.append('<text x="%d" y="%d" font-size="10" class="ax" text-anchor="middle">%s</text>'
-                   % (i * 30 + 15, height + 13, escape(lab)))
+                   % (i * width + width // 2, height + 13, escape(lab)))
     out.append('</svg>')
     return mark_safe(''.join(out))

@@ -65,6 +65,9 @@ class Calendar(Base):
         self.assertContains(r, 'By share')
         self.assertContains(r, 'Change %')
         self.assertContains(r, '<th>Yield</th>')
+        self.assertContains(r, 'data-bar-tip')                       # RB07.3: the chart, with its companies
+        self.assertContains(r, 'data-tip="%s' % cal['next_tips'][0].split('\n')[0][:6])
+        self.assertTrue(any(self.inst.name in t for t in cal['next_tips']))
         self.assertNotContains(r, 'Record it')
         self.assertNotContains(r, 'Assumed paid')
         Trade.objects.create(owner=self.u, account=self.acc, instrument=self.inst, kind=Trade.DIVIDEND,
@@ -87,10 +90,12 @@ class Calendar(Base):
         pf = engine.Portfolio(self.u)
         self.assertEqual(round(f['change'], 2), round(pf.value - pf.invested, 2))
         self.assertEqual(round(f['pct'], 4), round((f['change'] + f['dividends']) / pf.invested * 100, 4))
-        r = self.client.get('/app/investments/value/?r=All&fresh=1')
-        self.assertContains(r, 'Dividends, gross')
-        self.assertContains(r, 'Value against cost')
-        self.assertNotContains(r, 'Realised profit')
+        r = self.client.get('/app/investments/allocation/?fresh=1')      # RB07.3: in place of Value
+        for h in ('By holding', 'By sector', 'By country', 'By currency', 'Allocation'):
+            self.assertContains(r, h)
+        self.assertNotContains(r, 'Value over time')
+        self.assertRedirects(self.client.get('/app/investments/value/'), '/app/investments/allocation/',
+                             fetch_redirect_response=False)
 
     def test_share_tracker_has_no_chart_or_currencies(self):
         r = self.client.get('/investments/?fresh=1')

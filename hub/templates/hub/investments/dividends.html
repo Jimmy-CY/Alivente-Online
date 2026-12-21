@@ -20,7 +20,7 @@
 {% endfor %}
 </div>
 <p class="p-h2">Next 12 months by month</p>
-<div class="p-card chart">{{ chart|safe }}</div>
+<div class="p-card chart">{{ chart|safe }}{% include "investments/_bartip.html" %}</div>
 {% else %}<div class="p-card"><p class="note" style="margin: 0">No dividends{% if later %} yet &ndash; the dividend history is being fetched{% endif %}.</p></div>{% endif %}
 <p class="note">Gross, before tax. Next 12 months: announced dividends, and for the rest last year&rsquo;s one year on &ndash; an estimate.</p>
 {% endblock %}

@@ -475,6 +475,9 @@ def dividend_calendar(request):
     cal = C.build(request.user)
     return render(request, 'investments/dividends.html', {
         'cal': cal, 'can_edit': _can_edit(request.user),
+        # RB07.3 - the phone's chart on the computer too, with the companies on hover
+        'chart': charts.bars([v for _, v in cal['next_months']], [l for l, _ in cal['next_months']],
+                             height=170, width=80, tips=cal['next_tips']),
         'later': later(request, cal['held'], dividends=True)})
 
 
@@ -521,16 +524,18 @@ def reports(request):
     period, the value chart, the tax-return summary, the dividends by month
     and the Excel export were taken out at Demetri's request."""
     pf = engine.Portfolio(request.user)
+    return render(request, 'investments/reports.html', {
+        'pf': pf, 'later': later(request, [p.inst for p in pf.holdings]), 'splits': allocation(pf)})
 
-    def rows(attr):          # (name, value, %, bar width - the largest is full)
+
+def allocation(pf):
+    """RB07.3 - the four splits, for the computer and the phone:
+    [(title, icon, [(name, value, %, bar width - the largest is full)])]."""
+    def rows(attr):
         r = pf.split(attr)
         top = max((x[2] for x in r), default=0) or 1
         return [(n, v, p, p / top * 100) for n, v, p in r]
-    return render(request, 'investments/reports.html', {
-        'pf': pf, 'later': later(request, [p.inst for p in pf.holdings]),
-        'splits': [('By holding', 'fa-briefcase', rows('holding')),
-                   ('By sector', 'fa-industry', rows('sector')),
-                   ('By country', 'fa-globe-europe', rows('country')),
-                   ('By currency', 'fa-coins', rows('currency'))]})
+    return [('By holding', 'fa-briefcase', rows('holding')), ('By sector', 'fa-industry', rows('sector')),
+            ('By country', 'fa-globe-europe', rows('country')), ('By currency', 'fa-coins', rows('currency'))]
 
 

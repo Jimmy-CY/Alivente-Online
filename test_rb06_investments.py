@@ -249,7 +249,7 @@ class Pages(Base):
         self.assertContains(r, 'Total')
         self.assertContains(r, 'Today')
         inst = Instrument.objects.get(symbol='AAPL')
-        for url in ('/app/investments/%d/' % inst.pk, '/app/investments/value/', '/app/investments/dividends/',
+        for url in ('/app/investments/%d/' % inst.pk, '/app/investments/allocation/', '/app/investments/dividends/',
                     '/app/investments/add/', '/app/investments/add/?symbol=AAPL'):
             self.assertEqual(self.client.get(url).status_code, 200, url)
 

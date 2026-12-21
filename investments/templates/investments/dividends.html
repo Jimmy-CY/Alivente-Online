@@ -23,6 +23,10 @@
 
   {% if cal.compare %}
   <div class="alv-card mb-3">
+    <div class="alv-card-head"><i class="fas fa-chart-bar"></i><span class="alv-card-title">Next 12 months by month</span><span class="alv-card-aside">{{ cal.total|money:cal.base }}</span></div>
+    <div class="alv-card-body">{{ chart }}{% include "investments/_bartip.html" %}</div>
+  </div>
+  <div class="alv-card mb-3">
     <div class="alv-card-head"><i class="fas fa-coins"></i><span class="alv-card-title">By share</span><span class="alv-card-aside alv-tag">{{ cal.compare|length }}</span></div>
     <div class="alv-card-body p-0">
       <table class="inv-table inv-cal">

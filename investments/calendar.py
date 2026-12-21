@@ -152,13 +152,25 @@ def build(user, today=None):
     for r in compare:
         r['change'] = r['next'] - r['past']
         r['pct'] = (r['change'] / r['past'] * 100) if r['past'] else None
-    next_months = []
+    next_months, next_tips = [], []
+    from investments.templatetags.invest import money
     y, m = today.year, today.month
     for _ in range(12):
-        next_months.append((dt.date(y, m, 1).strftime('%B'),
-                            sum((e.gross_base or z for e in coming if (e.ex.year, e.ex.month) == (y, m)), z)))
+        evs = [e for e in coming if (e.ex.year, e.ex.month) == (y, m)]
+        tot = sum((e.gross_base or z for e in evs), z)
+        label = dt.date(y, m, 1).strftime('%B')
+        next_months.append((label, tot))
+        # RB07.3 - what the bar is made of, for the hover / tap
+        by = {}
+        for e in evs:
+            by[e.inst.name] = by.get(e.inst.name, z) + (e.gross_base or z)
+        lines = ['%s %d \u00b7 %s' % (label, y, money(tot, base))]
+        lines += ['%s %s' % (n, money(v, base)) for n, v in sorted(by.items(), key=lambda kv: -kv[1])]
+        if not by:
+            lines.append('No dividends expected')
+        next_tips.append('\n'.join(lines))
         y, m = (y, m + 1) if m < 12 else (y + 1, 1)
-    return {'base': base, 'months': months, 'total': total, 'compare': compare, 'next_months': next_months,
+    return {'base': base, 'months': months, 'total': total, 'compare': compare, 'next_months': next_months, 'next_tips': next_tips,
             'change': total - past_total, 'value': pf.value,
             'yield': (total / pf.value * 100) if pf.value else None, 'change_pct': ((total - past_total) / past_total * 100) if past_total else None,
             'announced': sum((e.gross_base or z for e in coming if e.announced), z),
