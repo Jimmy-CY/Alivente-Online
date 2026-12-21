@@ -104,3 +104,9 @@ def trade_base(t):
     if t.kind == 'dividend':
         return (t.amount - t.tax) * fx
     return None
+
+
+@register.filter
+def add_money(a, b):
+    """a + b for two amounts (None counts as 0)."""
+    return (a or Decimal('0')) + (b or Decimal('0'))

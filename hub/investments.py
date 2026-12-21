@@ -35,10 +35,10 @@ def _ctx(**kw):
 @login_required
 @permission_required(VIEW, raise_exception=True)
 def home(request):
-    failed = IV.refresh_for(request.user, force=request.GET.get('refresh') == '1')
     pf = engine.Portfolio(request.user)
     return render(request, 'hub/investments/home.html', _ctx(
-        pf=pf, failed=failed, tab='portfolio', today=timezone.localdate()))
+        pf=pf, failed=int(request.GET['failed']) if request.GET.get('failed', '').isdigit() else 0, tab='portfolio', today=timezone.localdate(),
+        later=IV.later(request, [p.inst for p in pf.holdings])))
 
 
 @login_required
@@ -50,9 +50,7 @@ def holding(request, pk):
         return redirect('hub:investments')
     code = request.GET.get('r', '1Y')
     start, end = IV._range(code, pos.trades[0].date)
-    market.refresh([inst], since=start)
     base = Settings.for_user(request.user).base_currency
-    market.ensure_fx({inst.currency, base}, pos.trades[0].date)
     pos.value_at(market.Rates(base))
     bars = list(inst.bars.filter(date__gte=start, date__lte=end).values_list('date', 'close'))
     marks = [(t.date, t.kind) for t in pos.trades if t.kind in (Trade.BUY, Trade.SELL)]
@@ -60,7 +58,8 @@ def holding(request, pk):
     return render(request, 'hub/investments/holding.html', _ctx(
         inst=inst, p=pos, base=base, r=code, ranges=[x for x, _ in IV.RANGES],
         chart=charts.line(bars, marks=marks, width=360, height=150, label='%s price' % inst.name),
-        trades=list(reversed(pos.trades)), accounts=accounts, tab='portfolio'))
+        trades=list(reversed(pos.trades)), accounts=accounts, tab='portfolio',
+        later=IV.later(request, [inst], since=start)))
 
 
 @login_required
@@ -101,14 +100,13 @@ def value(request):
     trades = engine.trades_for(user)
     base = Settings.for_user(user).base_currency
     code = request.GET.get('r', '1Y')
-    chart, ret, sp = '', None, None
+    chart, ret, sp, later_url = '', None, None, ''
     if trades:
         start, end = IV._range(code, trades[0].date)
         start = max(start, trades[0].date)
         idx = market.index('^GSPC', 'S&P 500')
-        market.refresh([p.inst for p in engine.positions(user, until=end).values()] + [idx],
-                       since=start - dt.timedelta(days=7))
-        market.ensure_fx({t.instrument.currency for t in trades} | {base, 'USD'}, start - dt.timedelta(days=7))
+        later_url = IV.later(request, [p.inst for p in engine.positions(user, until=end).values()],
+                             since=start - dt.timedelta(days=7), extra=[idx])
         try:
             s = engine.series(user, start, end, points=60)
             chart = charts.line([(d, v) for d, v, _ in s], second=[(d, i) for d, _, i in s],
@@ -119,7 +117,8 @@ def value(request):
             IV.log.exception('investments: the phone value chart failed')
     pf = engine.Portfolio(user)
     return render(request, 'hub/investments/value.html', _ctx(
-        chart=chart, ret=ret, sp=sp, pf=pf, r=code, ranges=['3M', '6M', '1Y', '5Y', 'All'], tab='value'))
+        chart=chart, ret=ret, sp=sp, pf=pf, r=code, ranges=['3M', '6M', '1Y', '5Y', 'All'], tab='value',
+        later=later_url))
 
 
 @login_required

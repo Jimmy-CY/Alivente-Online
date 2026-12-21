@@ -65,24 +65,25 @@ def _range(code, first):
     return start, today
 
 
-def refresh_for(user, force=False, since=None):
+def refresh_for(user, force=False, since=None, only=None, extra=()):
     """Prices for what is held, and today's ECB rates. Returns the number of
     prices that could not be fetched. RB06.1: never raises - a page always
     opens with the prices it has."""
     try:
-        return _refresh_for(user, force, since)
+        return _refresh_for(user, force, since, only, extra)
     except Exception:
         log.exception('investments: refreshing prices failed')
         return 1
 
 
-def _refresh_for(user, force=False, since=None):
+def _refresh_for(user, force=False, since=None, only=None, extra=()):
     """Prices and exchange rates at the same time, not one after the other
     (RB06.1): the page waits for the slower of the two, about PAGE_SECONDS
     at most. The threads only fetch; everything is saved here."""
     from concurrent.futures import ThreadPoolExecutor
     p = engine.positions(user)
-    insts = [x.inst for x in p.values() if x.open]
+    insts = list(only) if only else [x.inst for x in p.values() if x.open]
+    insts += [i for i in extra if i not in insts]
     base = Settings.for_user(user).base_currency
     ccys = {i.currency for i in insts} | {base}
     plan = market.fx_plan(ccys, (since or timezone.localdate()) - dt.timedelta(days=10), force)
@@ -101,12 +102,55 @@ def _refresh_for(user, force=False, since=None):
     return failed
 
 
+def later(request, insts, since=None, extra=None):
+    """RB06.2 - pages no longer wait for Yahoo. They answer at once from the
+    stored prices; when those are old (or the history is short, or Refresh
+    was pressed), the page fetches in the background through refresh_json
+    and reloads itself once. Returns the address to fetch, or ''."""
+    from urllib.parse import urlencode
+    if request.GET.get('fresh') == '1':
+        return ''                                  # just reloaded: never loop
+    force = request.GET.get('refresh') == '1'
+    allins = list(insts) + list(extra or [])
+    if not force and not market.needs_refresh(allins, since):
+        base = Settings.for_user(request.user).base_currency
+        plan = market.fx_plan({i.currency for i in allins} | {base},
+                              (since or timezone.localdate()) - dt.timedelta(days=10))
+        if not plan:
+            return ''
+    q = {'only': ','.join(str(i.pk) for i in insts)}
+    if extra:
+        q['extra'] = ','.join(str(i.pk) for i in extra)
+    if since:
+        q['since'] = since.isoformat()
+    if force:
+        q['force'] = '1'
+    return reverse('investments:refresh') + '?' + urlencode(q)
+
+
+@login_required
+@permission_required(VIEW, raise_exception=True)
+def refresh_json(request):
+    """The background fetch behind later(): prices, history and rates."""
+    def ids(k):
+        return [int(x) for x in (request.GET.get(k) or '').split(',') if x.isdigit()][:60]
+    only = list(Instrument.objects.filter(pk__in=ids('only')))
+    extra = list(Instrument.objects.filter(pk__in=ids('extra')))
+    try:
+        since = dt.date.fromisoformat(request.GET.get('since', ''))
+    except ValueError:
+        since = None
+    failed = refresh_for(request.user, force=request.GET.get('force') == '1', since=since,
+                         only=only or None, extra=extra)
+    return JsonResponse({'failed': failed})
+
+
 # ---- the portfolio ----------------------------------------------------------
 @login_required
 @permission_required(VIEW, raise_exception=True)
 def portfolio(request):
     year_ago = timezone.localdate() - dt.timedelta(days=365)
-    failed = refresh_for(request.user, force=request.GET.get('refresh') == '1', since=year_ago)
+    failed = int(request.GET.get('failed', '0')) if request.GET.get('failed', '').isdigit() else 0
     accounts = Account.objects.filter(owner=request.user)
     account = None
     if request.GET.get('account', '').isdigit():
@@ -128,6 +172,7 @@ def portfolio(request):
             chart = ''
     return render(request, 'investments/portfolio.html', {
         'pf': pf, 'accounts': accounts, 'account': account, 'failed': failed, 'chart': chart,
+        'later': later(request, [p.inst for p in pf.holdings], since=year_ago),
         'can_edit': _can_edit(request.user), 'by_ccy': pf.split('currency'),
         'now_ymd': timezone.localdate().strftime('%Y%m%d')})
 
@@ -142,18 +187,16 @@ def holding(request, pk):
         return redirect('investments:portfolio')
     code = request.GET.get('r', '1Y')
     start, end = _range(code, pos.trades[0].date)
-    market.refresh([inst], since=start)
     base = Settings.for_user(request.user).base_currency
-    rates = market.Rates(base)
-    market.ensure_fx({inst.currency, base}, pos.trades[0].date)
-    pos.value_at(rates)
+    pos.value_at(market.Rates(base))
     bars = list(inst.bars.filter(date__gte=start, date__lte=end).values_list('date', 'close'))
     marks = [(t.date, t.kind) for t in pos.trades if t.kind in (Trade.BUY, Trade.SELL)]
     chart = charts.line(bars, marks=marks, width=700, height=260,
                         label='%s price' % inst.name)
     return render(request, 'investments/holding.html', {
         'inst': inst, 'p': pos, 'base': base, 'chart': chart, 'ranges': ['1M', '6M', '1Y', '5Y', 'All'],
-        'r': code, 'trades': list(reversed(pos.trades)), 'can_edit': _can_edit(request.user)})
+        'r': code, 'trades': list(reversed(pos.trades)), 'can_edit': _can_edit(request.user),
+        'later': later(request, [inst], since=start)})
 
 
 # ---- search and rates (JSON) ---------------------------------------------------
@@ -432,20 +475,17 @@ def _period(request):
 @login_required
 @permission_required(VIEW, raise_exception=True)
 def reports(request):
-    refresh_for(request.user)
     year, start, end = _period(request)
     user = request.user
     pf = engine.Portfolio(user)
     trades = engine.trades_for(user)
     years = sorted({t.date.year for t in trades} | {timezone.localdate().year}, reverse=True)
-    chart, compare, ret = '', [], None
+    chart, compare, ret, later_url = '', [], None, ''
     if trades:
         s0 = max(start, trades[0].date)
         idx = [market.index(sym, name) for sym, name in INDICES]
-        market.refresh([p.inst for p in engine.positions(user, until=end).values()] + idx,
-                       since=s0 - dt.timedelta(days=7))
-        ccys = {t.instrument.currency for t in trades} | {pf.base, 'USD'}
-        market.ensure_fx(ccys, s0 - dt.timedelta(days=7))
+        held = [p.inst for p in engine.positions(user, until=end).values()]
+        later_url = later(request, held, since=s0 - dt.timedelta(days=7), extra=idx)
         try:
             s = engine.series(user, s0, end, points=80)
             chart = charts.line([(d, v) for d, v, _ in s], second=[(d, i) for d, _, i in s],
@@ -462,7 +502,7 @@ def reports(request):
     months = engine.dividends_by_month(user, year)
     labels = [dt.date(2000, m, 1).strftime('%B') for m in range(1, 13)]
     return render(request, 'investments/reports.html', {
-        'pf': pf, 'year': year, 'years': years, 'chart': chart, 'ret': ret, 'compare': compare,
+        'pf': pf, 'year': year, 'years': years, 'chart': chart, 'ret': ret, 'compare': compare, 'later': later_url,
         'rep': rep, 'div_chart': charts.bars(months, labels), 'div_total': sum(months),
         'splits': [('By holding', pf.split('holding')), ('By sector', pf.split('sector')),
                    ('By country', pf.split('country')), ('By currency', pf.split('currency'))]})

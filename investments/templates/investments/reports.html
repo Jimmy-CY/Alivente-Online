@@ -9,6 +9,7 @@
     <a href="{% url 'investments:export' %}?year={{ year }}" class="btn action-primary"><i class="fas fa-file-excel"></i> Export {{ year }} for the accountant</a>
     <a aria-label="Back to the Share Tracker" href="{% url 'investments:portfolio' %}" class="btn action-back"><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
   </div>
+  <p class="inv-asof text-center mb-0" data-updating hidden><strong>Updating prices&hellip;</strong></p>
   <div class="inv-chips" style="justify-content: center">{% for y in years %}<a href="?year={{ y }}" class="{% if y == year %}on{% endif %}">{{ y }}</a>{% endfor %}</div>
 
   <div class="inv-rep">
@@ -39,6 +40,7 @@
   <p class="inv-asof mt-3">The splits are today&rsquo;s holdings at today&rsquo;s prices. Sector and country are set on each holding (<em>Sector and country</em>).</p>
 </div>
 {% include "investments/_style.html" %}
+{% include "investments/_later.html" %}
 <style>
   .inv-rep { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
   @media (max-width: 1000px) { .inv-rep { grid-template-columns: 1fr; } .inv-rep > * { grid-column: auto !important; } }

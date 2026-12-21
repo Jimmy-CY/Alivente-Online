@@ -3,7 +3,7 @@
 {% block title %}Investments{% endblock %}
 {% block right %}<a class="p-iconbtn" href="?refresh=1" aria-label="Refresh prices"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='refresh' %}</svg></a>{% endblock %}
 {% block heading %}Investments{% endblock %}
-{% block sub %}{% if pf.as_of %}Prices as of {{ pf.as_of|date:"H:i" }}{% if pf.as_of|date:"Ymd" != today|date:"Ymd" %}, {{ pf.as_of|date:"j M" }}{% endif %} &middot; 15 min late{% else %}Your shares, in {{ pf.base }}{% endif %}{% endblock %}
+{% block sub %}{% if pf.as_of %}Prices as of {{ pf.as_of|date:"H:i" }}{% if pf.as_of|date:"Ymd" != today|date:"Ymd" %}, {{ pf.as_of|date:"j M" }}{% endif %} &middot; 15 min late{% else %}Your shares, in {{ pf.base }}{% endif %}<span data-updating hidden> &middot; updating&hellip;</span>{% endblock %}
 {% block style %}{% include 'hub/investments/_style.html' %}{% endblock %}
 {% block main %}
 {% for m in messages %}<div class="p-msg">{{ m }}</div>{% endfor %}
@@ -12,14 +12,12 @@
 {% if not pf.all %}
 <div class="p-card"><strong>No shares yet.</strong><p class="note" style="margin: 6px 0 0">{% if perms.auth.can_edit_investments %}Tap <strong>Add</strong> to find a share and enter your first trade.{% else %}Nothing has been added yet.{% endif %}</p></div>
 {% else %}
-<div class="p-card hero">
-  <div class="l">Portfolio value</div>
-  <div class="v">{{ pf.value|money:pf.base }}</div>
-  <div class="d {{ pf.today|tone }}">{{ pf.today|signed:pf.base }} ({{ pf.today_pct|pct }}) today</div>
-  <div class="two" style="margin-top: 12px">
-    <div><span>Invested</span><strong>{{ pf.invested|money:pf.base }}</strong></div>
-    <div><span>Total gain</span><strong class="{{ pf.unrealised|tone }}">{{ pf.unrealised|signed:pf.base }} &middot; {{ pf.pct|pct }}</strong></div>
-  </div>
+{# RB06.2 - value and invested on one line, total gain and today below, all the same size #}
+<div class="p-card hero4">
+  <div><span class="l">Portfolio value</span><span class="v">{{ pf.value|money:pf.base }}</span></div>
+  <div><span class="l">Invested</span><span class="v">{{ pf.invested|money:pf.base }}</span></div>
+  <div><span class="l">Total gain</span><span class="v {{ pf.unrealised|tone }}">{{ pf.unrealised|signed:pf.base }}</span><span class="p {{ pf.unrealised|tone }}">{{ pf.pct|pct }}</span></div>
+  <div><span class="l">Today</span><span class="v {{ pf.today|tone }}">{{ pf.today|signed:pf.base }}</span><span class="p {{ pf.today|tone }}">{{ pf.today_pct|pct }}</span></div>
 </div>
 <p class="p-h2">Holdings &middot; {{ pf.holdings|length }}</p>
 <div class="p-card list">
@@ -36,3 +34,4 @@
 {% endif %}
 {% endblock %}
 {% block tabs %}{% include 'hub/investments/_tabs.html' %}{% endblock %}
+{% block script %}{% include 'hub/investments/_later.html' %}{% endblock %}

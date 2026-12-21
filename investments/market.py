@@ -246,6 +246,18 @@ def index(symbol, name):
     return inst
 
 
+def needs_refresh(instruments, since=None):
+    """RB06.2: would refresh() ask the network? Pages answer at once from
+    what is stored and, when this is true, fetch afterwards."""
+    cut = timezone.now() - dt.timedelta(minutes=CACHE_MINUTES)
+    for i in instruments:
+        if not i.checked_at or i.checked_at < cut:
+            return True
+        if since and (i.history_from is None or i.history_from > since):
+            return True
+    return False
+
+
 def refresh(instruments, force=False, since=None):
     """RB06.1: never raises - see _refresh."""
     try:

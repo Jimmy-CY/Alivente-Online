@@ -1,0 +1,12 @@
+{# RB06.2 - the page has answered from the stored prices; when they are old it fetches new ones here and reloads itself once (?fresh=1, so never twice). #}
+{% if later %}<script>
+(function () {
+  var el = document.querySelector('[data-updating]');
+  if (el) el.hidden = false;
+  fetch('{{ later|escapejs }}', {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+    var q = new URLSearchParams(location.search); q.delete('refresh'); q.set('fresh', '1');
+    if (j.failed) q.set('failed', j.failed); else q.delete('failed');
+    location.replace(location.pathname + '?' + q.toString());
+  }).catch(function () { if (el) el.textContent = 'Prices could not be updated just now \u2013 the last known are shown.'; });
+})();
+</script>{% endif %}

@@ -11,6 +11,7 @@ urlpatterns = [
     path('trade/<int:pk>/', views.trade_edit, name='trade_edit'),
     path('search/', views.search, name='search'),
     path('rate/', views.rate, name='rate'),
+    path('refresh/', views.refresh_json, name='refresh'),
     path('instrument/<int:pk>/', views.instrument, name='instrument'),
     path('accounts/', views.accounts, name='accounts'),
     path('settings/', views.settings_page, name='settings'),

@@ -87,6 +87,17 @@ class Base(TestCase):
         self.client.force_login(self.u)
         self.acc = Account.objects.create(owner=self.u, name='Interactive Brokers')
 
+    def open(self, url):
+        """RB06.2 - as the browser does: the page at once, then its
+        background fetch, then the one reload."""
+        r = self.client.get(url)
+        later = r.context['later'] if r.context and 'later' in r.context else ''
+        if not later:
+            return r
+        j = self.client.get(later).json()
+        sep = '&' if '?' in url else '?'
+        return self.client.get(url + sep + 'fresh=1' + ('&failed=%d' % j['failed'] if j['failed'] else ''))
+
     def buy(self, sym, q, p, days_ago=100, fees=0, fx=None, kind=Trade.BUY):
         inst = market.add_instrument(sym)
         return Trade.objects.create(owner=self.u, account=self.acc, instrument=inst, kind=kind,
@@ -166,6 +177,8 @@ class Pages(Base):
     def test_portfolio_and_holding(self):
         self.buy('AAPL', 10, 100, fx=D('0.90'))
         r = self.client.get('/investments/')
+        self.assertTrue(r.context['later'])                       # answered at once, fetches after
+        r = self.open('/investments/')
         self.assertContains(r, 'SHARE TRACKER')
         self.assertContains(r, 'Apple Inc.')
         self.assertContains(r, '+10.0%')                          # today
@@ -179,7 +192,7 @@ class Pages(Base):
         self.buy('AAPL', 10, 100, fx=D('0.90'))
         Fake.fail = True
         Instrument.objects.update(checked_at=None)
-        r = self.client.get('/investments/')
+        r = self.open('/investments/')
         self.assertContains(r, 'could not be fetched just now')
         self.assertContains(r, 'Apple Inc.')
 
@@ -245,7 +258,7 @@ class Pages(Base):
         Fake.ecb = lambda self, c, s: (_ for _ in ()).throw(ConnectionError('ECB down'))
         Fake.fx = lambda self, c, s: {(x, TODAY): D('1.10') for x in c}
         try:
-            r = self.client.get('/investments/')
+            r = self.open('/investments/')
         finally:
             Fake.ecb = real
         self.assertNotContains(r, 'Not in the totals yet')
@@ -255,7 +268,7 @@ class Pages(Base):
         Fake.fx = lambda self, c, s: {}
         Fake.ecb = lambda self, c, s: {}
         try:
-            r = self.client.get('/investments/')
+            r = self.open('/investments/')
         finally:
             Fake.ecb = real
         self.assertContains(r, 'Not in the totals yet')

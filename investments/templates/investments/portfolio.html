@@ -15,7 +15,7 @@
   </div>
   <p class="page-note inv-asof">{% if pf.as_of %}Prices as of {{ pf.as_of|date:"H:i" }}{% if pf.as_of|date:"Ymd" != now_ymd %} on {{ pf.as_of|date:"j M" }}{% endif %} &middot; about 15 minutes late{% endif %}
     {% if pf.holdings %}&middot; {% if pf.open_markets %}{{ pf.open_markets|length }} market{{ pf.open_markets|length|pluralize }} open{% else %}markets closed &ndash; last close shown{% endif %} &middot; <a href="?refresh=1{% if account %}&amp;account={{ account.pk }}{% endif %}">Refresh</a>{% endif %}
-    &middot; all in {{ pf.base }}</p>
+    &middot; all in {{ pf.base }}<span data-updating hidden> &middot; <strong>Updating prices&hellip;</strong></span></p>
 
   {% if failed %}<div class="inv-warn"><i class="fas fa-exclamation-triangle"></i> {{ failed }} price{{ failed|pluralize }} could not be fetched just now &ndash; the last known price{{ failed|pluralize }} {{ failed|pluralize:"is,are" }} shown.</div>{% endif %}
 
@@ -30,12 +30,13 @@
       <p class="mb-0">{% if can_edit %}Add your first trade &ndash; search for the share by its ticker or name, then enter the quantity, price and date &ndash; or <a href="{% url 'investments:import' %}">import the holdings you already have</a> from a file.{% else %}Nothing has been added yet.{% endif %}</p>
     </div>
   {% else %}
+  {# RB06.2 - every box the same: a label, the amount, and a second line #}
   <div class="inv-stats">
-    <div class="inv-stat"><div class="l">Portfolio value</div><div class="v">{{ pf.value|money:pf.base }}</div></div>
-    <div class="inv-stat"><div class="l">Today</div><div class="v {{ pf.today|tone }}">{{ pf.today|signed:pf.base }} &middot; {{ pf.today_pct|pct }}</div></div>
-    <div class="inv-stat"><div class="l">Invested</div><div class="v">{{ pf.invested|money:pf.base }}</div></div>
-    <div class="inv-stat"><div class="l">Total gain</div><div class="v {{ pf.unrealised|tone }}">{{ pf.unrealised|signed:pf.base }} &middot; {{ pf.pct|pct }}</div></div>
-    <div class="inv-stat"><div class="l">Realised + dividends</div><div class="v">{{ pf.realised|money:pf.base }} + {{ pf.dividends|money:pf.base }}</div></div>
+    <div class="inv-stat"><div class="l">Portfolio value</div><div class="v">{{ pf.value|money:pf.base }}</div><div class="s">{{ pf.holdings|length }} holding{{ pf.holdings|length|pluralize }}</div></div>
+    <div class="inv-stat"><div class="l">Invested</div><div class="v">{{ pf.invested|money:pf.base }}</div><div class="s">what you hold cost</div></div>
+    <div class="inv-stat"><div class="l">Total gain</div><div class="v {{ pf.unrealised|tone }}">{{ pf.unrealised|signed:pf.base }}</div><div class="s {{ pf.unrealised|tone }}">{{ pf.pct|pct }}</div></div>
+    <div class="inv-stat"><div class="l">Today</div><div class="v {{ pf.today|tone }}">{{ pf.today|signed:pf.base }}</div><div class="s {{ pf.today|tone }}">{{ pf.today_pct|pct }}</div></div>
+    <div class="inv-stat"><div class="l">Realised + dividends</div><div class="v">{{ pf.realised|add_money:pf.dividends|money:pf.base }}</div><div class="s">sold {{ pf.realised|money:pf.base }} &middot; div. {{ pf.dividends|money:pf.base }}</div></div>
   </div>
 
   <div>
@@ -101,4 +102,5 @@
   {% endif %}
 </div>
 {% include "investments/_style.html" %}
+{% include "investments/_later.html" %}
 {% endblock %}
