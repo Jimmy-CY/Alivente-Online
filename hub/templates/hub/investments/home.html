@@ -20,8 +20,9 @@
   <div><span class="l">Today</span><span class="v {{ pf.today|tone }}">{{ pf.today|signed:pf.base }}</span><span class="p {{ pf.today|tone }}">{{ pf.today_pct|pct }}</span></div>
 </div>
 <p class="p-h2">Holdings &middot; {{ pf.holdings|length }}</p>
+<div class="chips sortc" aria-label="Sort by">{% for k, s in sorts.items %}<a href="?{{ s.q }}"{% if s.on %} aria-current="true"{% endif %}>{{ s.label }}{% if s.on %} {{ s.arrow }}{% endif %}</a>{% endfor %}</div>
 <div class="p-card list">
-{% for p in pf.holdings %}
+{% for p in rows %}
   <a class="hrow" href="{% url 'hub:investment' p.inst.pk %}">
     <span class="t"><b>{{ p.inst.name }}</b><small>{{ p.inst.ticker }} &middot; {{ p.inst.exchange }} &middot; {{ p.inst.currency }}</small></span>
     <span class="n"><b>{{ p.value|money:pf.base }}</b>

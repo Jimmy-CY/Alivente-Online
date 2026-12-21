@@ -79,6 +79,27 @@ class Calendar(Base):
         self.assertContains(r, 'value="6.00"')
 
 
+class Sorting(Base):
+    def test_az_first_then_any_column_both_ways_remembered(self):
+        self.buy('VWCE.DE', 10, 100, days_ago=50)                 # +30% total, +0.8% today
+        self.buy('AAPL', 10, 100, days_ago=50, fx=D('0.90'))      # +10% today
+        market.ensure_fx({'USD'}, TODAY - dt.timedelta(days=60))
+        names = lambda r: [p.inst.symbol for p in r.context['rows']]  # noqa: E731
+        r = self.client.get('/investments/?fresh=1')
+        self.assertEqual(names(r), ['AAPL', 'VWCE.DE'])           # Apple, Vanguard: A-Z
+        r = self.client.get('/investments/?fresh=1&sort=today_pct&dir=desc')
+        self.assertEqual(names(r), ['AAPL', 'VWCE.DE'])
+        r = self.client.get('/investments/?fresh=1&sort=gain_pct&dir=desc')
+        self.assertEqual(names(r), ['VWCE.DE', 'AAPL'])
+        r = self.client.get('/investments/?fresh=1&sort=gain_pct&dir=asc')
+        self.assertEqual(names(r), ['AAPL', 'VWCE.DE'])
+        r = self.client.get('/investments/?fresh=1')               # remembered
+        self.assertEqual(names(r), ['AAPL', 'VWCE.DE'])
+        self.assertTrue(r.context['sorts']['gain_pct']['on'])
+        r = self.client.get('/app/investments/?fresh=1&sort=value&dir=desc')
+        self.assertEqual(names(r)[0], 'VWCE.DE')
+
+
 class ReportPeriods(Base):
     def test_one_year_a_range_and_all(self):
         self.buy('VWCE.DE', 10, 100, days_ago=800)

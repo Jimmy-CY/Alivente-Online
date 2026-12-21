@@ -48,11 +48,12 @@
           <table class="inv-table">
             {# RB07 - Total gain and Today each over their two columns, € and % #}
             <thead>
-              <tr class="grp"><th rowspan="2">Holding</th><th rowspan="2" class="l">Ccy</th><th rowspan="2">Qty</th><th rowspan="2">Avg cost</th><th rowspan="2">Price</th><th rowspan="2">Paid</th><th rowspan="2">Value</th><th colspan="2" class="c">Total gain</th><th colspan="2" class="c">Today</th></tr>
-              <tr class="grp2"><th>{{ pf.base }}</th><th>%</th><th>{{ pf.base }}</th><th>%</th></tr>
+              {# RB07 - click a heading to sort by it; again to reverse #}
+              <tr class="grp"><th rowspan="2"><a class="srt{% if sorts.name.on %} on{% endif %}" href="?{{ sorts.name.q }}{% if account %}&amp;account={{ account.pk }}{% endif %}">Holding {{ sorts.name.arrow }}</a></th><th rowspan="2" class="l">Ccy</th><th rowspan="2">Qty</th><th rowspan="2">Avg cost</th><th rowspan="2">Price</th><th rowspan="2">Paid</th><th rowspan="2"><a class="srt{% if sorts.value.on %} on{% endif %}" href="?{{ sorts.value.q }}{% if account %}&amp;account={{ account.pk }}{% endif %}">{{ sorts.value.arrow }} Value</a></th><th colspan="2" class="c">Total gain</th><th colspan="2" class="c">Today</th></tr>
+              <tr class="grp2"><th><a class="srt{% if sorts.gain.on %} on{% endif %}" href="?{{ sorts.gain.q }}{% if account %}&amp;account={{ account.pk }}{% endif %}">{{ sorts.gain.arrow }} {{ pf.base }}</a></th><th><a class="srt{% if sorts.gain_pct.on %} on{% endif %}" href="?{{ sorts.gain_pct.q }}{% if account %}&amp;account={{ account.pk }}{% endif %}">{{ sorts.gain_pct.arrow }} %</a></th><th><a class="srt{% if sorts.today.on %} on{% endif %}" href="?{{ sorts.today.q }}{% if account %}&amp;account={{ account.pk }}{% endif %}">{{ sorts.today.arrow }} {{ pf.base }}</a></th><th><a class="srt{% if sorts.today_pct.on %} on{% endif %}" href="?{{ sorts.today_pct.q }}{% if account %}&amp;account={{ account.pk }}{% endif %}">{{ sorts.today_pct.arrow }} %</a></th></tr>
             </thead>
             <tbody>
-            {% for p in pf.holdings %}
+            {% for p in rows %}
               <tr>
                 <td><a class="name" href="{% url 'investments:holding' p.inst.pk %}">{{ p.inst.name }}</a><span class="sub">{{ p.inst.ticker }} &middot; {{ p.inst.exchange }}</span></td>
                 <td class="l">{{ p.inst.currency }}</td>

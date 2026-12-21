@@ -150,6 +150,40 @@ def refresh_json(request):
     return JsonResponse({'failed': failed})
 
 
+# ---- sorting the holdings (RB07) ------------------------------------------------------
+SORTS = {                       # key: (label, value of a holding, largest first?)
+    'name': ('A\u2013Z', lambda p: p.inst.name.lower(), False),
+    'value': ('Value', lambda p: p.value, True),
+    'gain': ('Total gain', lambda p: p.unrealised, True),
+    'gain_pct': ('Total gain %', lambda p: p.pct, True),
+    'today': ('Today', lambda p: p.today, True),
+    'today_pct': ('Today %', lambda p: p.today_pct, True),
+}
+
+
+def sort_holdings(request, holdings):
+    """A\u2013Z to begin with; ?sort=value (and the other keys) sorts by that,
+    largest first; the same again (?sort=value&dir=asc) reverses it. The
+    choice is remembered for the next visit. A holding without the figure
+    (no price yet) always goes last."""
+    key = request.GET.get('sort') or request.session.get('inv_sort') or 'name'
+    if key not in SORTS:
+        key = 'name'
+    _label, f, big_first = SORTS[key]
+    d = request.GET.get('dir') if 'sort' in request.GET else request.session.get('inv_sort_dir')
+    desc = big_first if d not in ('asc', 'desc') else d == 'desc'
+    request.session['inv_sort'], request.session['inv_sort_dir'] = key, ('desc' if desc else 'asc')
+    have = [p for p in holdings if f(p) is not None]
+    none = [p for p in holdings if f(p) is None]
+    have.sort(key=f, reverse=desc)
+    links = {}
+    for k, (label, _f, bf) in SORTS.items():
+        nxt = ('asc' if desc else 'desc') if k == key else ('desc' if bf else 'asc')
+        links[k] = {'q': 'sort=%s&dir=%s' % (k, nxt), 'label': label, 'on': k == key,
+                    'arrow': ('\u25bc' if desc else '\u25b2') if k == key else ''}
+    return have + none, links
+
+
 # ---- the portfolio ----------------------------------------------------------
 @login_required
 @permission_required(VIEW, raise_exception=True)
@@ -175,8 +209,10 @@ def portfolio(request):
         except Exception:
             log.exception('investments: the portfolio chart failed')
             chart = ''
+    rows, sorts = sort_holdings(request, pf.holdings)
     return render(request, 'investments/portfolio.html', {
-        'pf': pf, 'accounts': accounts, 'account': account, 'failed': failed, 'chart': chart,
+        'pf': pf, 'rows': rows, 'sorts': sorts,
+        'accounts': accounts, 'account': account, 'failed': failed, 'chart': chart,
         'later': later(request, [p.inst for p in pf.holdings], since=year_ago),
         'can_edit': _can_edit(request.user), 'by_ccy': pf.split('currency'),
         'now_ymd': timezone.localdate().strftime('%Y%m%d')})

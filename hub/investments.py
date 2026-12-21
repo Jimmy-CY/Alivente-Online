@@ -36,8 +36,9 @@ def _ctx(**kw):
 @permission_required(VIEW, raise_exception=True)
 def home(request):
     pf = engine.Portfolio(request.user)
+    rows, sorts = IV.sort_holdings(request, pf.holdings)
     return render(request, 'hub/investments/home.html', _ctx(
-        pf=pf, failed=int(request.GET['failed']) if request.GET.get('failed', '').isdigit() else 0, tab='portfolio', today=timezone.localdate(),
+        pf=pf, rows=rows, sorts=sorts, failed=int(request.GET['failed']) if request.GET.get('failed', '').isdigit() else 0, tab='portfolio', today=timezone.localdate(),
         later=IV.later(request, [p.inst for p in pf.holdings])))
 
 
