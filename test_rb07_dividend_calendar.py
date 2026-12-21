@@ -21,7 +21,7 @@ from investments import market  # noqa: E402
 from investments.models import Dividend, Instrument, Trade  # noqa: E402
 
 
-def fake_dividends(self, symbol):
+def fake_dividends(self, symbol, start=None):
     return {'history': [(TODAY - dt.timedelta(days=300), D('0.50')), (TODAY - dt.timedelta(days=30), D('0.60'))],
             'next_ex': TODAY + dt.timedelta(days=20), 'next_pay': TODAY + dt.timedelta(days=35), 'currency': 'EUR'}
 
@@ -44,7 +44,7 @@ class Calendar(Base):
         self.assertEqual(self.inst.next_ex_date, TODAY + dt.timedelta(days=20))
         self.assertFalse(market.needs_dividends([self.inst]))
 
-    def test_announced_estimated_and_record_it(self):
+    def test_announced_estimated_and_the_last_12_months(self):
         market.refresh_dividends([self.inst])
         cal = C.build(self.u)
         ev = [(e.ex, e.per_share, e.announced) for m in cal['months'] for e in m['events']]
@@ -52,31 +52,56 @@ class Calendar(Base):
         self.assertIn((C._plus_year(TODAY - dt.timedelta(days=300)), D('0.50'), False), ev)   # estimate
         self.assertIn((C._plus_year(TODAY - dt.timedelta(days=30)), D('0.60'), False), ev)
         self.assertEqual(cal['total'], D('0.60') * 10 + D('0.50') * 10 + D('0.60') * 10)
-        self.assertEqual([e.ex for e in cal['to_record']], [TODAY - dt.timedelta(days=30)])
+        self.assertEqual(cal['announced'], D('6.00'))
+        self.assertEqual(cal['estimated'], D('11.00'))
+        self.assertEqual([e.ex for e in cal['past']], [TODAY - dt.timedelta(days=30), TODAY - dt.timedelta(days=300)])
+        self.assertEqual(cal['past_total'], D('11.00'))
+        self.assertEqual([e.paid for e in cal['past']], [False, False])            # no payment dates: assumed
+        c = cal['compare'][0]
+        self.assertEqual((c['past'], c['next'], c['change']), (D('11.00'), D('17.00'), D('6.00')))
+        self.assertEqual(cal['change'], D('6.00'))
         r = self.client.get('/investments/dividends/?fresh=1')
-        self.assertContains(r, 'Announced')
-        self.assertContains(r, 'Estimate')
-        self.assertContains(r, 'Paid? Record it')
-        url = C.record_url(cal['to_record'][0])
-        r = self.client.get(url)
-        self.assertContains(r, 'value="6.00"')                                      # 0.60 x 10
-        self.assertContains(r, 'Dividend 0.6 x 10 shares')
+        self.assertContains(r, 'By share')
+        self.assertContains(r, 'Change %')
+        self.assertNotContains(r, 'Record it')
+        self.assertNotContains(r, 'Assumed paid')
         Trade.objects.create(owner=self.u, account=self.acc, instrument=self.inst, kind=Trade.DIVIDEND,
                              date=TODAY - dt.timedelta(days=25), amount=D('6'), currency='EUR')
-        self.assertEqual(C.build(self.u)['to_record'], [])
+        self.assertEqual([e.paid for e in C.build(self.u)['past']], [True, False])
 
-    def test_not_held_on_the_ex_date_nothing_to_record(self):
+    def test_not_held_on_the_ex_date_not_counted(self):
         Trade.objects.filter(owner=self.u).update(date=TODAY - dt.timedelta(days=10))
         market.refresh_dividends([self.inst])
-        self.assertEqual(C.build(self.u)['to_record'], [])
+        self.assertEqual(C.build(self.u)['past'], [])
+
+    def test_value_counts_the_dividends(self):
+        """RB07.2 - the Value page: dividends received count in the return;
+        from the first purchase it is the total gain plus dividends."""
+        from investments import engine
+        market.refresh_dividends([self.inst])
+        f = engine.period_figures(self.u, TODAY - dt.timedelta(days=365), TODAY)
+        self.assertEqual(f['dividends'], D('11.00'))
+        f = engine.period_figures(self.u, TODAY - dt.timedelta(days=3000), TODAY)
+        pf = engine.Portfolio(self.u)
+        self.assertEqual(round(f['change'], 2), round(pf.value - pf.invested, 2))
+        self.assertEqual(round(f['pct'], 4), round((f['change'] + f['dividends']) / pf.invested * 100, 4))
+        r = self.client.get('/app/investments/value/?r=All&fresh=1')
+        self.assertContains(r, 'Dividends, gross')
+        self.assertContains(r, 'Value against cost')
+        self.assertNotContains(r, 'Realised profit')
+
+    def test_share_tracker_has_no_chart_or_currencies(self):
+        r = self.client.get('/investments/?fresh=1')
+        self.assertNotContains(r, 'Value over the last year')
+        self.assertNotContains(r, 'By currency')
+        self.assertNotContains(r, 'Realised + dividends')
 
     def test_phone(self):
         market.refresh_dividends([self.inst])
         r = self.client.get('/app/investments/dividends/?fresh=1')
-        self.assertContains(r, 'Coming up')
-        self.assertContains(r, 'Paid? Record it')
-        r = self.client.get(C.record_url(C.build(self.u)['to_record'][0], phone=True))
-        self.assertContains(r, 'value="6.00"')
+        self.assertContains(r, 'last 12 &rarr; next 12')
+        self.assertContains(r, 'inv-bars')
+        self.assertEqual(len(C.build(self.u)['next_months']), 12)
 
 
 class Sorting(Base):
@@ -98,21 +123,6 @@ class Sorting(Base):
         self.assertTrue(r.context['sorts']['gain_pct']['on'])
         r = self.client.get('/app/investments/?fresh=1&sort=value&dir=desc')
         self.assertEqual(names(r)[0], 'VWCE.DE')
-
-
-class ReportPeriods(Base):
-    def test_one_year_a_range_and_all(self):
-        self.buy('VWCE.DE', 10, 100, days_ago=800)
-        y = TODAY.year
-        r = self.client.get('/investments/reports/?fresh=1&from=%d&to=%d' % (y - 2, y))
-        self.assertContains(r, '%d\u2013%d for the tax return' % (y - 2, y))
-        self.assertContains(r, 'Dividends by year')
-        r = self.client.get('/investments/reports/?fresh=1&all=1')
-        self.assertContains(r, 'All (%d\u2013%d)' % ((TODAY - __import__('datetime').timedelta(days=800)).year, y))
-        r = self.client.get('/investments/reports/export/?from=%d&to=%d' % (y - 2, y))
-        self.assertIn('investments_%d-%d.xlsx' % (y - 2, y), r['Content-Disposition'])
-        r = self.client.get('/investments/reports/?fresh=1&year=%d' % y)
-        self.assertContains(r, 'Dividends by month')
 
 
 if __name__ == '__main__':

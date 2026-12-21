@@ -226,28 +226,47 @@ def series(user, start, end, points=60, account=None):
 
 
 def period_return(user, start, end, account=None):
-    """The portfolio's return over a period, flows taken out (simple
-    Dietz): (end value - start value - money put in + dividends) over
-    (start value + half the money put in). In %; None with nothing held."""
+    """The portfolio's return over a period, in %; None with nothing held.
+    RB07.2: dividends are those received in the period (the dividend
+    calendar's, gross) - not only recorded ones, which were none. From the
+    first purchase it is the total gain with the dividends, over what was
+    put in - the same as the Share Tracker's Total gain, plus dividends.
+    Otherwise flows are taken out (simple Dietz): (end value - start value -
+    money put in + dividends) over (start value + half the money put in)."""
+    f = period_figures(user, start, end, account)
+    return f['pct'] if f else None
+
+
+def period_figures(user, start, end, account=None):
+    """RB07.2 - {'v0','v1','flows','change','dividends','gain','pct'} for a
+    period, in the base currency (see period_return)."""
+    from investments import calendar as C
     s = series(user, start, end, points=2, account=account)
     if not s:
         return None
+    trades = trades_for(user, account, until=end)
+    whole = start <= trades[0].date
     v0, v1 = s[0][1], s[-1][1]
-    flows = divs = Z
-    for t in trades_for(user, account, until=end):
-        if t.date <= start:
+    flows = buys = Z
+    for t in trades:
+        if t.date <= start and not whole:
             continue
         fx = t.fx_rate or ONE
         if t.kind == Trade.BUY:
             flows += (t.quantity * t.price + t.fees) * fx
+            buys += (t.quantity * t.price + t.fees) * fx
         elif t.kind == Trade.SELL:
             flows -= (t.quantity * t.price - t.fees) * fx
-        elif t.kind == Trade.DIVIDEND:
-            divs += (t.amount - t.tax) * fx
-    denom = v0 + flows / 2
-    if not denom:
-        return None
-    return (v1 - v0 - flows + divs) / denom * 100
+    divs = sum((e.gross_base or Z for e in C.received(user, start, end)), Z)
+    if whole:
+        change = v1 - flows
+        pct = (change + divs) / buys * 100 if buys else None
+    else:
+        change = v1 - v0 - flows
+        denom = v0 + flows / 2
+        pct = (change + divs) / denom * 100 if denom else None
+    return {'v0': v0, 'v1': v1, 'flows': flows, 'change': change, 'dividends': divs,
+            'gain': change + divs, 'pct': pct}
 
 
 def index_return(inst, base, start, end):

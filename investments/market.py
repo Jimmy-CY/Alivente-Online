@@ -21,9 +21,10 @@ from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal, InvalidOperation
 
 from django.core.cache import cache
+from django.db.models import Min
 from django.utils import timezone
 
-from .models import Dividend, FxRate, Instrument, PriceBar
+from .models import Dividend, FxRate, Instrument, PriceBar, Trade
 
 log = logging.getLogger(__name__)
 
@@ -106,13 +107,17 @@ class Yahoo:
                 'open': bool(reg and reg.get('start', 0) <= now <= reg.get('end', 0)),
                 'bars': bars}
 
-    def dividends(self, symbol):
-        """RB07 - the last three years' dividends per share (by ex-date) and
-        the next one the company has announced. Amounts as Yahoo gives them
-        (pence for London) with 'currency' to scale by."""
+    def dividends(self, symbol, start=None):
+        """RB07 - dividends per share (by ex-date) - the last three years, or
+        from `start` (RB07.2: back to the first purchase, for the Value page)
+        - and the next one the company has announced. Amounts as Yahoo gives
+        them (pence for London) with 'currency' to scale by."""
         import yfinance as yf
         t = yf.Ticker(symbol)
-        h = t.history(period='3y', interval='1d', auto_adjust=False, actions=True, timeout=TIMEOUT)
+        if start:
+            h = t.history(start=start.isoformat(), interval='1d', auto_adjust=False, actions=True, timeout=TIMEOUT)
+        else:
+            h = t.history(period='3y', interval='1d', auto_adjust=False, actions=True, timeout=TIMEOUT)
         raw = (t.history_metadata or {}).get('currency') or ''
         hist = []
         if 'Dividends' in h:
@@ -445,7 +450,7 @@ def needs_dividends(instruments):
                for i in instruments)
 
 
-def refresh_dividends(instruments, force=False):
+def refresh_dividends(instruments, force=False, seconds=None):
     """Dividend history and the next announced date for these shares - all
     at once, PAGE_SECONDS at most; the threads only fetch, saving is here.
     Never raises. Returns how many could not be fetched."""
@@ -456,9 +461,15 @@ def refresh_dividends(instruments, force=False):
                 and (force or not i.div_checked_at or i.div_checked_at < cut)]
         if not todo:
             return 0
+        # RB07.2: from the first purchase (or three years), so the Value page
+        # can count the dividends of any period
+        first = dict(Trade.objects.filter(instrument__in=todo).values('instrument')
+                     .annotate(d=Min('date')).values_list('instrument', 'd'))
+        three = timezone.localdate() - dt.timedelta(days=3 * 365)
         ex = ThreadPoolExecutor(max_workers=8)
-        futs = {ex.submit(PROVIDER.dividends, i.symbol): i for i in todo}
-        done, _late = wait(futs, timeout=PAGE_SECONDS)
+        futs = {ex.submit(PROVIDER.dividends, i.symbol,
+                          min(first.get(i.id) or three, three) - dt.timedelta(days=30)): i for i in todo}
+        done, _late = wait(futs, timeout=seconds or PAGE_SECONDS)
         ex.shutdown(wait=False, cancel_futures=True)
         failed = 0
         for f, inst in futs.items():

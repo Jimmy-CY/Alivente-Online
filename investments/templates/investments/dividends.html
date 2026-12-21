@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load invest %}
-{# RB07, 21 Dec 2026 - the dividend calendar: the next 12 months for the shares you hold - announced ones, and estimates from last year's - gross, before tax; and dividends paid lately that are not recorded yet, one tap to record. #}
+{# RB07, 21 Dec 2026 - the dividend calendar. RB07.2: simplified on request - the next 12 months (announced, or last year's one year on) against the last 12, in total and per share, gross. #}
 {% block title %}Dividend calendar - Share Tracker{% endblock %}
 {% block content %}
 <div class="container-fluid inv my-4">
@@ -11,62 +11,41 @@
     <a aria-label="Back to the Share Tracker" href="{% url 'investments:portfolio' %}" class="btn action-back">
       <i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
   </div>
-  <p class="page-note inv-asof">The next 12 months for the shares you hold today &middot; gross, before tax &middot; in {{ cal.base }} at today&rsquo;s rate<span data-updating hidden> &middot; <strong>Updating&hellip;</strong></span></p>
+  <p class="page-note inv-asof">The next 12 months against the last 12 &middot; gross, before tax, in {{ cal.base }}<span data-updating hidden> &middot; <strong>Updating&hellip;</strong></span></p>
 
+  {# RB07.2 - just the forecast and the comparison #}
   <div class="inv-stats">
-    <div class="inv-stat"><div class="l">Next 12 months</div><div class="v">{{ cal.total|money:cal.base }}</div><div class="s">{{ cal.count }} dividend{{ cal.count|pluralize }}, gross</div></div>
-    <div class="inv-stat"><div class="l">Next</div><div class="v">{% if cal.next %}{{ cal.next.ex|date:"j M" }}{% else %}&ndash;{% endif %}</div><div class="s">{% if cal.next %}{{ cal.next.inst.name }}{% else %}none expected{% endif %}</div></div>
-    <div class="inv-stat"><div class="l">Average a month</div><div class="v">{{ cal.total|div12|money:cal.base }}</div><div class="s">over the year</div></div>
+    <div class="inv-stat"><div class="l">Last 12 months</div><div class="v">{{ cal.past_total|money:cal.base }}</div><div class="s">received</div></div>
+    <div class="inv-stat"><div class="l">Next 12 months</div><div class="v">{{ cal.total|money:cal.base }}</div><div class="s">expected</div></div>
+    <div class="inv-stat"><div class="l">Change</div><div class="v {{ cal.change|tone }}">{{ cal.change|signed:cal.base }}</div><div class="s {{ cal.change|tone }}">{{ cal.change_pct|pct }}</div></div>
   </div>
 
-  {% if cal.to_record %}
+  {% if cal.compare %}
   <div class="alv-card mb-3">
-    <div class="alv-card-head"><i class="fas fa-hand-holding-usd"></i><span class="alv-card-title">Paid? Record it</span><span class="alv-card-aside alv-tag">{{ cal.to_record|length }}</span></div>
-    <div class="alv-card-body p-0">
-      <table class="inv-table">
-        <thead><tr><th>Share</th><th class="l">Ex-dividend</th><th class="l">Paid</th><th>Per share</th><th>Shares</th><th>Gross</th>{% if can_edit %}<th></th>{% endif %}</tr></thead>
-        <tbody>{% for e in cal.to_record %}
-          <tr><td><a class="name" href="{% url 'investments:holding' e.inst.pk %}">{{ e.inst.name }}</a></td>
-            <td class="l">{{ e.ex|date:"j M Y" }}</td><td class="l">{% if e.pay %}{{ e.pay|date:"j M Y" }}{% else %}&ndash;{% endif %}</td>
-            <td>{{ e.per_share|price:e.inst.currency }}</td><td>{{ e.shares|qty }}</td><td class="b">{{ e.gross|money2:e.inst.currency }}</td>
-            {% if can_edit %}<td><a class="btn action-secondary" href="{{ e|record_url }}">Record it</a></td>{% endif %}</tr>
-        {% endfor %}</tbody>
-      </table>
-      <p class="inv-asof m-3">Recorded at the amount per share &times; your shares &ndash; check it against UBS and add the tax withheld before saving.</p>
-    </div>
-  </div>
-  {% endif %}
-
-  {% for m in cal.months %}
-  <div class="alv-card mb-3">
-    <div class="alv-card-head"><i class="fas fa-calendar-alt"></i><span class="alv-card-title">{{ m.label }}</span><span class="alv-card-aside inv-month-total">{{ m.total|money:cal.base }}</span></div>
+    <div class="alv-card-head"><i class="fas fa-coins"></i><span class="alv-card-title">By share</span><span class="alv-card-aside alv-tag">{{ cal.compare|length }}</span></div>
     <div class="alv-card-body p-0">
       <table class="inv-table inv-cal">
-        <colgroup><col style="width: 26%"><col style="width: 13%"><col style="width: 12%"><col style="width: 11%"><col style="width: 9%"><col style="width: 12%"><col style="width: 9%"><col style="width: 8%"></colgroup>
-        <thead><tr><th>Share</th><th class="l">Ex-dividend</th><th class="l">Paid</th><th>Per share</th><th>Shares</th><th>Gross</th><th>Gross {{ cal.base }}</th><th class="l"></th></tr></thead>
-        <tbody>{% for e in m.events %}
-          <tr><td><a class="name" href="{% url 'investments:holding' e.inst.pk %}">{{ e.inst.name }}</a><span class="sub">{{ e.inst.ticker }} &middot; {{ e.inst.currency }}</span></td>
-            <td class="l">{% if e.announced %}{{ e.ex|date:"j M Y" }}{% else %}around {{ e.ex|date:"j M" }}{% endif %}</td>
-            <td class="l">{% if e.pay %}{{ e.pay|date:"j M Y" }}{% else %}&ndash;{% endif %}</td>
-            <td>{{ e.per_share|price:e.inst.currency }}</td><td>{{ e.shares|qty }}</td>
-            <td>{{ e.gross|money2:e.inst.currency }}</td><td class="b">{{ e.gross_base|money:cal.base }}</td>
-            <td class="l">{% if e.announced %}<span class="inv-badge ok">Announced</span>{% else %}<span class="inv-badge est">Estimate</span>{% endif %}</td></tr>
+        <colgroup><col style="width: 36%"><col style="width: 16%"><col style="width: 16%"><col style="width: 16%"><col style="width: 16%"></colgroup>
+        <thead><tr><th>Share</th><th>Last 12 months</th><th>Next 12 months</th><th>Change</th><th>Change %</th></tr></thead>
+        <tbody>{% for r in cal.compare %}
+          <tr><td><a class="name" href="{% url 'investments:holding' r.inst.pk %}">{{ r.inst.name }}</a><span class="sub">{{ r.inst.ticker }} &middot; {{ r.n_past }} paid &middot; {{ r.n_next }} expected</span></td>
+            <td>{{ r.past|money:cal.base }}</td><td class="b">{{ r.next|money:cal.base }}</td>
+            <td class="{{ r.change|tone }}">{{ r.change|signed:cal.base }}</td><td class="{{ r.change|tone }}">{% if r.pct is not None %}{{ r.pct|pct }}{% else %}new{% endif %}</td></tr>
         {% endfor %}</tbody>
+        <tfoot><tr class="tot"><td>Total</td><td>{{ cal.past_total|money:cal.base }}</td><td>{{ cal.total|money:cal.base }}</td>
+          <td class="{{ cal.change|tone }}">{{ cal.change|signed:cal.base }}</td><td class="{{ cal.change|tone }}">{{ cal.change_pct|pct }}</td></tr></tfoot>
       </table>
     </div>
   </div>
-  {% empty %}
-  <div class="inv-empty">No dividends expected in the next 12 months for the shares you hold{% if later %} &ndash; the dividend history is being fetched{% endif %}.</div>
-  {% endfor %}
-  <p class="inv-asof">Announced: the company has published the ex-dividend date. Estimate: last year&rsquo;s dividend, one year on &ndash; the amount and the date may change. To receive a dividend you must hold the share the day before its ex-dividend date.</p>
+  {% else %}
+  <div class="inv-empty">No dividends{% if later %} yet &ndash; the dividend history is being fetched{% endif %}.</div>
+  {% endif %}
+  <p class="inv-asof">Last 12 months: the dividends that went ex in the past year on the shares you held the day before, at that day&rsquo;s rate. Next 12 months: those the companies have announced, and for the rest last year&rsquo;s dividend one year on, on the shares you hold today, at today&rsquo;s rate &ndash; an estimate; amounts and dates may change.</p>
 </div>
 {% include "investments/_style.html" %}
 <style>
-  .inv-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
-  .inv-badge.ok { background: var(--alv-good-soft); color: var(--alv-good-ink); }
-  .inv-badge.est { background: var(--alv-neutral-soft); color: var(--alv-ink-soft); }
   .inv-cal { table-layout: fixed; }
-  .inv-month-total { font-weight: 700; color: var(--alv-ink-strong); }
+  .inv-cal tfoot td { font-weight: 700; color: var(--alv-ink-strong); border-top: 2px solid var(--alv-line); }
 </style>
 {% include "investments/_later.html" %}
 {% endblock %}

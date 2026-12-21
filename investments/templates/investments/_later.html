@@ -3,10 +3,12 @@
 (function () {
   var el = document.querySelector('[data-updating]');
   if (el) el.hidden = false;
-  fetch('{{ later|escapejs }}', {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+  var ac = window.AbortController ? new AbortController() : null;   // RB07.2: never wait for ever
+  if (ac) setTimeout(function () { ac.abort(); }, 40000);
+  fetch('{{ later|escapejs }}', {credentials: 'same-origin', signal: ac ? ac.signal : undefined}).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (j) {
     var q = new URLSearchParams(location.search); q.delete('refresh'); q.set('fresh', '1');
     if (j.failed) q.set('failed', j.failed); else q.delete('failed');
     location.replace(location.pathname + '?' + q.toString());
-  }).catch(function () { if (el) el.textContent = 'Prices could not be updated just now \u2013 the last known are shown.'; });
+  }).catch(function () { if (el) el.textContent = ' \u00b7 prices could not be updated just now \u2013 the last known are shown'; });
 })();
 </script>{% endif %}

@@ -1,42 +1,27 @@
 {% extends "hub/_phone_base.html" %}{% load invest %}
-{# RB06 - Investments in the app: dividends this year, by month and one by one. #}
+{# RB06/RB07.2 - Investments in the app: dividends - the next 12 months against the last 12, in total and per share, gross. #}
 {% block title %}Dividends - Investments{% endblock %}
 {% block heading %}Dividends{% endblock %}
-{% block sub %}Next 12 months {{ cal.total|money:base }} gross<span data-updating hidden> &middot; updating&hellip;</span>{% endblock %}
+{% block sub %}Gross, before tax<span data-updating hidden> &middot; updating&hellip;</span>{% endblock %}
 {% block style %}{% include 'hub/investments/_style.html' %}{% endblock %}
 {% block main %}
 {% for m in messages %}<div class="p-msg">{{ m }}</div>{% endfor %}
-{% if cal.to_record %}
-<p class="p-h2">Paid? Record it</p>
+<div class="p-card hero4">
+  <div><span class="l">Last 12 months</span><span class="v">{{ cal.past_total|money:base }}</span><span class="p" style="color: var(--soft); font-weight: 500">received</span></div>
+  <div><span class="l">Next 12 months</span><span class="v">{{ cal.total|money:base }}</span><span class="p {{ cal.change|tone }}">{{ cal.change|signed:base }} &middot; {{ cal.change_pct|pct }}</span></div>
+</div>
+{% if cal.compare %}
+<p class="p-h2">By share &middot; last 12 &rarr; next 12</p>
 <div class="p-card list">
-{% for e in cal.to_record %}
-  <div class="tr"><span><strong>{{ e.inst.name }}</strong><br><small>ex-dividend {{ e.ex|date:"j M" }}{% if e.pay %} &middot; paid {{ e.pay|date:"j M" }}{% endif %} &middot; {{ e.per_share|price:e.inst.currency }} &times; {{ e.shares|qty }}</small></span>
-  <span class="r">{{ e.gross|money2:e.inst.currency }}{% if perms.auth.can_edit_investments %}<br><a href="{{ e|record_url_phone }}" style="color: var(--acc); font-weight: 600; font-size: 13.5px">Record it</a>{% endif %}</span></div>
+{% for r in cal.compare %}
+  <a class="tr" href="{% url 'hub:investment' r.inst.pk %}"><span><strong>{{ r.inst.name }}</strong><br><small>{{ r.past|money:base }} &rarr; {{ r.next|money:base }}</small></span>
+  <span class="r"><strong>{{ r.next|money:base }}</strong><br><small class="{{ r.change|tone }}">{% if r.pct is not None %}{{ r.pct|pct }}{% else %}new{% endif %}</small></span></a>
 {% endfor %}
 </div>
-<p class="note">Check the amount against UBS and add the tax withheld.</p>
-{% endif %}
-<p class="p-h2">Coming up</p>
-{% for m in cal.months %}
-<div class="grp-m"><span>{{ m.label }}</span><span>{{ m.total|money:base }}</span></div>
-<div class="p-card list">
-{% for e in m.events %}
-  <a class="tr" href="{% url 'hub:investment' e.inst.pk %}"><span><strong>{{ e.inst.name }}</strong><br><small>{% if e.announced %}{{ e.ex|date:"j M" }}{% else %}around {{ e.ex|date:"j M" }}{% endif %}{% if e.pay %} &middot; paid {{ e.pay|date:"j M" }}{% endif %} &middot; {{ e.per_share|price:e.inst.currency }} &times; {{ e.shares|qty }}</small></span>
-  <span class="r">{{ e.gross_base|money:base }}<br><small class="{% if e.announced %}ann{% endif %}">{% if e.announced %}Announced{% else %}Estimate{% endif %}</small></span></a>
-{% endfor %}
-</div>
-{% empty %}<div class="p-card"><p class="note" style="margin: 0">No dividends expected in the next 12 months{% if later %} &ndash; the dividend history is being fetched{% endif %}.</p></div>
-{% endfor %}
-<p class="note">Gross, before tax, for the shares you hold today. Estimate: last year&rsquo;s dividend one year on.</p>
-<p class="p-h2">Received in {{ year }} &middot; {{ rep.div_net|money2:base }} net</p>
-<div class="chips"><a href="?year={{ year|add:-1 }}">{{ year|add:-1 }}</a><a href="?year={{ year }}" aria-current="true">{{ year }}</a></div>
-<div class="p-card" style="padding: 12px">{{ chart }}</div>
-<div class="p-card list">
-{% for d in rows %}
-  <a class="tr" href="{% url 'hub:investment' d.t.instrument_id %}"><span><strong>{{ d.t.instrument.name }}</strong><br><small>{{ d.t.date|date:"j M Y" }} &middot; {{ d.t.account.name }}</small></span>
-  <span class="r">{{ d.net|money2:base }}<br><small>{{ d.t.amount|money2:d.t.currency }} &minus; tax {{ d.t.tax|money2:d.t.currency }}</small></span></a>
-{% empty %}<p class="note" style="padding: 10px 0">No dividends in {{ year }}.</p>{% endfor %}
-</div>
+<p class="p-h2">Next 12 months by month</p>
+<div class="p-card chart">{{ chart|safe }}</div>
+{% else %}<div class="p-card"><p class="note" style="margin: 0">No dividends{% if later %} yet &ndash; the dividend history is being fetched{% endif %}.</p></div>{% endif %}
+<p class="note">Gross, before tax. Next 12 months: announced dividends, and for the rest last year&rsquo;s one year on &ndash; an estimate.</p>
 {% endblock %}
 {% block tabs %}{% include 'hub/investments/_tabs.html' %}{% endblock %}
 {% block script %}{% include 'hub/investments/_later.html' %}{% endblock %}

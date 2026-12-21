@@ -90,8 +90,6 @@ def add(request):
             messages.success(request, '%s saved: %s.' % (trade.get_kind_display(), inst.name))
             return redirect('hub:investment', pk=inst.pk)
     ctx = IV._form_ctx(request, inst, trade, errors)
-    if request.method != 'POST':
-        IV._prefill(request, trade, ctx)          # RB07 - "Record it" from the calendar
     ctx['tab'] = 'add'
     return render(request, 'hub/investments/add.html', _ctx(**ctx))
 
@@ -103,41 +101,36 @@ def value(request):
     trades = engine.trades_for(user)
     base = Settings.for_user(user).base_currency
     code = request.GET.get('r', '1Y')
-    chart, ret, sp, later_url = '', None, None, ''
+    chart, ret, sp, later_url, fig = '', None, None, '', None
     if trades:
         start, end = IV._range(code, trades[0].date)
         start = max(start, trades[0].date)
         idx = market.index('^GSPC', 'S&P 500')
         later_url = IV.later(request, [p.inst for p in engine.positions(user, until=end).values()],
-                             since=start - dt.timedelta(days=7), extra=[idx])
+                             since=start - dt.timedelta(days=7), extra=[idx], dividends=True)
         try:
             s = engine.series(user, start, end, points=60)
             chart = charts.line([(d, v) for d, v, _ in s], second=[(d, i) for d, _, i in s],
                                 width=360, height=200, label='Value against what you put in', unit=base)
-            ret = engine.period_return(user, start, end)
+            fig = engine.period_figures(user, start, end)
+            ret = fig['pct'] if fig else None
             sp = engine.index_return(idx, base, start, end)
         except Exception:
             IV.log.exception('investments: the phone value chart failed')
     pf = engine.Portfolio(user)
     return render(request, 'hub/investments/value.html', _ctx(
-        chart=chart, ret=ret, sp=sp, pf=pf, r=code, ranges=['3M', '6M', '1Y', '5Y', 'All'], tab='value',
+        chart=chart, ret=ret, sp=sp, pf=pf, fig=fig, r=code, ranges=['3M', '6M', '1Y', '5Y', 'All'], tab='value',
         later=later_url))
 
 
 @login_required
 @permission_required(VIEW, raise_exception=True)
 def dividends(request):
-    year = timezone.localdate().year
-    y = request.GET.get('year', '')
-    if y.isdigit() and 1990 < int(y) <= year:
-        year = int(y)
-    base = Settings.for_user(request.user).base_currency
-    rep = engine.period_report(request.user, dt.date(year, 1, 1), dt.date(year, 12, 31))
-    months = engine.dividends_by_month(request.user, year)
-    labels = [dt.date(2000, m, 1).strftime('%B') for m in range(1, 13)]
+    """RB07.2 - the dividend calendar: the last 12 months (paid or assumed
+    paid) and the next 12 (announced and estimated)."""
     from investments import calendar as C
     cal = C.build(request.user)
     return render(request, 'hub/investments/dividends.html', _ctx(
-        year=year, base=base, rep=rep, chart=charts.bars(months, labels),
-        rows=list(reversed(rep['dividends'])), tab='dividends', cal=cal,
+        base=cal['base'], cal=cal, tab='dividends',
+        chart=charts.bars([v for _, v in cal['next_months']], [l for l, _ in cal['next_months']]),
         later=IV.later(request, cal['held'], dividends=True)))

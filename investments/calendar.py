@@ -9,9 +9,11 @@ COMING UP (the next 12 months), for every share held now:
   Amounts are gross (before tax), for the shares held today, in the share's
   currency and in the base currency at today's rate.
 
-PAID? RECORD IT: dividends whose ex-date has passed in the last four months
-on a share held the day before, with no dividend recorded for it since - one
-tap opens the Dividend form filled in (amount per share x shares).
+THE LAST 12 MONTHS (RB07.2 - in place of "Paid? Record it"): every
+dividend that went ex in the last year on a share held the day before, for
+the shares held then, gross. PAID when its payment date is known and has
+passed (or a dividend is recorded for it); ASSUMED PAID otherwise - Yahoo
+does not publish past payment dates.
 """
 import calendar as _cal
 import datetime as dt
@@ -24,7 +26,6 @@ from .market import Rates
 from .models import Dividend, Settings, Trade
 
 NEAR = dt.timedelta(days=45)        # an estimate this close to an announced one is the same dividend
-LOOKBACK = dt.timedelta(days=120)   # how far back "Paid? Record it" looks
 
 
 def _plus_year(d):
@@ -35,7 +36,7 @@ def _plus_year(d):
 
 
 class Event:
-    def __init__(self, p, ex, per_share, announced, pay=None, rate=None):
+    def __init__(self, p, ex, per_share, announced, pay=None, rate=None, paid=None):
         self.inst = p.inst
         self.ex = ex
         self.pay = pay
@@ -44,10 +45,40 @@ class Event:
         self.shares = p.qty
         self.gross = per_share * p.qty
         self.gross_base = (self.gross * rate) if rate else None
+        self.paid = paid                    # past ones: True paid, False assumed paid
 
     @property
     def when(self):
         return self.pay or self.ex
+
+
+def received(user, start, end, today=None):
+    """RB07.2 - the dividends received from `start` to `end` (by ex-date),
+    newest first: every dividend Yahoo lists for a share held the day before
+    its ex-date, for the shares held then, gross, in the base currency at
+    that day's rate. Paid when its payment date is known and has passed (or
+    a dividend is recorded for it); otherwise assumed paid."""
+    today = today or timezone.localdate()
+    rates = Rates(Settings.for_user(user).base_currency)
+    ids = set(Trade.objects.filter(owner=user).values_list('instrument_id', flat=True))
+    out, held_on = [], {}
+    for inst_id, ex, amt in (Dividend.objects.filter(instrument_id__in=ids, ex_date__gte=start, ex_date__lte=end)
+                             .order_by('ex_date').values_list('instrument_id', 'ex_date', 'amount')):
+        day = ex - dt.timedelta(days=1)
+        if day not in held_on:
+            held_on[day] = engine.positions(user, until=day)
+        before = held_on[day].get(inst_id)
+        if not (before and before.qty > 0):
+            continue
+        inst = before.inst
+        pay = inst.next_pay_date if inst.next_ex_date == ex else None
+        paid = bool(pay and pay <= today) or Trade.objects.filter(
+            owner=user, instrument=inst, kind=Trade.DIVIDEND,
+            date__gte=ex - dt.timedelta(days=7), date__lte=ex + dt.timedelta(days=90)).exists()
+        out.append(Event(before, ex, amt, True, pay, rates.rate(inst.currency, ex) if inst.currency else None,
+                         paid=paid))
+    out.sort(key=lambda e: e.ex, reverse=True)
+    return out
 
 
 def build(user, today=None):
@@ -56,7 +87,7 @@ def build(user, today=None):
     rates = Rates(base)
     held = [p for p in engine.positions(user).values() if p.open]
     end = today + dt.timedelta(days=365)
-    coming, to_record = [], []
+    coming = []
     for p in held:
         inst = p.inst
         rate = rates.rate(inst.currency) if inst.currency else None
@@ -76,16 +107,7 @@ def build(user, today=None):
             nxt = _plus_year(ex)
             if today <= nxt <= end and not any(abs(a.ex - nxt) < NEAR for a in announced):
                 coming.append(Event(p, nxt, amt, False, None, rate))
-            # paid lately and not recorded?
-            pay = inst.next_pay_date if inst.next_ex_date == ex else None
-            paid = (pay <= today) if pay else (ex <= today - dt.timedelta(days=7))
-            if today - LOOKBACK <= ex < today and paid:
-                before = engine.positions(user, until=ex - dt.timedelta(days=1)).get(inst.id)
-                if before and before.qty > 0 and not Trade.objects.filter(
-                        owner=user, instrument=inst, kind=Trade.DIVIDEND,
-                        date__gte=ex - dt.timedelta(days=7), date__lte=ex + dt.timedelta(days=90)).exists():
-                    ev = Event(before, ex, amt, True, pay, rate)
-                    to_record.append(ev)
+    past = received(user, today - dt.timedelta(days=365), today - dt.timedelta(days=1), today=today)
     coming.sort(key=lambda e: (e.ex, e.inst.name))
     months = []
     for e in coming:
@@ -96,18 +118,43 @@ def build(user, today=None):
         months[-1]['events'].append(e)
         months[-1]['total'] += e.gross_base or Decimal('0')
     total = sum((m['total'] for m in months), Decimal('0'))
-    to_record.sort(key=lambda e: e.ex)
-    return {'base': base, 'months': months, 'total': total, 'to_record': to_record,
+    z = Decimal('0')
+    # RB07.2 - the last 12 months by month, for the phone's bar chart (oldest first)
+    keys = []
+    y, m = today.year, today.month
+    for _ in range(12):
+        keys.insert(0, (y, m))
+        y, m = (y, m - 1) if m > 1 else (y - 1, 12)
+    by = {k: z for k in keys}
+    for e in past:
+        if (e.ex.year, e.ex.month) in by:
+            by[(e.ex.year, e.ex.month)] += e.gross_base or z
+    past_months = [(dt.date(k[0], k[1], 1).strftime('%B'), by[k]) for k in keys]
+    # RB07.2 - the forecast against the last 12 months, per share
+    per = {}
+    for e in past + coming:
+        r = per.setdefault(e.inst.id, {'inst': e.inst, 'past': z, 'next': z, 'n_past': 0, 'n_next': 0})
+        if e.ex < today:
+            r['past'] += e.gross_base or z
+            r['n_past'] += 1
+        else:
+            r['next'] += e.gross_base or z
+            r['n_next'] += 1
+    compare = sorted(per.values(), key=lambda r: (-r['next'], r['inst'].name))
+    past_total = sum((e.gross_base or z for e in past), z)
+    for r in compare:
+        r['change'] = r['next'] - r['past']
+        r['pct'] = (r['change'] / r['past'] * 100) if r['past'] else None
+    next_months = []
+    y, m = today.year, today.month
+    for _ in range(12):
+        next_months.append((dt.date(y, m, 1).strftime('%B'),
+                            sum((e.gross_base or z for e in coming if (e.ex.year, e.ex.month) == (y, m)), z)))
+        y, m = (y, m + 1) if m < 12 else (y + 1, 1)
+    return {'base': base, 'months': months, 'total': total, 'compare': compare, 'next_months': next_months,
+            'change': total - past_total, 'change_pct': ((total - past_total) / past_total * 100) if past_total else None,
+            'announced': sum((e.gross_base or z for e in coming if e.announced), z),
+            'estimated': sum((e.gross_base or z for e in coming if not e.announced), z),
+            'past': past, 'past_months': past_months, 'past_total': past_total,
             'next': coming[0] if coming else None, 'count': len(coming),
             'held': [p.inst for p in held]}
-
-
-def record_url(e, phone=False):
-    """The Dividend form, filled in (the computer's, or the phone's)."""
-    from urllib.parse import urlencode
-    from django.urls import reverse
-    when = min(e.pay or e.ex, timezone.localdate())
-    return reverse('hub:investment_add' if phone else 'investments:trade_add') + '?' + urlencode({
-        'symbol': e.inst.symbol, 'kind': 'dividend', 'date': when.isoformat(),
-        'amount': format(e.gross.quantize(Decimal('0.01')), 'f'),
-        'note': 'Dividend %s x %s shares' % (format(e.per_share.normalize(), 'f'), format(e.shares.normalize(), 'f'))})

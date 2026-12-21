@@ -9,8 +9,7 @@
 /investments/instrument/<id>/       a listing's name, sector and country
 /investments/accounts/              brokers and banks
 /investments/settings/              the base currency
-/investments/reports/               value, allocation, dividends, the period for the tax return
-/investments/reports/export/        that period as an Excel workbook
+/investments/reports/               the allocation: by holding, sector, country, currency (RB07.2)
 
 View with can_access_investments, change with can_edit_investments. Every
 row is the login's own.
@@ -35,7 +34,6 @@ log = logging.getLogger(__name__)
 VIEW = 'auth.can_access_investments'
 EDIT = 'auth.can_edit_investments'
 RANGES = [('1M', 30), ('3M', 91), ('6M', 182), ('1Y', 365), ('5Y', 1826), ('All', None)]
-INDICES = [('^GSPC', 'S&P 500'), ('^STOXX', 'STOXX Europe 600')]
 
 
 def _can_edit(user):
@@ -93,8 +91,8 @@ def _refresh_for(user, force=False, since=None, only=None, extra=()):
         f = ex.submit(market.fx_fetch, plan)
     failed = market.refresh(insts, force=force, since=since)
     if f is not None:
-        try:
-            market.fx_save(plan, f.result(timeout=market.PAGE_SECONDS))
+        try:     # RB07.2: it ran beside the prices - a few seconds more at most
+            market.fx_save(plan, f.result(timeout=4))
         except Exception:
             log.warning('investments: exchange rates were too slow this time')
             market.fx_save(plan, {})
@@ -143,16 +141,27 @@ def refresh_json(request):
         since = dt.date.fromisoformat(request.GET.get('since', ''))
     except ValueError:
         since = None
+    # RB07.2 - one time budget for the whole fetch: the web server stops any
+    # request after 30 seconds, and then the page only said "could not be
+    # updated". Prices and rates first; dividends with what time is left, or
+    # on the next open.
+    import time
+    t0 = time.monotonic()
     failed = refresh_for(request.user, force=request.GET.get('force') == '1', since=since,
                          only=only or None, extra=extra)
-    if request.GET.get('div') == '1':
-        market.refresh_dividends(only, force=request.GET.get('force') == '1')
+    left = BUDGET_SECONDS - (time.monotonic() - t0)
+    if request.GET.get('div') == '1' and left >= 3:
+        market.refresh_dividends(only, force=request.GET.get('force') == '1', seconds=min(left, market.PAGE_SECONDS))
+    log.info('investments: background fetch %.1fs, %s failed', time.monotonic() - t0, failed)
     return JsonResponse({'failed': failed})
+
+
+BUDGET_SECONDS = 18     # well inside the web server's 30
 
 
 # ---- sorting the holdings (RB07) ------------------------------------------------------
 SORTS = {                       # key: (label, value of a holding, largest first?)
-    'name': ('A\u2013Z', lambda p: p.inst.name.lower(), False),
+    'name': ('A\u2013Z', lambda p: (p.inst.ticker or p.inst.symbol).upper(), False),   # RB07.2: by ticker
     'value': ('Value', lambda p: p.value, True),
     'gain': ('Total gain', lambda p: p.unrealised, True),
     'gain_pct': ('Total gain %', lambda p: p.pct, True),
@@ -188,33 +197,21 @@ def sort_holdings(request, holdings):
 @login_required
 @permission_required(VIEW, raise_exception=True)
 def portfolio(request):
-    year_ago = timezone.localdate() - dt.timedelta(days=365)
     failed = int(request.GET.get('failed', '0')) if request.GET.get('failed', '').isdigit() else 0
     accounts = Account.objects.filter(owner=request.user)
     account = None
     if request.GET.get('account', '').isdigit():
         account = accounts.filter(pk=request.GET['account']).first()
     pf = engine.Portfolio(request.user, account)
-    first = engine.trades_for(request.user, account)
-    chart = ''
-    if first:
-        # RB06.1: the chart is extra - whatever goes wrong with it, the
-        # portfolio still shows.
-        try:
-            today = timezone.localdate()
-            start = max(first[0].date, today - dt.timedelta(days=365))
-            s = engine.series(request.user, start, today, points=60, account=account)
-            chart = charts.line([(d, v) for d, v, _ in s], second=[(d, i) for d, _, i in s],
-                                width=700, height=190, label='Value over the last year', unit=pf.base)
-        except Exception:
-            log.exception('investments: the portfolio chart failed')
-            chart = ''
+    # RB07.2: the value chart and the currency split are gone from here
+    # (the phone's Value tab and Reports have them) - and so is the year of
+    # history they needed on every open.
     rows, sorts = sort_holdings(request, pf.holdings)
     return render(request, 'investments/portfolio.html', {
         'pf': pf, 'rows': rows, 'sorts': sorts,
-        'accounts': accounts, 'account': account, 'failed': failed, 'chart': chart,
-        'later': later(request, [p.inst for p in pf.holdings], since=year_ago),
-        'can_edit': _can_edit(request.user), 'by_ccy': pf.split('currency'),
+        'accounts': accounts, 'account': account, 'failed': failed,
+        'later': later(request, [p.inst for p in pf.holdings]),
+        'can_edit': _can_edit(request.user),
         'now_ymd': timezone.localdate().strftime('%Y%m%d')})
 
 
@@ -372,22 +369,7 @@ def trade_add(request):
             messages.success(request, '%s saved: %s.' % (trade.get_kind_display(), inst.name))
             return redirect(request.POST.get('next') or reverse('investments:holding', args=[inst.pk]))
         return render(request, 'investments/trade_form.html', _form_ctx(request, inst, trade, errors))
-    ctx = _form_ctx(request, inst, trade)
-    _prefill(request, trade, ctx)
-    return render(request, 'investments/trade_form.html', ctx)
-
-
-def _prefill(request, trade, ctx):
-    """RB07 - from the dividend calendar's "Record it": the amount, the date
-    and a note, for checking (the tax withheld is yours to add)."""
-    if request.GET.get('kind') == Trade.DIVIDEND and request.GET.get('amount'):
-        try:
-            trade.date = min(dt.date.fromisoformat(request.GET.get('date', '')), timezone.localdate())
-        except ValueError:
-            pass
-        ctx['P'] = {'amount': request.GET.get('amount', '')[:20], 'tax': '', 'note': request.GET.get('note', '')[:200],
-                    'date': trade.date.isoformat(), 'quantity': '', 'price': '', 'fees': '', 'fx_rate': '',
-                    'ratio_to': '', 'ratio_from': '', 'account': ''}
+    return render(request, 'investments/trade_form.html', _form_ctx(request, inst, trade))
 
 
 @login_required
@@ -530,131 +512,25 @@ def import_holdings(request):
         'total': sum((r['cost_base'] or 0 for r in ok), Decimal('0')), 'columns': importer.COLUMNS})
 
 
-# ---- reports -----------------------------------------------------------------------
-class Period:
-    """RB07 - the reports' period: one year (?year=2023), a range of years
-    (?from=2018&to=2023) or everything (?all=1). Its query string carries it
-    to the export."""
-
-    def __init__(self, request, first_year):
-        today = timezone.localdate()
-        G = request.GET
-        ok = lambda v: v.isdigit() and 1990 < int(v) <= today.year  # noqa: E731
-        self.first_year = min(first_year or today.year, today.year)
-        if G.get('all') == '1':
-            self.y0, self.y1, self.mode = self.first_year, today.year, 'all'
-        elif ok(G.get('from', '')) and ok(G.get('to', '')):
-            a, b = sorted((int(G['from']), int(G['to'])))
-            self.y0, self.y1 = a, b
-            self.mode = 'year' if a == b else 'range'
-        else:
-            y = int(G['year']) if ok(G.get('year', '')) else today.year
-            self.y0 = self.y1 = y
-            self.mode = 'year'
-        self.y0 = max(self.y0, self.first_year) if self.y0 < self.first_year <= self.y1 else self.y0
-        self.start = dt.date(self.y0, 1, 1)
-        self.end = min(dt.date(self.y1, 12, 31), today)
-        if self.mode == 'all':
-            self.label, self.query = 'All (%d\u2013%d)' % (self.y0, self.y1), 'all=1'
-        elif self.mode == 'range':
-            self.label, self.query = '%d\u2013%d' % (self.y0, self.y1), 'from=%d&to=%d' % (self.y0, self.y1)
-        else:
-            self.label, self.query = str(self.y0), 'year=%d' % self.y0
-        self.slug = self.label.split(' ')[0].replace('\u2013', '-') if self.mode != 'all' else 'all'
-        self.years = list(range(today.year, self.first_year - 1, -1))
-
-
-def _first_year(user):
-    t = Trade.objects.filter(owner=user).order_by('date').values_list('date', flat=True).first()
-    return t.year if t else None
-
-
+# ---- reports: the allocation (RB07.2) ---------------------------------------------------
 @login_required
 @permission_required(VIEW, raise_exception=True)
 def reports(request):
-    user = request.user
-    per = Period(request, _first_year(user))
-    start, end = per.start, per.end
-    pf = engine.Portfolio(user)
-    trades = engine.trades_for(user)
-    chart, compare, ret, later_url = '', [], None, ''
-    if trades:
-        s0 = max(start, trades[0].date)
-        idx = [market.index(sym, name) for sym, name in INDICES]
-        held = [p.inst for p in engine.positions(user, until=end).values()]
-        later_url = later(request, held, since=s0 - dt.timedelta(days=7), extra=idx)
-        try:
-            s = engine.series(user, s0, end, points=80)
-            chart = charts.line([(d, v) for d, v, _ in s], second=[(d, i) for d, _, i in s],
-                                width=640, height=240, label='Value against what you put in', unit=pf.base)
-            ret = engine.period_return(user, s0, end)
-        except Exception:
-            log.exception('investments: the reports chart failed')
-        for inst in idx:
-            try:
-                compare.append((inst.name, engine.index_return(inst, pf.base, s0, end)))
-            except Exception:
-                compare.append((inst.name, None))
-    rep = engine.period_report(user, start, end)
-    if per.mode == 'year':
-        months = engine.dividends_by_month(user, per.y0)
-        labels = [dt.date(2000, m, 1).strftime('%B') for m in range(1, 13)]
-    else:                                        # a range: by year
-        months = [engine.dividends_by_month(user, y) for y in range(per.y0, per.y1 + 1)]
-        months = [sum(m) for m in months]
-        labels = [str(y) for y in range(per.y0, per.y1 + 1)]
+    """RB07.2 - just the allocation: today's holdings at today's prices, as
+    a % of the portfolio, by holding, sector, country and currency. The
+    period, the value chart, the tax-return summary, the dividends by month
+    and the Excel export were taken out at Demetri's request."""
+    pf = engine.Portfolio(request.user)
+
+    def rows(attr):          # (name, value, %, bar width - the largest is full)
+        r = pf.split(attr)
+        top = max((x[2] for x in r), default=0) or 1
+        return [(n, v, p, p / top * 100) for n, v, p in r]
     return render(request, 'investments/reports.html', {
-        'pf': pf, 'per': per, 'chart': chart, 'ret': ret, 'compare': compare, 'later': later_url,
-        'rep': rep, 'div_chart': charts.bars(months, labels), 'div_total': sum(months),
-        'splits': [('By holding', pf.split('holding')), ('By sector', pf.split('sector')),
-                   ('By country', pf.split('country')), ('By currency', pf.split('currency'))]})
+        'pf': pf, 'later': later(request, [p.inst for p in pf.holdings]),
+        'splits': [('By holding', 'fa-briefcase', rows('holding')),
+                   ('By sector', 'fa-industry', rows('sector')),
+                   ('By country', 'fa-globe-europe', rows('country')),
+                   ('By currency', 'fa-coins', rows('currency'))]})
 
 
-@login_required
-@permission_required(VIEW, raise_exception=True)
-def export(request):
-    """The period, line by line, for the accountant."""
-    from openpyxl import Workbook
-    from openpyxl.styles import Font
-    per = Period(request, _first_year(request.user))
-    rep = engine.period_report(request.user, per.start, per.end)
-    base = rep['base']
-    wb = Workbook()
-    ws = wb.active
-    ws.title = 'Summary'
-    bold = Font(bold=True)
-    rows = [('Investments %s' % per.label, ''), ('From', per.start), ('To', per.end), ('Base currency', base), ('', ''),
-            ('Realised profit', float(rep['realised'])), ('Dividends gross', float(rep['div_gross'])),
-            ('Tax withheld', float(rep['div_tax'])), ('Dividends net', float(rep['div_net'])),
-            ('Fees paid', float(rep['fees']))]
-    for r in rows:
-        ws.append(r)
-    ws['A1'].font = bold
-    ws.column_dimensions['A'].width = 24
-    s = wb.create_sheet('Sales')
-    s.append(['Date', 'Share', 'Symbol', 'Account', 'Quantity', 'Price', 'Currency', 'Fees',
-              'Rate to %s' % base, 'Proceeds %s' % base, 'Realised profit %s' % base])
-    for x in rep['sales']:
-        t = x['t']
-        s.append([t.date, t.instrument.name, t.instrument.symbol, t.account.name, float(t.quantity),
-                  float(t.price), t.currency, float(t.fees), float(t.fx_rate), round(float(x['proceeds']), 2),
-                  round(float(x['profit']), 2)])
-    d = wb.create_sheet('Dividends')
-    d.append(['Date', 'Share', 'Symbol', 'Account', 'Gross', 'Tax withheld', 'Currency',
-              'Rate to %s' % base, 'Gross %s' % base, 'Tax %s' % base, 'Net %s' % base])
-    for x in rep['dividends']:
-        t = x['t']
-        d.append([t.date, t.instrument.name, t.instrument.symbol, t.account.name, float(t.amount), float(t.tax),
-                  t.currency, float(t.fx_rate), round(float(x['gross']), 2), round(float(x['tax']), 2),
-                  round(float(x['net']), 2)])
-    for sh in (s, d):
-        for c in sh[1]:
-            c.font = bold
-        for col, w in zip('ABCDEFGHIJK', (12, 30, 10, 20, 10, 10, 9, 10, 12, 14, 16)):
-            sh.column_dimensions[col].width = w
-        for row in sh.iter_rows(min_row=2, max_col=1):
-            row[0].number_format = 'DD/MM/YYYY'
-    resp = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-    resp['Content-Disposition'] = 'attachment; filename="investments_%s.xlsx"' % per.slug
-    wb.save(resp)
-    return resp

@@ -227,13 +227,15 @@ class Pages(Base):
         r = self.client.post('/investments/import/', {'text': csv, 'confirm': '1'})
         self.assertEqual(Trade.objects.count(), 2)                # a second run doubles nothing
 
-    def test_reports_and_export(self):
+    def test_reports_are_the_allocation(self):
+        """RB07.2 - Reports is the allocation only; no export any more."""
         self.buy('VWCE.DE', 10, 100, days_ago=40)
-        sale = self.buy('VWCE.DE', 4, 130, days_ago=1, kind=Trade.SELL)
-        r = self.client.get('/investments/reports/')
-        self.assertContains(r, 'for the tax return')
-        r = self.client.get('/investments/reports/export/?year=%d' % sale.date.year)
-        self.assertEqual(r['Content-Type'], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        r = self.client.get('/investments/reports/?fresh=1')
+        for h in ('By holding', 'By sector', 'By country', 'By currency'):
+            self.assertContains(r, h)
+        self.assertNotContains(r, 'for the tax return')
+        self.assertNotContains(r, 'Export')
+        self.assertEqual(self.client.get('/investments/reports/export/').status_code, 404)
 
     def test_phone(self):
         self.buy('AAPL', 10, 100, fx=D('0.90'))

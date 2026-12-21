@@ -1,5 +1,5 @@
 {% extends "hub/_phone_base.html" %}{% load invest %}
-{# RB06 - Investments in the app: value over time against what was put in, with the S&P 500 for comparison. #}
+{# RB06 - Investments in the app: value over time against what was put in, with the S&P 500 for comparison. RB07.2: the return counts the dividends received; Realised profit gone. #}
 {% block title %}Value - Investments{% endblock %}
 {% block heading %}Value over time{% endblock %}
 {% block sub %}Your portfolio against what you put in{% endblock %}
@@ -11,10 +11,10 @@
 <div class="p-card two">
   <div><span>Your return</span><strong class="{{ ret|tone }}">{{ ret|pct }}</strong></div>
   <div><span>S&amp;P 500 in {{ pf.base }}</span><strong>{{ sp|pct }}</strong></div>
-  <div><span>Realised profit</span><strong class="{{ pf.realised|tone }}">{{ pf.realised|signed:pf.base }}</strong></div>
-  <div><span>Dividends, net</span><strong>{{ pf.dividends|money:pf.base }}</strong></div>
+  <div><span>{% if r == 'All' %}Value against cost{% else %}Change in value{% endif %}</span><strong class="{{ fig.change|tone }}">{{ fig.change|signed:pf.base }}</strong></div>
+  <div><span>Dividends, gross</span><strong>{{ fig.dividends|money:pf.base }}</strong></div>
 </div>
-<p class="note">Your return takes out the money you put in or took out in the period, and counts dividends. Realised profit and dividends are since the start.</p>
+<p class="note">{% if r == 'All' %}Since your first purchase: what your shares are worth against what they cost, plus the dividends received &ndash; the Total gain with the dividends added.{% else %}Over the period: the change in value of your shares (money put in or taken out is left out), plus the dividends received.{% endif %} Dividends are those of the dividend calendar, before tax.</p>
 {% else %}<div class="p-card">No trades yet.</div>{% endif %}
 {% endblock %}
 {% block tabs %}{% include 'hub/investments/_tabs.html' %}{% endblock %}

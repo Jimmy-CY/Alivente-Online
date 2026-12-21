@@ -1,61 +1,40 @@
 {% extends "base.html" %}
 {% load invest %}
-{# RB06, 21 Dec 2026 - Investments: reports - value against what you put in and two indices, the splits, dividends by month, and the year for the tax return (Excel export). #}
+{# RB06, 21 Dec 2026 - Investments: reports. RB07.2: just the allocation - today's holdings at today's prices as a % of the portfolio, by holding, sector, country and currency (the period, value chart, tax summary, dividends by month and export were removed on request). #}
 {% block title %}Reports - Share Tracker{% endblock %}
 {% block content %}
 <div class="container-fluid inv my-4">
   <h2 class="page-title-h2">INVESTMENT REPORTS</h2>
   <div class="page-action-buttons">
-    <a href="{% url 'investments:export' %}?{{ per.query }}" class="btn action-primary"><i class="fas fa-file-excel"></i> Export {{ per.label }} for the accountant</a>
+    <span></span>
     <a aria-label="Back to the Share Tracker" href="{% url 'investments:portfolio' %}" class="btn action-back"><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
   </div>
-  <p class="inv-asof text-center mb-0" data-updating hidden><strong>Updating prices&hellip;</strong></p>
-  {# RB07 - one year, a range of years, or all #}
-  <div class="inv-period">
-    <div class="inv-chips"><a href="?all=1" class="{% if per.mode == 'all' %}on{% endif %}">All</a>{% for y in per.years %}<a href="?year={{ y }}" class="{% if per.mode == 'year' and y == per.y0 %}on{% endif %}">{{ y }}</a>{% endfor %}</div>
-    <form method="get" class="inv-range">
-      <label for="pf">From</label><select id="pf" name="from">{% for y in per.years %}<option{% if y == per.y0 %} selected{% endif %}>{{ y }}</option>{% endfor %}</select>
-      <label for="pt">to</label><select id="pt" name="to">{% for y in per.years %}<option{% if y == per.y1 %} selected{% endif %}>{{ y }}</option>{% endfor %}</select>
-      <button type="submit" class="btn action-secondary">Show</button>
-    </form>
-  </div>
-
-  <div class="inv-rep">
-    <section class="inv-side" style="grid-column: span 2">
-      <h3>{{ per.label }}: value against what you put in</h3>
-      {% if chart %}{{ chart }}<div class="inv-key"><span><i class="l1"></i> Value</span><span><i class="l2"></i> Put in</span></div>
-      <p class="inv-asof mt-2 mb-0">Your return <strong class="{{ ret|tone }}">{{ ret|pct }}</strong>{% for n, r in compare %} &middot; {{ n }} in {{ pf.base }} <strong>{{ r|pct }}</strong>{% endfor %}</p>
-      <p class="inv-asof mb-0" style="font-size: .78rem">Your return takes out the money you put in or took out during the period, and counts dividends.</p>
-      {% else %}<p class="inv-asof">No trades in {{ per.label }}.</p>{% endif %}
-    </section>
-    <section class="inv-side"><h3>{{ per.label }} for the tax return</h3>
-      <table class="inv-table">
-        <tr><td>Realised profit</td><td class="b {{ rep.realised|tone }}">{{ rep.realised|money2:rep.base }}</td></tr>
-        <tr><td>Dividends, gross</td><td class="b">{{ rep.div_gross|money2:rep.base }}</td></tr>
-        <tr><td>Tax withheld</td><td class="b">{{ rep.div_tax|money2:rep.base }}</td></tr>
-        <tr><td>Dividends, net</td><td class="b">{{ rep.div_net|money2:rep.base }}</td></tr>
-        <tr><td>Fees paid</td><td class="b">{{ rep.fees|money2:rep.base }}</td></tr>
-      </table>
-      <p class="inv-asof mt-2 mb-0">{{ rep.sales|length }} sale{{ rep.sales|length|pluralize }} and {{ rep.dividends|length }} dividend{{ rep.dividends|length|pluralize }}, line by line, in the export.</p>
-    </section>
-    {% for title, rows in splits %}
-    <section class="inv-side"><h3>{{ title }}</h3>
-      {% for n, v, p in rows %}<div class="inv-bar"><span class="n" title="{{ n }}">{{ n }}</span><span class="t"><span style="width: {{ p|floatformat:0 }}%"></span></span><span class="p">{{ p|floatformat:0 }}%</span></div>{% empty %}<p class="inv-asof">Nothing held.</p>{% endfor %}
-    </section>
+  <p class="page-note inv-asof">Where your money is today &middot; {{ pf.value|money:pf.base }} at today&rsquo;s prices<span data-updating hidden> &middot; <strong>Updating&hellip;</strong></span></p>
+  {% if pf.holdings %}
+  <div class="inv-alloc">
+    {% for title, icon, rows in splits %}
+    <div class="alv-card">
+      <div class="alv-card-head"><i class="fas {{ icon }}"></i><span class="alv-card-title">{{ title }}</span><span class="alv-card-aside alv-tag">{{ rows|length }}</span></div>
+      <div class="alv-card-body">
+        {% for n, v, p, w in rows %}<div class="inv-arow"><span class="n" title="{{ n }}">{{ n }}</span><span class="t"><span style="width: {{ w|floatformat:1 }}%"></span></span><span class="p">{{ p|floatformat:1 }}%</span><span class="v">{{ v|money:pf.base }}</span></div>{% endfor %}
+      </div>
+    </div>
     {% endfor %}
-    <section class="inv-side" style="grid-column: span 2"><h3>Dividends {% if per.mode == 'year' %}by month, {{ per.label }}{% else %}by year, {{ per.label }}{% endif %} &middot; {{ div_total|money:pf.base }} net</h3>{{ div_chart }}</section>
   </div>
-  <p class="inv-asof mt-3">The splits are today&rsquo;s holdings at today&rsquo;s prices. Sector and country are set on each holding (<em>Sector and country</em>).</p>
+  <p class="inv-asof mt-3">Each holding at today&rsquo;s price and exchange rate, as a share of the portfolio. Sector and country come from Yahoo, or as set on the holding (<em>Sector and country</em>); &ldquo;Not set&rdquo; when neither has them.</p>
+  {% else %}<div class="inv-empty">No holdings yet.</div>{% endif %}
 </div>
 {% include "investments/_style.html" %}
 {% include "investments/_later.html" %}
 <style>
-  .inv-rep { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-  @media (max-width: 1000px) { .inv-rep { grid-template-columns: 1fr; } .inv-rep > * { grid-column: auto !important; } }
-  .inv-bars { display: block; }
-  .inv-period { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-bottom: 12px; }
-  .inv-period .inv-chips { flex-wrap: wrap; justify-content: center; margin: 0; }
-  .inv-range { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--alv-ink-soft); }
-  .inv-range select { min-height: 36px; border: 1px solid var(--alv-line); border-radius: var(--alv-radius-sm); padding: 0 8px; background: var(--alv-surface); color: var(--alv-ink); }
+  .inv-alloc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 900px) { .inv-alloc { grid-template-columns: 1fr; } }
+  .inv-arow { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 4.2rem 6.5rem; align-items: center; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--alv-line); font-size: 0.92rem; }
+  .inv-arow:last-child { border-bottom: 0; }
+  .inv-arow .n { color: var(--alv-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .inv-arow .t { height: 8px; border-radius: 999px; background: var(--alv-line-soft); overflow: hidden; }
+  .inv-arow .t span { display: block; height: 100%; border-radius: 999px; background: var(--alv-accent); }
+  .inv-arow .p { text-align: right; font-weight: 700; color: var(--alv-ink-strong); font-variant-numeric: tabular-nums; }
+  .inv-arow .v { text-align: right; color: var(--alv-ink-soft); font-variant-numeric: tabular-nums; }
 </style>
 {% endblock %}
