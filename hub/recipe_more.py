@@ -59,6 +59,10 @@ def ingredients(request):
 
 
 # ---- What can I make? ------------------------------------------------------------
+# RB03 - rebuilt from what you have (hub/fridge.py has the why).
+FRIDGE_ANY = 'hub_fridge_any'          # session: quick groups added as "any" (e.g. any chicken)
+
+
 def _have(request):
     ids = [i for i in request.session.get(FRIDGE, []) if isinstance(i, int)]
     return list(Ingredient.objects.filter(ingredient_id__in=ids).order_by('name'))
@@ -68,40 +72,50 @@ def _have(request):
 @permission_required(VIEW, raise_exception=True)
 def fridge(request):
     from pages.services import wcim
+    from . import fridge as F
     if request.method == 'POST':
         ids = [i.ingredient_id for i in _have(request)]
+        anys = [g for g in request.session.get(FRIDGE_ANY, []) if g in F.GROUP_LABEL]
         act = request.POST.get('action')
         try:
             iid = int(request.POST.get('id') or 0)
         except ValueError:
             iid = 0
+        g = request.POST.get('group') or ''
         if act == 'add' and iid and Ingredient.objects.filter(ingredient_id=iid).exists() and iid not in ids:
             ids.append(iid)
         elif act == 'remove' and iid in ids:
             ids.remove(iid)
+        elif act == 'add_any' and g in F.GROUP_LABEL and g not in anys:
+            anys.append(g)
+        elif act == 'remove_any' and g in anys:
+            anys.remove(g)
         elif act == 'clear':
-            ids = []
+            ids, anys = [], []
         request.session[FRIDGE] = ids[:40]
+        request.session[FRIDGE_ANY] = anys
         q = '?a=' + request.POST.get('a') if request.POST.get('a') else ''
         return redirect(request.path + q)
     have = _have(request)
-    anchors = [(a['slug'], a['label']) for a in wcim.ANCHOR_DEFINITIONS if a['slug'] != 'anything']
+    anys = [g for g in request.session.get(FRIDGE_ANY, []) if g in F.GROUP_LABEL]
+    # The meat comes from what you have now; the dish filter keeps only what it cannot say.
+    dishes = [(a['slug'], a['label']) for a in wcim.ANCHOR_DEFINITIONS if a['slug'] in ('vegetarian', 'dessert')]
     a = request.GET.get('a') or ''
-    a = a if a in dict(anchors) else ''
-    staples = PantryStaple.objects.filter(user=request.user).count()
-    result = wcim.run_match(request.user, [a] if a else [], [i.ingredient_id for i in have])
+    a = a if a in dict(dishes) else ''
+    pick = request.GET.get('pick') or ''
+    pick = pick if pick in F.GROUP_LABEL else ''
     rows = []
-    for m in result['matched_recipes'][:40]:
-        r = m['recipe']
-        pct = int(round(100 * min(1.0, m['score'])))
-        miss = m['missing']
-        rows.append({'r': r, 'pct': pct, 'time': hm(minutes(r)),
+    for m in F.match(request.user, [i.ingredient_id for i in have], anys, a)[:40]:
+        r, miss = m['recipe'], m['missing']
+        rows.append({'r': r, 'pct': m['pct'], 'time': hm(minutes(r)),
                      'miss': ('You have everything' if not miss else
                               'Missing: ' + ', '.join(miss[:3]) + (' +%d more' % (len(miss) - 3) if len(miss) > 3 else '')),
-                     'subs': [s['name'] + ' (' + s['via'] + ')' for s in m['have_substitute'][:2] if s.get('via')],
-                     'tier': m['tier']})
+                     'swaps': m['swaps'][:2]})
     return render(request, 'hub/recipes/fridge.html', _ctx(
-        have=have, anchors=anchors, a=a, rows=rows, staples=staples, tab='fridge'))
+        have=have, anys=[(g, F.GROUP_LABEL[g]) for g in anys], groups=[(k, n) for k, n, _ in F.GROUPS],
+        pick=pick, pick_label=F.GROUP_LABEL.get(pick, ''), cuts=F.cuts(pick) if pick else [],
+        dishes=dishes, a=a, rows=rows, anything=bool(have or anys),
+        staples=PantryStaple.objects.filter(user=request.user).count(), tab='fridge'))
 
 
 # ---- the pantry ------------------------------------------------------------------
