@@ -34,6 +34,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.management import call_command
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
 from pages.models import (
@@ -149,142 +150,128 @@ def pantry_staples_management(request):
     return render(request, "pantry_staples.html", context)
 
 
+# ===========================================================================
+# RB05, 21 Dec 2026 - What Can I Make? in three guided steps, the same as
+# the phone (design canvas, page "What can I make?"; Demetri: "Looks
+# perfect"). Before this the computer asked for a kind of dish first and
+# then for extras, and the chicken came twice - Demetri: "the user is asked
+# to first select if it a protein (and which one), or a desert. Then they
+# get to choose chicken again".
+#
+#   /recipes/wcim/                       step 1 - the main thing (one)
+#   /recipes/wcim/?main=chicken          step 2 - which cut (meat and fish)
+#   /recipes/wcim/extras/?main=...       step 3 - what else, recipes beside
+#   /recipes/wcim/results/?main=...      every recipe, in the three groups
+#
+# The selection travels in the address (hub/fridge.Pick), so Back, refresh
+# and a bookmark all keep it. The engine is the phone's: hub/fridge.py.
+# ===========================================================================
+WCIM_LAST = "wcim_last"          # session: the last selection, for "Last time"
+SIDE_MAX = 4                     # recipes per group beside step 3
+
+
+def _wcim_dress(res, cap=None):
+    """Turn the engine's groups into what the templates show."""
+    from hub.recipes import hm, minutes
+    out = []
+    for key, title, sub, tone in (("now", "Make it now", "nothing missing", "good"),
+                                  ("almost", "Almost there", "missing 1\u20132", "warn"),
+                                  ("shop", "Worth a shop", "missing 3+", "neutral")):
+        rows = []
+        for x in res[key][:cap] if cap else res[key]:
+            r, miss = x["recipe"], x["missing"]
+            rows.append({
+                "recipe": r,
+                "time": hm(minutes(r)),
+                "swap": x["swaps"][0] if x["swaps"] else "",
+                "miss": ("You have everything" if not miss else
+                         "Missing: " + ", ".join(m.lower() for m in miss[:4])
+                         + (" +%d more" % (len(miss) - 4) if len(miss) > 4 else "")),
+            })
+        out.append({"key": key, "title": title, "sub": sub, "tone": tone,
+                    "n": len(res[key]), "rows": rows, "more": len(res[key]) - len(rows)})
+    return out
+
+
+def _wcim_remember(request, pick):
+    request.session[WCIM_LAST] = {"q": pick.query(), "words": _wcim_words(pick)}
+    # The recipe quick view marks what you have from this list.
+    request.session["wcim_extras"] = sorted(pick.main_ids() | set(pick.extras))
+
+
+def _wcim_words(pick):
+    names = [n.lower() for n in Ingredient.objects.filter(ingredient_id__in=pick.extras)
+             .order_by("name").values_list("name", flat=True)]
+    return ", ".join([pick.words()] + names)
+
+
 def wcim_landing(request):
-    """The "What Can I Make?" anchor picker.
-
-    GET: render the page with selectable anchor buttons.
-    POST: save selected anchors to session, redirect to extras picker
-          (or directly to results if user picked Skip).
-    """
-    ANCHOR_ICONS = {
-        "chicken":    "fa-drumstick-bite",
-        "pork":       "fa-bacon",
-        "beef":       "fa-burger",
-        "lamb":       "fa-drumstick-bite",
-        "fish":       "fa-fish",
-        "seafood":    "fa-shrimp",
-        "vegetarian": "fa-leaf",
-        "dessert":    "fa-cookie-bite",
-        "anything":   "fa-utensils",
-    }
-
+    """Step 1, the main thing - and step 2, which cut, once a meat or fish
+    is chosen (the address carries main=)."""
+    from hub import fridge as F
+    pick = F.Pick(request.GET)
     if request.method == "POST":
-        selected = request.POST.getlist("anchors")
-        if not selected:
-            selected = ["anything"]
-        request.session["wcim_anchors"] = selected
-        request.session["wcim_extras"] = []  # reset on new search
-
-        action = request.POST.get("action", "continue")
-        if action == "skip":
-            return redirect("wcim_results")
-        return redirect("wcim_extras")
-
-    # Landing always starts fresh - clear any prior selection so the user
-    # gets an unselected anchor row every time they arrive here.
-    request.session.pop("wcim_anchors", None)
-    request.session.pop("wcim_extras", None)
-
-    anchors = [
-        {**a, "icon": ANCHOR_ICONS.get(a["slug"], "fa-circle")}
-        for a in ANCHOR_DEFINITIONS
-    ]
-
-    context = {
-        "anchors": anchors,
-        "selected_anchors": [],
-    }
-    return render(request, "wcim_landing.html", context)
+        main = request.POST.get("main") or ""
+        pick = F.Pick({"main": main})
+        if not pick.main:
+            messages.warning(request, "Pick the main thing first.")
+            return redirect("wcim_landing")
+        if pick.is_group:
+            return redirect(reverse("wcim_landing") + "?" + pick.query())
+        return redirect(reverse("wcim_extras") + "?" + pick.query())
+    if pick.is_group and request.GET.get("step") != "1":
+        cuts = F.cuts(pick.main)
+        total = F.main_counts().get(pick.main, 0)
+        return render(request, "wcim_cut.html", {
+            "pick": pick, "cuts": cuts, "total": total, "noun": pick.label.lower(),
+            "steps": 2, "title": "WHICH %s?" % pick.label.upper()})
+    return render(request, "wcim_landing.html", {
+        "mains": F.mains(), "chosen": pick.main, "steps": 1,
+        "last": request.session.get(WCIM_LAST)})
 
 
 def wcim_extras(request):
-    """The "what else do you have?" picker, shown after anchor selection.
-
-    GET: read anchors from session, fetch the suggested extras shortlist,
-         render the page.
-    POST: save selected extras to session, redirect to results.
-    """
-    anchors = request.session.get("wcim_anchors", [])
-    if not anchors:
-        # User hit this page without going through landing first
+    """Step 3 - what else you have, with the recipes beside it updating as
+    you tick. ?part=1 answers with the recipes column alone (the ticks
+    fetch it); without JavaScript the Update button reloads the page."""
+    from hub import fridge as F
+    pick = F.Pick(request.GET)
+    if not pick.main:
         return redirect("wcim_landing")
-
-    if request.method == "POST":
-        try:
-            selected_int_ids = [int(x) for x in request.POST.getlist("extras")]
-        except (ValueError, TypeError):
-            selected_int_ids = []
-        request.session["wcim_extras"] = selected_int_ids
-        return redirect("wcim_results")
-
-    # GET
-    extras = suggest_extras_for_anchors(request.user, anchors, top_n=20)
-    selected_extras = request.session.get("wcim_extras", [])
-    anchor_labels = [
-        a["label"] for a in ANCHOR_DEFINITIONS if a["slug"] in anchors
-    ]
-
-    context = {
-        "anchors": anchors,
-        "anchor_labels": anchor_labels,
-        "extras": extras,
-        "selected_extras": selected_extras,
-    }
-    return render(request, "wcim_extras.html", context)
+    if request.GET.get("cut") == "1" and pick.is_group and not pick.cuts:
+        pick.any = True                  # Continue with nothing ticked = any
+    res = F.results(request.user, pick)
+    groups = _wcim_dress(res, SIDE_MAX)
+    _wcim_remember(request, pick)
+    ctx = {"pick": pick, "groups": groups, "q": pick.query(),
+           "total": sum(g["n"] for g in groups)}
+    if request.GET.get("part") == "1":
+        return render(request, "wcim_groups.html", ctx)
+    offered = F.extras_for(pick, request.user)
+    have = set(pick.extras)
+    shown = {i.ingredient_id for i in offered}
+    added = list(Ingredient.objects.filter(ingredient_id__in=have - shown).order_by("name"))
+    ctx.update({
+        "offered": offered, "added": added, "have": have, "steps": 3,
+        "you_have": pick.words(),
+        "change_q": F.Pick({"main": pick.main}).query() if pick.is_group else "step=1",
+        "staples": PantryStaple.objects.filter(user=request.user).count(),
+    })
+    return render(request, "wcim_extras.html", ctx)
 
 
 def wcim_results(request):
-    """Tiered, ranked recipe matches based on the user's anchors + extras.
-
-    Reads anchors and extras from session, runs the matching engine, groups
-    results by tier, and renders the page.
-    """
-    anchors = request.session.get("wcim_anchors", [])
-    extras = request.session.get("wcim_extras", [])
-
-    if not anchors:
+    """Every recipe for the selection, in the three groups."""
+    from hub import fridge as F
+    pick = F.Pick(request.GET)
+    if not pick.main:
         return redirect("wcim_landing")
-
-    result = run_match(
-        request.user,
-        anchor_slugs=anchors,
-        extra_ingredient_ids=extras,
-    )
-    matched = result["matched_recipes"]
-
-    # Pre-compute display values + truncate the missing-list so cards stay tidy
-    MISSING_VISIBLE = 4
-    SUBSTITUTE_VISIBLE = 2
-    for r in matched:
-        r["score_pct"] = int(round(r["score"] * 100))
-        r["missing_short"] = r["missing"][:MISSING_VISIBLE]
-        r["missing_more"] = max(0, len(r["missing"]) - MISSING_VISIBLE)
-        r["substitute_short"] = r["have_substitute"][:SUBSTITUTE_VISIBLE]
-        r["substitute_more"] = max(0, len(r["have_substitute"]) - SUBSTITUTE_VISIBLE)
-
-    # Group by tier (preserves the score-desc order from run_match)
-    tier_groups = {"make_now": [], "almost_there": [], "worth_shopping": []}
-    for r in matched:
-        if r["tier"] in tier_groups:
-            tier_groups[r["tier"]].append(r)
-
-    # Display labels for the header
-    anchor_labels = [
-        a["label"] for a in ANCHOR_DEFINITIONS if a["slug"] in anchors
-    ]
-    extra_names = list(
-        Ingredient.objects.filter(ingredient_id__in=extras)
-        .values_list("name", flat=True)
-    )
-
-    context = {
-        "anchor_labels": anchor_labels,
-        "extra_names": extra_names,
-        "total_filtered": result["total_filtered"],
-        "total_matched": len(matched),
-        "tier_groups": tier_groups,
-    }
-    return render(request, "wcim_results.html", context)
+    res = F.results(request.user, pick)
+    groups = _wcim_dress(res)
+    _wcim_remember(request, pick)
+    return render(request, "wcim_results.html", {
+        "pick": pick, "groups": groups, "q": pick.query(), "words": _wcim_words(pick),
+        "total": sum(g["n"] for g in groups)})
 
 
 def wcim_recipe_quick_view(request, recipe_id):

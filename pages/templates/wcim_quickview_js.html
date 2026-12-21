@@ -1,0 +1,16 @@
+<script>
+  $(document).ready(function () {
+    $(document).on('click', '.recipe-quick-view-link', function (e) {
+      e.preventDefault();
+      var recipeId = $(this).data('recipe-id');
+      var $content = $('#recipeQuickViewContent');
+      $content.html('<div class="modal-body text-center p-5 text-muted"><i class="fas fa-spinner fa-spin fa-2x"></i></div>');
+      $('#recipeQuickViewModal').modal('show');
+      $.get('/recipes/wcim/recipe/' + recipeId + '/quick-view/', function (html) {
+        $content.html(html);
+      }).fail(function () {
+        $content.html('<div class="modal-body text-center p-5 text-danger">Couldn\'t load the recipe. Please try again.</div>');
+      });
+    });
+  });
+</script>

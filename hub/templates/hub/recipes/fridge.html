@@ -1,56 +1,108 @@
 {% extends 'hub/_phone_base.html' %}
-{# RB03, 21 Dec 2026 - Recipes: What can I make?, from what you have (Demetri: "The what can I make part is a bit confusing"). Nothing until you add something; only recipes using what you added; Chicken, Pork... ask "any" or a cut; the kind of dish is an optional filter under the results. #}
+{# RB05, 21 Dec 2026 - Recipes: What can I make?, in three guided steps (design canvas, page "What can I make?"; Demetri: "Looks perfect"). 1 the main thing, 2 which cut (meat and fish), 3 what else - then the recipes in three groups by what is missing. The selection is in the address. #}
 {% block title %}What can I make? - Recipes{% endblock %}
+{% block lead %}{% if step == 2 %}<a class="p-iconbtn bare" href="?main={{ pick.main }}&amp;step=1" aria-label="Back to step 1">{% elif step == 3 %}<a class="p-iconbtn bare" href="{{ change }}" aria-label="Back">{% elif step == 'r' %}<a class="p-iconbtn bare" href="{{ back }}" aria-label="Back to step 3">{% else %}<a class="p-iconbtn bare" href="{% url 'hub:recipes' %}" aria-label="Back to Recipes">{% endif %}<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='back' %}</svg></a>{% endblock %}
 {% block right %}<a class="p-iconbtn" href="{% url 'hub:recipe_pantry' %}" aria-label="My pantry"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='fridge' %}</svg></a>{% endblock %}
-{% block heading %}What can I make?{% endblock %}
-{% block sub %}Add what you have{% endblock %}
+{% block heading %}{% if step == 2 %}Which {{ noun }}?{% elif step == 3 %}What else do you have?{% elif step == 'r' %}You can make{% else %}What can I make?{% endif %}{% endblock %}
+{% block sub %}{% if step == 2 %}Tick what you have{% elif step == 3 %}Optional &ndash; tick what&rsquo;s in the kitchen{% elif step == 'r' %}From {{ words }}{% else %}Three quick questions{% endif %}{% endblock %}
 {% block style %}{% include 'hub/recipes/_style.html' %}
-.quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.quick a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1.5px dashed var(--acc); color: var(--acc); font: 600 13.5px Inter, system-ui, sans-serif; text-decoration: none; background: #fff; }
-.quick a[aria-current="true"] { border-style: solid; background: var(--acc-soft); }
-.pickbox { border: 2px solid var(--acc); border-radius: 14px; padding: 12px 14px; background: #fff; }
-.pickbox form { margin: 0; }
-.pickrow { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; padding: 0 4px; border: 0; border-bottom: 1px solid var(--line); background: none; font: 500 15px Inter, system-ui, sans-serif; color: var(--ink); text-align: left; }
-.pickrow.any { font-weight: 700; color: var(--acc); }
-.dishes { margin-top: 4px; }
-.dishes .chips a { min-height: 30px; font-size: 12.5px; }
+.steps { display: flex; gap: 6px; }
+.steps span { flex: 1; height: 5px; border-radius: 999px; background: var(--line); }
+.steps span.on { background: var(--acc); }
+.stepn { margin: 2px 2px 0; font-size: 12.5px; font-weight: 600; color: var(--soft); }
+.q { margin: 2px 2px 0; font-size: 21px; line-height: 27px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tile { min-height: 72px; border: 1px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink); font: 600 16px Inter, system-ui, sans-serif; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 10px 14px; text-align: left; text-decoration: none; }
+.tile small { display: block; font-size: 12px; color: var(--soft); font-weight: 500; }
+.tile.on { border: 2px solid var(--acc); padding: 9px 13px; background: var(--acc-soft); }
+.tile.wide { grid-column: 1 / -1; min-height: 60px; }
+.lastlink { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; color: var(--acc); font-weight: 600; font-size: 14.5px; text-decoration: none; }
+.ticks .item { cursor: pointer; }
+.ticks .item.any .nm { font-weight: 700; color: var(--acc); }
+.ticks .item input:checked ~ .nm { color: var(--ink); text-decoration: none; font-weight: 600; }
+.or { margin: 10px 2px 2px; font-size: 12.5px; font-weight: 700; color: var(--soft); text-transform: uppercase; letter-spacing: .04em; }
+.summ { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.summ span { flex: 1; font-size: 14px; line-height: 19px; }
+.summ span em { font-style: normal; color: var(--soft); }
+.summ a { font-size: 14px; font-weight: 600; color: var(--acc); text-decoration: none; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill { position: relative; display: inline-flex; align-items: center; gap: 5px; min-height: 38px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer; }
+.pill input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.pill small { color: var(--soft); font-weight: 500; }
+.pill:has(input:checked) { background: var(--acc); border-color: var(--acc); color: #fff; }
+.pill:has(input:checked) small { color: #fff; }
+.pill:has(input:focus-visible) { outline: 3px solid var(--acc); outline-offset: 2px; }
+.dock { position: sticky; bottom: 76px; padding-top: 4px; }
+.grp { display: flex; align-items: baseline; justify-content: space-between; margin: 6px 2px 0; }
+.grp h2 { margin: 0; font-size: 17px; }
+.grp.now h2 { color: var(--green); }
+.grp.almost h2 { color: var(--amber); }
+.grp span { font-size: 12.5px; color: var(--soft); font-weight: 600; }
+.swap { color: var(--acc) !important; }
+.have { color: var(--green) !important; }
 {% endblock %}
 {% block main %}
-<div class="p-card">
-  <p style="margin: 0 0 8px; font-size: 14px; font-weight: 600">I have</p>
-  {% if anything %}<div class="havechips" style="margin-bottom: 8px">
-    {% for g, n in anys %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="remove_any"><input type="hidden" name="group" value="{{ g }}">{% if a %}<input type="hidden" name="a" value="{{ a }}">{% endif %}<button type="submit" aria-label="Take any {{ n|lower }} off">Any {{ n|lower }} <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">{% include 'hub/_icon.html' with name='x' %}</svg></button></form>{% endfor %}
-    {% for i in have %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="remove"><input type="hidden" name="id" value="{{ i.ingredient_id }}">{% if a %}<input type="hidden" name="a" value="{{ a }}">{% endif %}<button type="submit" aria-label="Take {{ i.name }} off">{{ i.name }} <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">{% include 'hub/_icon.html' with name='x' %}</svg></button></form>{% endfor %}
-    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="clear"><button type="submit" style="background: none; color: var(--soft); padding: 0 6px">Clear</button></form>
-  </div>{% endif %}
-  {% include 'hub/recipes/_ingfind.html' with placeholder='Type anything, e.g. lemons, feta' %}
-  <div class="quick" aria-label="Quick add">{% for k, n in groups %}<a href="?pick={{ k }}{% if a %}&amp;a={{ a }}{% endif %}"{% if pick == k %} aria-current="true"{% endif %}>+ {{ n }}</a>{% endfor %}</div>
-</div>
-{% if pick %}
-<div class="pickbox" id="pick">
-  <p style="margin: 0 0 4px; font-size: 14px; font-weight: 600">Which {{ pick_label|lower }}?</p>
-  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="add_any"><input type="hidden" name="group" value="{{ pick }}">{% if a %}<input type="hidden" name="a" value="{{ a }}">{% endif %}<button type="submit" class="pickrow any">Any {{ pick_label|lower }}<span class="p-sub" style="font-weight: 400">every cut counts</span></button></form>
-  {% for c in cuts %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="add"><input type="hidden" name="id" value="{{ c.ingredient_id }}">{% if a %}<input type="hidden" name="a" value="{{ a }}">{% endif %}<button type="submit" class="pickrow">{{ c.name }}<span class="p-sub">{{ c.n }} recipe{{ c.n|pluralize }}</span></button></form>{% endfor %}
-  <p class="note" style="margin: 8px 0 0">A cut counts fully; recipes with another {{ pick_label|lower }} cut show it as a swap.</p>
-  <a class="p-link" href="?{% if a %}a={{ a }}{% endif %}">Close</a>
-</div>
-{% endif %}
-{% if anything %}
-{% if rows %}
-<h2 class="p-h2">{{ rows|length }} recipe{{ rows|length|pluralize }} &middot; best first</h2>
-<div class="p-card list">{% for x in rows %}<a class="p-row" href="{% url 'hub:recipe' x.r.recipe_id %}">
-  <span class="ringp" style="background: conic-gradient(var(--acc) 0 {{ x.pct }}%, var(--line) {{ x.pct }}% 100%)" aria-hidden="true"><span>{{ x.pct }}%</span></span>
-  <span class="p-txt"><span class="p-name">{{ x.r.recipe_name }}</span><span class="p-sub">{% if x.time %}{{ x.time }} &middot; {% endif %}serves {{ x.r.servings }}</span>{% for s in x.swaps %}<span class="p-sub" style="color: var(--acc)">Swap: {{ s }}</span>{% endfor %}<span class="p-sub" style="color: {% if x.pct >= 100 %}var(--green){% else %}var(--amber){% endif %}">{{ x.miss }}</span></span>
+{% if step == 1 %}
+<div><div class="steps"><span class="on"></span><span></span><span></span></div><p class="stepn">Step 1 of 3</p></div>
+<h2 class="q">What&rsquo;s the main thing?</h2>
+<div class="tiles">{% for m in mains %}<a class="tile{% if m.key == chosen %} on{% endif %}{% if m.key == 'anything' %} wide{% endif %}" href="?main={{ m.key }}{% if m.key == 'vegetarian' or m.key == 'dessert' or m.key == 'anything' %}&amp;step=3{% endif %}">{{ m.label }}<small>{{ m.sub }}</small></a>{% endfor %}</div>
+{% if last %}<a class="lastlink" href="?{{ last.q }}&amp;step=r"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='clock' %}</svg> Last time: {{ last.words }}</a>{% endif %}
+
+{% elif step == 2 %}
+<div><div class="steps"><span class="on"></span><span class="on"></span><span></span></div><p class="stepn">Step 2 of 3</p></div>
+<form method="get" class="ticks" id="cutf">
+  <input type="hidden" name="main" value="{{ pick.main }}"><input type="hidden" name="step" value="3">
+  {% for x in pick.extras %}<input type="hidden" name="x" value="{{ x }}">{% endfor %}
+  <div class="p-card"><label class="item any"><input type="checkbox" name="any" value="1"{% if pick.any %} checked{% endif %} data-any><span class="box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='check' %}</svg></span><span class="nm">Any {{ noun }} <small style="color: var(--soft); font-weight: 400">&ndash; every cut counts</small></span><span class="qt">{{ total }}</span></label></div>
+  {% if cuts %}<p class="or">Or the cuts you have</p>
+  <div class="p-card">{% for c in cuts %}<label class="item"><input type="checkbox" name="c" value="{{ c.ingredient_id }}"{% if c.ingredient_id in pick.cuts %} checked{% endif %} data-cut><span class="box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='check' %}</svg></span><span class="nm">{{ c.name }}</span><span class="qt">{{ c.n }} recipe{{ c.n|pluralize }}</span></label>{% endfor %}</div>{% endif %}
+  <p class="note">A recipe with a cut you didn&rsquo;t tick still shows, as a swap. Nothing ticked counts as any {{ noun }}.</p>
+  <div class="dock"><button type="submit" class="p-btn">Next</button></div>
+</form>
+<script>(function () { var a = document.querySelector('[data-any]'), cs = document.querySelectorAll('[data-cut]');
+  a.addEventListener('change', function () { if (a.checked) cs.forEach(function (c) { c.checked = false; }); });
+  cs.forEach(function (c) { c.addEventListener('change', function () { if (c.checked) a.checked = false; }); }); })();</script>
+
+{% elif step == 3 %}
+<div><div class="steps"><span class="on"></span><span class="on"></span><span class="on"></span></div><p class="stepn">Step 3 of 3</p></div>
+<div class="summ"><span><em>You have </em><strong>{{ mine }}</strong></span><a href="{{ change }}">Change</a></div>
+<form method="get" id="xf">
+  <input type="hidden" name="main" value="{{ pick.main }}"><input type="hidden" name="step" value="r">
+  {% if pick.any %}<input type="hidden" name="any" value="1">{% endif %}{% for c in pick.cuts %}<input type="hidden" name="c" value="{{ c }}">{% endfor %}
+  {% if offered or added %}<p class="or" style="margin-top: 4px">Often used with {{ pick.label|lower }}</p>
+  <div class="pills">{% for i in added %}<label class="pill"><input type="checkbox" name="x" value="{{ i.ingredient_id }}" checked>{{ i.name }}</label>{% endfor %}{% for i in offered %}<label class="pill"><input type="checkbox" name="x" value="{{ i.ingredient_id }}"{% if i.ingredient_id in have %} checked{% endif %}>{{ i.name }} <small>&middot; {{ i.n }}</small></label>{% endfor %}</div>{% endif %}
+</form>
+<form class="ingfind" data-xfind onsubmit="return false">
+  <label class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">{% include 'hub/_icon.html' with name='search' %}</svg><input type="search" placeholder="Something else? e.g. feta" aria-label="Something else? e.g. feta" autocomplete="off" data-q></label>
+  <div class="sugg" data-list role="listbox"></div>
+</form>
+<p class="note">Your {{ staples }} pantry staple{{ staples|pluralize }} (oil, salt, flour&hellip;) count as there. <a href="{% url 'hub:recipe_pantry' %}" style="color: var(--acc); font-weight: 600">My pantry</a></p>
+<div class="dock"><button type="submit" form="xf" class="p-btn">Show recipes</button></div>
+<script>(function () {
+  var xf = document.getElementById('xf'), f = document.querySelector('[data-xfind]'), q = f.querySelector('[data-q]'), list = f.querySelector('[data-list]'), t;
+  q.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () {
+    var v = q.value.trim(); if (v.length < 2) { list.innerHTML = ''; return; }
+    fetch('{% url "hub:recipe_ingredients" %}?q=' + encodeURIComponent(v), {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+      list.innerHTML = '';
+      j.items.forEach(function (it) { var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'option'); b.textContent = it.name;
+        b.addEventListener('click', function () { var p = new URLSearchParams(new FormData(xf)); p.set('step', '3'); p.append('x', it.id); location.search = p.toString(); });
+        list.appendChild(b); });
+      if (!j.items.length) { list.innerHTML = '<p class="p-sub" style="margin: 6px 4px">No ingredient by that name.</p>'; }
+    });
+  }, 250); });
+})();</script>
+
+{% else %}
+<div class="summ"><span><em>You have </em><strong>{{ mine }}{% if extras %} &middot; {% for i in extras %}{{ i.name|lower }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</strong></span><a href="{{ back }}">Change</a></div>
+{% if not total %}<div class="p-card">No recipe uses this yet &ndash; untick a cut, try any {{ pick.label|lower }}, or pick another main thing.</div>{% endif %}
+{% for g in groups %}{% if g.n %}
+<div class="grp {{ g.key }}"><h2>{{ g.title }}</h2><span>{{ g.n }} recipe{{ g.n|pluralize }}{% if g.sub %} &middot; {{ g.sub }}{% endif %}</span></div>
+<div class="p-card list">{% for x in g.rows %}<a class="p-row" href="{% url 'hub:recipe' x.r.recipe_id %}">
+  <span class="p-txt"><span class="p-name">{{ x.r.recipe_name }}</span><span class="p-sub">{% if x.time %}{{ x.time }} &middot; {% endif %}serves {{ x.r.servings }}</span>{% if x.swap %}<span class="p-sub swap">Swap: {{ x.swap }}</span>{% endif %}<span class="p-sub{% if g.key == 'now' %} have{% endif %}">{{ x.miss }}</span></span>
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A3A9B1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='chev' %}</svg>
 </a>{% endfor %}</div>
-{% else %}
-<div class="p-card">No recipe uses enough of what you have yet &ndash; add a few more things, or try &ldquo;Any&rdquo; instead of a cut.</div>
+{% endif %}{% endfor %}
+<p class="note">Pantry staples count as there and are never listed as missing. <a href="?" style="color: var(--acc); font-weight: 600">Start again</a></p>
 {% endif %}
-<div class="dishes"><p class="p-sub" style="margin: 6px 2px 4px">Kind of dish (optional)</p>
-<nav class="chips" aria-label="Kind of dish"><a href="?"{% if not a %} aria-current="true"{% endif %}>Any dish</a>{% for k, n in dishes %}<a href="?a={{ k }}"{% if a == k %} aria-current="true"{% endif %}>{{ n }}</a>{% endfor %}</nav></div>
-{% else %}
-<div class="p-card"><p style="margin: 0; font-size: 15px; line-height: 21px">Tell it what you have &ndash; the main things, like chicken, lemons or rice &ndash; and it shows the recipes that use them, best first.</p></div>
-{% endif %}
-<p class="note">Your {{ staples }} pantry staple{{ staples|pluralize }} (oil, salt, flour&hellip;) count as there, to fill in the rest of a recipe. <a href="{% url 'hub:recipe_pantry' %}" style="color: var(--acc); font-weight: 600">My pantry</a></p>
 {% endblock %}
 {% block tabs %}{% include 'hub/recipes/_tabs.html' %}{% endblock %}

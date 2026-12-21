@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{# RB05, 21 Dec 2026 - What Can I Make?, step 2 of 3: which cut (meat and fish only). Any, or tick the cuts you have. #}
+{% block content %}
+<div class="container my-4">
+
+  <!-- Header -->
+  <h2 class="page-title-h2">{{ title }}</h2>
+  <div class="page-action-buttons">
+    <a aria-label="Back to What Can I Make?" href="{% url 'wcim_landing' %}?main={{ pick.main }}&amp;step=1" class="btn action-back">
+      <i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
+  </div>
+  <p class="page-note">Tick the cuts you have &ndash; or any {{ noun }}.</p>
+
+  {% include "wcim_steps.html" %}
+
+  <form method="get" action="{% url 'wcim_extras' %}" id="cutForm">
+    <input type="hidden" name="main" value="{{ pick.main }}">
+    <input type="hidden" name="cut" value="1">
+    <div class="alv-card mb-3">
+      <div class="alv-card-head">
+        <i class="fas fa-check-square"></i>
+        <span class="alv-card-title">Which {{ noun }}?</span>
+      </div>
+      <div class="alv-card-body">
+        <label class="cut-row cut-any">
+          <input type="checkbox" name="any" value="1" {% if pick.any %}checked{% endif %} data-any>
+          <span><strong>Any {{ noun }}</strong> &ndash; every cut counts &middot; {{ total }} recipe{{ total|pluralize }}</span>
+        </label>
+        <p class="cut-or">Or the cuts you have</p>
+        <div class="cut-grid">
+          {% for c in cuts %}
+            <label class="cut-row">
+              <input type="checkbox" name="c" value="{{ c.ingredient_id }}" {% if c.ingredient_id in pick.cuts %}checked{% endif %} data-cut>
+              <span>{{ c.name }} <span class="cut-n">&middot; {{ c.n }} recipe{{ c.n|pluralize }}</span></span>
+            </label>
+          {% endfor %}
+        </div>
+        <p class="page-note mb-0 mt-3">A recipe that uses a cut you didn&rsquo;t tick still shows, marked as a swap. Nothing ticked counts as any {{ noun }}.</p>
+      </div>
+    </div>
+    <div class="wcim-actions">
+      <span></span>
+      <button type="submit" class="btn action-primary">Continue <i class="fas fa-arrow-right"></i></button>
+    </div>
+  </form>
+</div>
+
+<style>
+  .cut-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; margin: 0; border: 1px solid var(--alv-line); border-radius: var(--alv-radius-sm); background: var(--alv-surface); cursor: pointer; }
+  .cut-row input { width: 18px; height: 18px; accent-color: var(--alv-accent); flex: none; }
+  .cut-row:has(input:checked) { border-color: var(--alv-accent); background: var(--alv-accent-soft); }
+  .cut-any { border-width: 2px; }
+  .cut-or { margin: 16px 0 8px; font-size: 0.85rem; font-weight: 600; color: var(--alv-ink-soft); text-transform: uppercase; letter-spacing: .04em; }
+  .cut-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+  .cut-n { color: var(--alv-ink-soft); font-size: 0.88rem; }
+  .wcim-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+</style>
+<script>
+  (function () {
+    var any = document.querySelector('[data-any]'), cuts = document.querySelectorAll('[data-cut]');
+    any.addEventListener('change', function () { if (any.checked) cuts.forEach(function (c) { c.checked = false; }); });
+    cuts.forEach(function (c) { c.addEventListener('change', function () { if (c.checked) any.checked = false; }); });
+  })();
+</script>
+{% endblock %}

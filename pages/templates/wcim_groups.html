@@ -1,0 +1,22 @@
+{# RB05, 21 Dec 2026 - the recipes in three groups, by what is missing. Beside step 3 (a few each, "See all") and on the results page (every one). Pantry staples count as there and are never listed as missing. #}
+<div class="wcim-groups" data-wcim-groups>
+  {% if not total %}
+    <div class="wcim-empty">No recipe uses this yet &ndash; tick fewer cuts, try any {{ pick.label|lower }}, or go back and pick another main thing.</div>
+  {% endif %}
+  {% for g in groups %}{% if g.n %}
+    <section id="{{ g.key }}" class="wcim-group wcim-{{ g.tone }}">
+      <h3 class="wcim-group-head"><span>{{ g.title }}</span><span class="wcim-group-sub">{{ g.n }} &middot; {{ g.sub }}</span></h3>
+      <ul class="wcim-list">
+        {% for x in g.rows %}
+          <li>
+            <a href="#" class="recipe-quick-view-link wcim-name" data-recipe-id="{{ x.recipe.recipe_id }}">{{ x.recipe.recipe_name }}</a>
+            <span class="wcim-meta">{% if x.time %}{{ x.time }} &middot; {% endif %}serves {{ x.recipe.servings }}</span>
+            {% if x.swap %}<span class="wcim-swap"><i class="fas fa-exchange-alt" aria-hidden="true"></i> Swap: {{ x.swap }}</span>{% endif %}
+            <span class="wcim-miss">{{ x.miss }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+      {% if g.more > 0 %}<a class="wcim-more" href="{% url 'wcim_results' %}?{{ q }}#{{ g.key }}">See all {{ g.n }} &rarr;</a>{% endif %}
+    </section>
+  {% endif %}{% endfor %}
+</div>

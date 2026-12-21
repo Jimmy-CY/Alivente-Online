@@ -2,8 +2,8 @@
 
 What can I make?, from what you have (Demetri: "The what can I make part is
 a bit confusing ... like if i choose boneless, skinless thighs instead of
-chicken in general??"): nothing until something is added; only recipes
-using what was added; "Any chicken" or a cut, the other cuts as a swap.
+chicken in general??"). RB05 replaced these screens with the guided steps
+(test_rb05_wcim.py); what is left here is the grouping by word.
 
     python test_rb03_fridge.py
 """
@@ -42,41 +42,6 @@ class Fridge(TestCase):
         R('Lemon chicken thighs', self.thighs, self.lemon)
         R('Chicken breast salad', self.breast, self.lemon)
         R('Shortbread', self.flour, self.butter)
-
-    def _post(self, **kw):
-        return self.client.post('/app/recipes/fridge/', kw)
-
-    def test_nothing_until_something_is_added(self):
-        r = self.client.get('/app/recipes/fridge/')
-        self.assertContains(r, 'Tell it what you have')
-        self.assertNotContains(r, 'Shortbread')
-
-    def test_a_cut_counts_fully_and_other_cuts_as_a_swap(self):
-        self._post(action='add', id=self.thighs.ingredient_id)
-        r = self.client.get('/app/recipes/fridge/')
-        html = r.content.decode()
-        self.assertIn('Lemon chicken thighs', html)
-        self.assertIn('Chicken breast salad', html)
-        self.assertLess(html.index('Lemon chicken thighs'), html.index('Chicken breast salad'))
-        self.assertContains(r, 'Swap: Chicken breasts \u2013 you have chicken thighs, boneless skinless')
-        self.assertNotContains(r, 'Shortbread')            # uses nothing you added
-
-    def test_any_chicken_counts_every_cut(self):
-        self._post(action='add_any', group='chicken')
-        rows = F.match(self.u, [], ['chicken'])
-        self.assertEqual({x['recipe'].recipe_name: x['pct'] for x in rows},
-                         {'Lemon chicken thighs': 100, 'Chicken breast salad': 100})
-        r = self.client.get('/app/recipes/fridge/')
-        self.assertContains(r, 'Any chicken')
-        self.assertNotContains(r, 'Swap:')
-
-    def test_the_chooser(self):
-        r = self.client.get('/app/recipes/fridge/?pick=chicken')
-        self.assertContains(r, 'Which chicken?')
-        self.assertContains(r, 'Any chicken')
-        self.assertContains(r, 'Chicken thighs, boneless skinless')
-        self.assertContains(r, 'Chicken breasts')
-        self.assertNotContains(r, '>Lemons<')
 
     def test_groups_by_word(self):
         self.assertTrue(F.in_group('Pork belly', 'pork'))

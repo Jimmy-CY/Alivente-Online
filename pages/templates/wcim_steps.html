@@ -1,0 +1,14 @@
+{# RB05, 21 Dec 2026 - the three steps of What Can I Make?, shown on each of them. #}
+<ol class="wcim-steps" aria-label="Steps">
+  <li class="{% if steps == 1 %}now{% elif steps > 1 %}done{% endif %}"><span class="wcim-step-n">1</span> What&rsquo;s the main thing?</li>
+  <li class="{% if steps == 2 %}now{% elif steps > 2 %}done{% endif %}"><span class="wcim-step-n">2</span> Which cut?</li>
+  <li class="{% if steps == 3 %}now{% endif %}"><span class="wcim-step-n">3</span> What else do you have?</li>
+</ol>
+<style>
+  .wcim-steps { display: flex; gap: 8px; list-style: none; padding: 0; margin: 0 0 16px; flex-wrap: wrap; }
+  .wcim-steps li { flex: 1 1 0; min-width: 180px; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: var(--alv-radius); border: 1px solid var(--alv-line); background: var(--alv-surface); color: var(--alv-ink-soft); font-size: 0.92rem; }
+  .wcim-steps li.now { border-color: var(--alv-accent); background: var(--alv-accent-soft); color: var(--alv-accent-ink); font-weight: 600; }
+  .wcim-steps li.done { color: var(--alv-ink); }
+  .wcim-step-n { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid currentColor; font-size: 0.8rem; font-weight: 700; flex: none; }
+  .wcim-steps li.now .wcim-step-n { background: var(--alv-accent); border-color: var(--alv-accent); color: var(--alv-on-accent); }
+</style>

@@ -59,63 +59,64 @@ def ingredients(request):
 
 
 # ---- What can I make? ------------------------------------------------------------
-# RB03 - rebuilt from what you have (hub/fridge.py has the why).
-FRIDGE_ANY = 'hub_fridge_any'          # session: quick groups added as "any" (e.g. any chicken)
+# RB05, 21 Dec 2026 - three guided steps, the same as the computer (design
+# canvas, page "What can I make?"; Demetri: "Looks perfect"). The engine is
+# hub/fridge.py (Pick, mains, cuts, extras_for, results); the selection
+# travels in the address, so Back and refresh keep it.
+#   ?                      step 1 - the main thing
+#   ?main=chicken          step 2 - which chicken (meat and fish only)
+#   ?main=...&step=3       step 3 - what else do you have
+#   ?main=...&step=r       the recipes, in three groups
+FRIDGE_LAST = 'wcim_last'             # session: the last selection, for "Last time" - shared with the computer
 
 
-def _have(request):
-    ids = [i for i in request.session.get(FRIDGE, []) if isinstance(i, int)]
-    return list(Ingredient.objects.filter(ingredient_id__in=ids).order_by('name'))
+def _dress(res):
+    out = []
+    for key, title, sub in (('now', 'Make it now', ''), ('almost', 'Almost there', 'missing 1\u20132'),
+                            ('shop', 'Worth a shop', 'missing 3 or more')):
+        rows = []
+        for x in res[key][:40]:
+            r, miss = x['recipe'], x['missing']
+            rows.append({'r': r, 'time': hm(minutes(r)), 'swap': x['swaps'][0] if x['swaps'] else '',
+                         'miss': ('You have everything' if not miss else
+                                  'Missing: ' + ', '.join(m.lower() for m in miss[:3])
+                                  + (' +%d more' % (len(miss) - 3) if len(miss) > 3 else ''))})
+        out.append({'key': key, 'title': title, 'sub': sub, 'n': len(res[key]), 'rows': rows})
+    return out
 
 
 @login_required
 @permission_required(VIEW, raise_exception=True)
 def fridge(request):
-    from pages.services import wcim
     from . import fridge as F
-    if request.method == 'POST':
-        ids = [i.ingredient_id for i in _have(request)]
-        anys = [g for g in request.session.get(FRIDGE_ANY, []) if g in F.GROUP_LABEL]
-        act = request.POST.get('action')
-        try:
-            iid = int(request.POST.get('id') or 0)
-        except ValueError:
-            iid = 0
-        g = request.POST.get('group') or ''
-        if act == 'add' and iid and Ingredient.objects.filter(ingredient_id=iid).exists() and iid not in ids:
-            ids.append(iid)
-        elif act == 'remove' and iid in ids:
-            ids.remove(iid)
-        elif act == 'add_any' and g in F.GROUP_LABEL and g not in anys:
-            anys.append(g)
-        elif act == 'remove_any' and g in anys:
-            anys.remove(g)
-        elif act == 'clear':
-            ids, anys = [], []
-        request.session[FRIDGE] = ids[:40]
-        request.session[FRIDGE_ANY] = anys
-        q = '?a=' + request.POST.get('a') if request.POST.get('a') else ''
-        return redirect(request.path + q)
-    have = _have(request)
-    anys = [g for g in request.session.get(FRIDGE_ANY, []) if g in F.GROUP_LABEL]
-    # The meat comes from what you have now; the dish filter keeps only what it cannot say.
-    dishes = [(a['slug'], a['label']) for a in wcim.ANCHOR_DEFINITIONS if a['slug'] in ('vegetarian', 'dessert')]
-    a = request.GET.get('a') or ''
-    a = a if a in dict(dishes) else ''
-    pick = request.GET.get('pick') or ''
-    pick = pick if pick in F.GROUP_LABEL else ''
-    rows = []
-    for m in F.match(request.user, [i.ingredient_id for i in have], anys, a)[:40]:
-        r, miss = m['recipe'], m['missing']
-        rows.append({'r': r, 'pct': m['pct'], 'time': hm(minutes(r)),
-                     'miss': ('You have everything' if not miss else
-                              'Missing: ' + ', '.join(miss[:3]) + (' +%d more' % (len(miss) - 3) if len(miss) > 3 else '')),
-                     'swaps': m['swaps'][:2]})
+    pick = F.Pick(request.GET)
+    step = request.GET.get('step') or ''
+    staples = PantryStaple.objects.filter(user=request.user).count()
+    if not pick.main or step == '1':
+        return render(request, 'hub/recipes/fridge.html', _ctx(
+            step=1, mains=F.mains(), chosen=pick.main, last=request.session.get(FRIDGE_LAST), tab='fridge'))
+    if pick.is_group and step not in ('3', 'r'):
+        return render(request, 'hub/recipes/fridge.html', _ctx(
+            step=2, pick=pick, noun=pick.label.lower(), cuts=F.cuts(pick.main),
+            total=F.main_counts().get(pick.main, 0), tab='fridge'))
+    if pick.is_group and not pick.cuts:
+        pick.any = True                     # Next with nothing ticked = any
+    change = '?' + pick.query() if pick.is_group else '?' + pick.query(step='1')
+    extras = Ingredient.objects.filter(ingredient_id__in=pick.extras).order_by('name')
+    words = ', '.join([pick.words()] + [i.name.lower() for i in extras])
+    if step == 'r':
+        res = F.results(request.user, pick)
+        groups = _dress(res)
+        request.session[FRIDGE_LAST] = {'q': pick.query(), 'words': words}
+        return render(request, 'hub/recipes/fridge.html', _ctx(
+            step='r', pick=pick, groups=groups, total=sum(g['n'] for g in groups), words=words,
+            mine=pick.words(), extras=extras, back='?' + pick.query(step='3'), staples=staples, tab='fridge'))
+    offered = F.extras_for(pick, request.user, n=14)
+    shown = {i.ingredient_id for i in offered}
     return render(request, 'hub/recipes/fridge.html', _ctx(
-        have=have, anys=[(g, F.GROUP_LABEL[g]) for g in anys], groups=[(k, n) for k, n, _ in F.GROUPS],
-        pick=pick, pick_label=F.GROUP_LABEL.get(pick, ''), cuts=F.cuts(pick) if pick else [],
-        dishes=dishes, a=a, rows=rows, anything=bool(have or anys),
-        staples=PantryStaple.objects.filter(user=request.user).count(), tab='fridge'))
+        step=3, pick=pick, offered=offered, have=set(pick.extras),
+        added=[i for i in extras if i.ingredient_id not in shown], mine=pick.words(),
+        change=change, staples=staples, tab='fridge'))
 
 
 # ---- the pantry ------------------------------------------------------------------

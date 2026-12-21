@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{# RB05, 21 Dec 2026 - What Can I Make?, step 1 of 3: the main thing, one choice (design canvas, page "What can I make?"). #}
 {% block content %}
 <div class="container my-4">
 
@@ -8,26 +9,26 @@
     <a aria-label="Back to Recipe Management" href="{% url 'recipe_management' %}" class="btn action-back">
       <i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
   </div>
-  <p class="page-note">Pick what you're in the mood for. You can select more than one.</p>
+  <p class="page-note">Pick the main thing you want to cook with. One choice.</p>
+
+  {% include "wcim_steps.html" %}
 
   <form method="post">
     {% csrf_token %}
 
-    <!-- Anchor picker -->
     <div class="alv-card mb-3">
       <div class="alv-card-head">
         <i class="fas fa-bullseye"></i>
-        <span class="alv-card-title">Pick your anchor(s)</span>
+        <span class="alv-card-title">What&rsquo;s the main thing?</span>
       </div>
       <div class="alv-card-body">
-        <div class="anchor-grid">
-          {% for anchor in anchors %}
-            <label class="anchor-btn {% if anchor.slug in selected_anchors %}selected{% endif %}"
-                   data-slug="{{ anchor.slug }}">
-              <input type="checkbox" name="anchors" value="{{ anchor.slug }}"
-                     {% if anchor.slug in selected_anchors %}checked{% endif %}>
-              <i class="fas {{ anchor.icon }}"></i>
-              <span>{{ anchor.label }}</span>
+        <div class="anchor-grid" role="radiogroup" aria-label="The main thing">
+          {% for m in mains %}
+            <label class="anchor-btn {% if m.key == chosen %}selected{% endif %}" data-slug="{{ m.key }}">
+              <input type="radio" name="main" value="{{ m.key }}" {% if m.key == chosen %}checked{% endif %} required>
+              <i class="fas {{ m.icon }}" aria-hidden="true"></i>
+              <span class="anchor-label">{{ m.label }}</span>
+              <span class="anchor-sub">{{ m.sub }}</span>
             </label>
           {% endfor %}
         </div>
@@ -36,146 +37,37 @@
 
     <!-- Actions -->
     <div class="wcim-actions">
-      <a href="{% url 'pantry_staples_management' %}" class="text-muted small wcim-staples-link">
-        <i class="fas fa-cog"></i> Manage your pantry staples
-      </a>
-      <div class="wcim-actions-buttons">
-        <button type="submit" name="action" value="skip" class="btn action-secondary">
-          Skip extras &mdash; show me everything
-        </button>
-        <button type="submit" name="action" value="continue" class="btn action-primary">
-          Continue <i class="fas fa-arrow-right"></i>
-        </button>
+      <div class="wcim-actions-links">
+        <a href="{% url 'pantry_staples_management' %}" class="wcim-staples-link"><i class="fas fa-cog"></i> Manage your pantry staples</a>
+        {% if last %}<a href="{% url 'wcim_extras' %}?{{ last.q }}" class="wcim-last-link"><i class="fas fa-history"></i> Last time: {{ last.words }}</a>{% endif %}
       </div>
+      <button type="submit" class="btn action-primary">Continue <i class="fas fa-arrow-right"></i></button>
     </div>
 
   </form>
 </div>
 
-<style>    /* B-3, 6 Oct 2026 - 3 literal(s) on this page became a var(), and this
-       round is TIER C: these are real colour changes, not
-       nudges. Bootstrap green and red become the house good and
-       bad. Demetri looked at both widths before it ran.
-       EVERY ONE OF THEM READS BETTER. The green was the worst
-       colour left in the tree - 3.13:1 as text on paper, under
-       the 4.5 AA wants - and goes to 5.12. The red goes 4.53 to
-       6.54. Nothing in this round loses contrast.
-       THE HOVERS MOVED WITH THEM, to the -ink tokens, because a
-       hover that stayed Bootstrap would have gone LIGHTER than
-       its own rest state.                      [B-3 tier C] */
-    /* B-2b, 6 Oct 2026 - 3 literal(s) on this page became a var().
-       The tail of tier B: everything within 25 RGB units of a
-       token that was not one of B-2 four neutrals. Twenty-one
-       spellings of a pale teal, fifty-three greys, and the
-       Bootstrap alert colours. Same bounded gate as B-2: each
-       one moves by exactly the distance the map records, or
-       the round refuses to run.               [B-2b tier B] */
-    /* B-2, 6 Oct 2026 - 1 literal(s) on this page became a var(), and
-       unlike B-1 these MOVED: between 9 and 25 RGB units, which
-       is below what an eye reads as a different colour and above
-       nothing. Demetri looked at all four side by side at phone
-       and desktop width before this ran.
-       Two of them read BETTER: the muted grey goes 4.69:1 to
-       5.53:1 on paper and the heading ink 10.98 to 12.95.
-       The borders go the other way, 1.30 to 1.24, and that was
-       the decision - they now agree with base.   [B-2 tier B] */
-    /* B-1, 5 Oct 2026 - 1 literal(s) on this page became a var().
-       Each one was already the byte-identical value of the
-       token that replaced it, read from base's :root, so
-       nothing here moved. What changes is that the page is on
-       the token and will follow when the house does.
-       Tier A of the Section B map; B and C move a pixel and
-       are separate rounds.                   [B-1 tier A] */
-
-  /* Anchor grid: equal-width cells that wrap responsively */
-  .anchor-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: 10px;
-  }
-  .anchor-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 14px 12px;
-    border: 2px solid var(--alv-good-line);
-    border-radius: 8px;
-    cursor: pointer;
-    background: var(--alv-surface);
-    color: var(--alv-ink);
-    font-size: 14px;
-    font-weight: 500;
-    margin-bottom: 0;
-    transition: all 0.15s ease;
-    user-select: none;
-    text-align: center;
-    min-height: 56px;
-  }
-  .anchor-btn:hover {
-    border-color: var(--alv-accent);
-    background: var(--alv-accent-soft);
-  }
-  .anchor-btn.selected {
-    background: var(--alv-accent);
-    color: var(--alv-on-accent);
-    border-color: var(--alv-accent);
-    /* VB-1: was rgba(40, 167, 69, 0.3) - BOOTSTRAP's green, as an rgba
-       triple. Not a hex and not a token, so no census in this project
-       could see it. The accent triple is #0e7c8b. */
-    box-shadow: 0 2px 6px rgba(14, 124, 139, 0.3);
-  }
-  .anchor-btn input[type="checkbox"] {
-    display: none;
-  }
-  .anchor-btn i {
-    font-size: 18px;
-  }
-
-  /* Action row: side-by-side on desktop, stacked on mobile */
-  .wcim-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .wcim-actions-buttons {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  @media screen and (max-width: 575.98px) {
-    .wcim-actions {
-      flex-direction: column;
-      align-items: stretch;
-    }
-    .wcim-actions-buttons {
-      flex-direction: column;
-      width: 100%;
-    }
-    .wcim-actions-buttons .btn {
-      width: 100%;
-    }
-    .wcim-staples-link {
-      text-align: center;
-      padding: 4px 0;
-    }
-  }
+<style>
+  /* RB05 - tokens only. The chooser keeps the accent triple
+     rgba(14, 124, 139, ...) for its shadow (= --alv-accent). */
+  .anchor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+  .anchor-btn { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 112px; padding: 14px 10px; margin: 0; border: 2px solid var(--alv-line); border-radius: var(--alv-radius); background: var(--alv-surface); color: var(--alv-ink); cursor: pointer; text-align: center; transition: border-color .15s, background .15s, box-shadow .15s; }
+  .anchor-btn input { position: absolute; opacity: 0; pointer-events: none; }
+  .anchor-btn i { font-size: 1.5rem; color: var(--alv-accent); }
+  .anchor-label { font-weight: 700; font-size: 1.02rem; }
+  .anchor-sub { font-size: 0.85rem; color: var(--alv-ink-soft); }
+  .anchor-btn:hover { border-color: var(--alv-accent-line); background: var(--alv-accent-soft); }
+  .anchor-btn:focus-within { box-shadow: 0 0 0 3px rgba(14, 124, 139, 0.25); }
+  .anchor-btn.selected { border-color: var(--alv-accent); background: var(--alv-accent); color: var(--alv-on-accent); box-shadow: 0 2px 8px rgba(14, 124, 139, 0.18); }
+  .anchor-btn.selected i, .anchor-btn.selected .anchor-sub { color: var(--alv-on-accent); }
+  .wcim-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .wcim-actions-links { display: flex; flex-direction: column; gap: 6px; font-size: 0.92rem; }
+  .wcim-staples-link, .wcim-last-link { color: var(--alv-accent-ink); }
 </style>
-{% endblock %}
-
-{% block extra_scripts %}
 <script>
-  $(document).ready(function () {
-    $('.anchor-btn').on('click', function (e) {
-      // Stop the native label-click toggling the hidden checkbox twice
-      e.preventDefault();
-      var $btn = $(this);
-      var $cb = $btn.find('input[type="checkbox"]');
-      var nowChecked = !$cb.prop('checked');
-      $cb.prop('checked', nowChecked);
-      $btn.toggleClass('selected', nowChecked);
+  document.querySelectorAll('.anchor-btn input').forEach(function (r) {
+    r.addEventListener('change', function () {
+      document.querySelectorAll('.anchor-btn').forEach(function (l) { l.classList.toggle('selected', l.querySelector('input').checked); });
     });
   });
 </script>

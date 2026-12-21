@@ -1,177 +1,131 @@
 {% extends "base.html" %}
-
+{# RB05, 21 Dec 2026 - What Can I Make?, step 3 of 3: what else you have, ticked, with the recipes beside it in three groups, updating as you tick. #}
 {% block content %}
-<div class="container my-4">
+<div class="container-fluid wcim-wide my-4">
 
   <!-- Header -->
   <h2 class="page-title-h2">WHAT ELSE DO YOU HAVE?</h2>
   <div class="page-action-buttons">
-    <a aria-label="Back to What Can I Make?" href="{% url 'wcim_landing' %}" class="btn action-back">
+    <a aria-label="Back to What Can I Make?" href="{% url 'wcim_landing' %}?{{ change_q }}" class="btn action-back">
       <i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
   </div>
-  <p class="page-note">Based on <strong>{{ anchor_labels|join:" + " }}</strong>. Tick anything you have on hand &mdash; this step is optional.</p>
+  <p class="page-note">Optional &ndash; tick what&rsquo;s in the kitchen. The recipes update as you tick.</p>
 
-  <form method="post">
-    {% csrf_token %}
+  {% include "wcim_steps.html" %}
 
-    <!-- Extras picker -->
-    <div class="alv-card mb-3">
-      <div class="alv-card-head">
-        <i class="fas fa-list-ul"></i>
-        <span class="alv-card-title">Optional extras</span>
-      </div>
-      <div class="alv-card-body">
-        {% if extras %}
-          <p class="text-muted small mb-3">
-            Ingredients commonly used in recipes that match your anchor.
-            The number after each is how many recipes use it.
-          </p>
+  <div class="wcim-split">
+    <form method="get" action="{% url 'wcim_extras' %}" id="extrasForm" class="wcim-left">
+      <input type="hidden" name="main" value="{{ pick.main }}">
+      {% if pick.any %}<input type="hidden" name="any" value="1">{% endif %}
+      {% for c in pick.cuts %}<input type="hidden" name="c" value="{{ c }}">{% endfor %}
+
+      <div class="wcim-youhave">You have <strong>{{ you_have }}</strong> &middot; <a href="{% url 'wcim_landing' %}?{{ change_q }}">Change</a></div>
+
+      <div class="alv-card mb-3">
+        <div class="alv-card-head">
+          <i class="fas fa-list-ul"></i>
+          <span class="alv-card-title">Often used with {{ pick.label|lower }}</span>
+        </div>
+        <div class="alv-card-body">
           <div class="extras-grid">
-            {% for extra in extras %}
-              <label class="extra-btn {% if extra.ingredient_id in selected_extras %}selected{% endif %}">
-                <input type="checkbox" name="extras" value="{{ extra.ingredient_id }}"
-                       {% if extra.ingredient_id in selected_extras %}checked{% endif %}>
-                <span class="extra-name">{{ extra.ingredient__name }}</span>
-                <span class="extra-count">&middot;{{ extra.usage_count }}</span>
+            {% for i in added %}
+              <label class="extra-btn selected"><input type="checkbox" name="x" value="{{ i.ingredient_id }}" checked><span class="extra-name">{{ i.name }}</span></label>
+            {% endfor %}
+            {% for i in offered %}
+              <label class="extra-btn {% if i.ingredient_id in have %}selected{% endif %}">
+                <input type="checkbox" name="x" value="{{ i.ingredient_id }}" {% if i.ingredient_id in have %}checked{% endif %}>
+                <span class="extra-name">{{ i.name }}</span>
+                <span class="extra-count">&middot;{{ i.n }}</span>
               </label>
+            {% empty %}{% if not added %}<p class="page-note mb-0">Nothing else is used with it often &ndash; search below.</p>{% endif %}
             {% endfor %}
           </div>
-        {% else %}
-          <p class="text-muted mb-0">No suggestions available for this anchor combination.</p>
-        {% endif %}
+          <div class="wcim-find">
+            <i class="fas fa-search" aria-hidden="true"></i>
+            <input type="search" placeholder="Something else? e.g. feta" aria-label="Something else? e.g. feta" autocomplete="off" data-find>
+            <div class="wcim-sugg" data-sugg role="listbox"></div>
+          </div>
+          <p class="wcim-note">Your {{ staples }} pantry staple{{ staples|pluralize }} (oil, salt, flour&hellip;) count as there and are never listed as missing. <a href="{% url 'pantry_staples_management' %}">Manage your pantry staples</a></p>
+        </div>
       </div>
+      <noscript><button type="submit" class="btn action-secondary">Update the recipes</button></noscript>
+    </form>
+
+    <div class="wcim-right">
+      <div class="wcim-right-head">
+        <span>Recipes</span>
+        <a class="btn action-primary" href="{% url 'wcim_results' %}?{{ q }}" data-all>Show all recipes <i class="fas fa-arrow-right"></i></a>
+      </div>
+      <div data-groups-wrap>{% include "wcim_groups.html" %}</div>
     </div>
+  </div>
 
-    <!-- Actions -->
-    <div class="wcim-extras-actions">
-      <button type="submit" class="btn action-primary">
-        Show recipes <i class="fas fa-arrow-right"></i>
-      </button>
-    </div>
-
-  </form>
-
+  {% include "wcim_quickview.html" %}
 </div>
 
-<style>    /* B-3, 6 Oct 2026 - 3 literal(s) on this page became a var(), and this
-       round is TIER C: these are real colour changes, not
-       nudges. Bootstrap green and red become the house good and
-       bad. Demetri looked at both widths before it ran.
-       EVERY ONE OF THEM READS BETTER. The green was the worst
-       colour left in the tree - 3.13:1 as text on paper, under
-       the 4.5 AA wants - and goes to 5.12. The red goes 4.53 to
-       6.54. Nothing in this round loses contrast.
-       THE HOVERS MOVED WITH THEM, to the -ink tokens, because a
-       hover that stayed Bootstrap would have gone LIGHTER than
-       its own rest state.                      [B-3 tier C] */
-    /* B-2b, 6 Oct 2026 - 3 literal(s) on this page became a var().
-       The tail of tier B: everything within 25 RGB units of a
-       token that was not one of B-2 four neutrals. Twenty-one
-       spellings of a pale teal, fifty-three greys, and the
-       Bootstrap alert colours. Same bounded gate as B-2: each
-       one moves by exactly the distance the map records, or
-       the round refuses to run.               [B-2b tier B] */
-    /* B-2, 6 Oct 2026 - 1 literal(s) on this page became a var(), and
-       unlike B-1 these MOVED: between 9 and 25 RGB units, which
-       is below what an eye reads as a different colour and above
-       nothing. Demetri looked at all four side by side at phone
-       and desktop width before this ran.
-       Two of them read BETTER: the muted grey goes 4.69:1 to
-       5.53:1 on paper and the heading ink 10.98 to 12.95.
-       The borders go the other way, 1.30 to 1.24, and that was
-       the decision - they now agree with base.   [B-2 tier B] */
-    /* B-1, 5 Oct 2026 - 1 literal(s) on this page became a var().
-       Each one was already the byte-identical value of the
-       token that replaced it, read from base's :root, so
-       nothing here moved. What changes is that the page is on
-       the token and will follow when the house does.
-       Tier A of the Section B map; B and C move a pixel and
-       are separate rounds.                   [B-1 tier A] */
-
-  /* Header: side-by-side on desktop, stacked on mobile */
-  .wcim-extras-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 12px;
-  }
-
-  /* Extras grid: uniform cell width that wraps responsively */
-  .extras-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 10px;
-  }
-  .extra-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 10px 12px;
-    border: 2px solid var(--alv-good-line);
-    border-radius: 8px;
-    cursor: pointer;
-    background: var(--alv-surface);
-    color: var(--alv-ink);
-    font-size: 13px;
-    margin-bottom: 0;
-    transition: all 0.15s ease;
-    user-select: none;
-    text-align: center;
-    min-height: 44px;
-  }
-  .extra-btn:hover {
-    border-color: var(--alv-accent);
-    background: var(--alv-accent-soft);
-  }
-  .extra-btn.selected {
-    background: var(--alv-accent);
-    color: var(--alv-on-accent);
-    border-color: var(--alv-accent);
-  }
-  .extra-btn input[type="checkbox"] {
-    display: none;
-  }
-  .extra-name {
-    line-height: 1.2;
-  }
-  .extra-count {
-    font-size: 11px;
-    opacity: 0.75;
-    font-weight: 500;
-    flex-shrink: 0;
-  }
-
-  /* Actions: right-aligned on desktop, full width on mobile */
-  .wcim-extras-actions {
-    display: flex;
-    justify-content: flex-end;
-  }
-
-  @media screen and (max-width: 575.98px) {
-    .wcim-extras-header {
-      flex-direction: column;
-      align-items: stretch;
-    }
-    .wcim-extras-actions .btn {
-      width: 100%;
-    }
-  }
+{% include "wcim_groups_style.html" %}
+<style>
+  /* RB05 - tokens only. The chips keep the accent triple
+     rgba(14, 124, 139, ...) for their shadow (= --alv-accent). */
+  .wcim-wide { max-width: 1320px; }
+  .wcim-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  @media (max-width: 900px) { .wcim-split { grid-template-columns: 1fr; } }
+  .wcim-youhave { margin-bottom: 10px; padding: 8px 12px; border-radius: var(--alv-radius-sm); background: var(--alv-accent-soft); color: var(--alv-ink); }
+  .wcim-youhave a { font-weight: 600; color: var(--alv-accent-ink); }
+  .extras-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+  .extra-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; margin: 0; border: 1.5px solid var(--alv-line); border-radius: 999px; background: var(--alv-surface); color: var(--alv-ink); cursor: pointer; font-size: 0.92rem; }
+  .extra-btn input { position: absolute; opacity: 0; pointer-events: none; }
+  .extra-btn:focus-within { box-shadow: 0 0 0 3px rgba(14, 124, 139, 0.25); }
+  .extra-btn:hover { border-color: var(--alv-accent-line); background: var(--alv-accent-soft); }
+  .extra-btn.selected { border-color: var(--alv-accent); background: var(--alv-accent); color: var(--alv-on-accent); font-weight: 600; }
+  .extra-btn.selected .extra-count { color: var(--alv-on-accent); }
+  .extra-count { color: var(--alv-ink-faint); font-size: 0.82rem; }
+  .wcim-find { position: relative; display: flex; align-items: center; gap: 8px; margin-top: 14px; padding: 0 12px; min-height: 44px; border: 1px solid var(--alv-line); border-radius: var(--alv-radius-sm); background: var(--alv-surface); color: var(--alv-ink-faint); }
+  .wcim-find input { flex: 1; border: 0; outline: 0; background: none; color: var(--alv-ink); min-height: 38px; }
+  .wcim-sugg { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; background: var(--alv-surface); border: 1px solid var(--alv-line); border-radius: var(--alv-radius-sm); display: none; }
+  .wcim-sugg.open { display: block; }
+  .wcim-sugg button { display: block; width: 100%; text-align: left; padding: 8px 12px; border: 0; background: none; color: var(--alv-ink); }
+  .wcim-sugg button:hover, .wcim-sugg button:focus { background: var(--alv-accent-soft); }
+  .wcim-note { margin: 12px 0 0; font-size: 0.85rem; color: var(--alv-ink-soft); }
+  .wcim-right-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-weight: 700; color: var(--alv-ink-strong); }
+  .wcim-right [data-groups-wrap].loading { opacity: .55; transition: opacity .15s; }
 </style>
 {% endblock %}
 
-
 {% block extra_scripts %}
+{% include "wcim_quickview_js.html" %}
 <script>
-  $(document).ready(function () {
-    $('.extra-btn').on('click', function (e) {
-      e.preventDefault();
-      var $btn = $(this);
-      var $cb = $btn.find('input[type="checkbox"]');
-      var nowChecked = !$cb.prop('checked');
-      $cb.prop('checked', nowChecked);
-      $btn.toggleClass('selected', nowChecked);
+  (function () {
+    var form = document.getElementById('extrasForm'), wrap = document.querySelector('[data-groups-wrap]'),
+        all = document.querySelector('[data-all]'), base = '{% url "wcim_extras" %}', t;
+    function query() { return new URLSearchParams(new FormData(form)).toString(); }
+    function refresh() {
+      var q = query();
+      history.replaceState(null, '', base + '?' + q);
+      all.href = '{% url "wcim_results" %}?' + q;
+      wrap.classList.add('loading');
+      fetch(base + '?' + q + '&part=1', {credentials: 'same-origin'}).then(function (r) { return r.text(); })
+        .then(function (h) { wrap.innerHTML = h; wrap.classList.remove('loading'); })
+        .catch(function () { form.submit(); });
+    }
+    form.addEventListener('change', function (e) {
+      if (e.target.name === 'x') { e.target.closest('.extra-btn').classList.toggle('selected', e.target.checked); refresh(); }
     });
-  });
+    // Something else: pick from the list, it joins the ticks.
+    var q = form.querySelector('[data-find]'), list = form.querySelector('[data-sugg]');
+    q.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () {
+      var v = q.value.trim(); if (v.length < 2) { list.classList.remove('open'); return; }
+      fetch('{% url "hub:recipe_ingredients" %}?q=' + encodeURIComponent(v), {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+        list.innerHTML = '';
+        j.items.forEach(function (it) {
+          var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'option'); b.textContent = it.name;
+          b.addEventListener('click', function () { var h = document.createElement('input'); h.type = 'hidden'; h.name = 'x'; h.value = it.id; form.appendChild(h); window.location = base + '?' + query(); });
+          list.appendChild(b);
+        });
+        if (!j.items.length) { list.innerHTML = '<p class="page-note m-2">No ingredient by that name.</p>'; }
+        list.classList.add('open');
+      });
+    }, 250); });
+  })();
 </script>
 {% endblock %}
