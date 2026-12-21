@@ -57,7 +57,7 @@ def holding(request, pk):
     accounts = sorted({t.account.name for t in pos.trades})
     return render(request, 'hub/investments/holding.html', _ctx(
         inst=inst, p=pos, base=base, r=code, ranges=[x for x, _ in IV.RANGES],
-        chart=charts.line(bars, marks=marks, width=360, height=150, label='%s price' % inst.name),
+        chart=charts.line(bars, marks=marks, width=360, height=180, label='%s price' % inst.name, unit=inst.currency),
         trades=list(reversed(pos.trades)), accounts=accounts, tab='portfolio',
         later=IV.later(request, [inst], since=start)))
 
@@ -89,6 +89,8 @@ def add(request):
             messages.success(request, '%s saved: %s.' % (trade.get_kind_display(), inst.name))
             return redirect('hub:investment', pk=inst.pk)
     ctx = IV._form_ctx(request, inst, trade, errors)
+    if request.method != 'POST':
+        IV._prefill(request, trade, ctx)          # RB07 - "Record it" from the calendar
     ctx['tab'] = 'add'
     return render(request, 'hub/investments/add.html', _ctx(**ctx))
 
@@ -110,7 +112,7 @@ def value(request):
         try:
             s = engine.series(user, start, end, points=60)
             chart = charts.line([(d, v) for d, v, _ in s], second=[(d, i) for d, _, i in s],
-                                width=360, height=170, label='Value against what you put in')
+                                width=360, height=200, label='Value against what you put in', unit=base)
             ret = engine.period_return(user, start, end)
             sp = engine.index_return(idx, base, start, end)
         except Exception:
@@ -132,6 +134,9 @@ def dividends(request):
     rep = engine.period_report(request.user, dt.date(year, 1, 1), dt.date(year, 12, 31))
     months = engine.dividends_by_month(request.user, year)
     labels = [dt.date(2000, m, 1).strftime('%B') for m in range(1, 13)]
+    from investments import calendar as C
+    cal = C.build(request.user)
     return render(request, 'hub/investments/dividends.html', _ctx(
         year=year, base=base, rep=rep, chart=charts.bars(months, labels),
-        rows=list(reversed(rep['dividends'])), tab='dividends'))
+        rows=list(reversed(rep['dividends'])), tab='dividends', cal=cal,
+        later=IV.later(request, cal['held'], dividends=True)))

@@ -27,7 +27,7 @@
 .chips a { min-height: 32px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 999px; background: var(--grey-bg); color: var(--soft); font-size: 13px; font-weight: 600; text-decoration: none; }
 .chips a[aria-current="true"] { background: var(--acc); color: #fff; }
 .inv-chart { display: block; color: var(--acc); overflow: visible; }
-.inv-chart .ln-2 { stroke: #8A94A3; } .inv-chart .ax, .inv-bars .ax { fill: var(--soft); }
+.inv-chart .ln-2 { stroke: #8A94A3; } .inv-chart .grid { stroke: #ECEEF1; } .inv-chart .tick { stroke: var(--line); } .inv-chart .ax, .inv-bars .ax { fill: var(--soft); }
 .inv-chart .mk-buy { fill: var(--green); } .inv-chart .mk-sell { fill: var(--red); }
 .inv-bars { color: var(--acc); display: block; }
 .key { display: flex; gap: 14px; font-size: 12.5px; color: var(--soft); margin-top: 6px; }
@@ -53,3 +53,5 @@
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .total { padding: 10px 14px; border-radius: 12px; background: var(--acc-soft); font-size: 14px; line-height: 20px; }
 .total small { color: var(--soft); font-size: 12.5px; }
+.grp-m { display: flex; justify-content: space-between; margin: 4px 4px 0; font-size: 14px; font-weight: 700; }
+.tr small.ann { color: var(--green); font-weight: 600; }

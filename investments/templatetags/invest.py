@@ -110,3 +110,21 @@ def trade_base(t):
 def add_money(a, b):
     """a + b for two amounts (None counts as 0)."""
     return (a or Decimal('0')) + (b or Decimal('0'))
+
+
+@register.filter
+def record_url(e):
+    """RB07 - the Dividend form filled in for a calendar event."""
+    from investments.calendar import record_url as _r
+    return _r(e)
+
+
+@register.filter
+def div12(v):
+    return (v or Decimal('0')) / 12
+
+
+@register.filter
+def record_url_phone(e):
+    from investments.calendar import record_url as _r
+    return _r(e, phone=True)

@@ -31,10 +31,10 @@
         <div class="inv-stat"><div class="l">Average cost</div><div class="v">{{ p.avg_cost|price:inst.currency }}</div></div>
         <div class="inv-stat"><div class="l">Paid</div><div class="v">{{ p.cost_base|money:base }}</div></div>
         <div class="inv-stat"><div class="l">Worth now</div><div class="v">{{ p.value|money:base }}</div></div>
-        <div class="inv-stat"><div class="l">Total gain</div><div class="v {{ p.unrealised|tone }}">{{ p.unrealised|signed:base }} &middot; {{ p.pct|pct }}</div></div>
-        <div class="inv-stat"><div class="l">Today</div><div class="v {{ p.today|tone }}">{{ p.today|signed:base }}</div></div>
-        {% if inst.currency != base %}<div class="inv-stat"><div class="l">of the gain, the share price</div><div class="v {{ p.price_effect|tone }}">{{ p.price_effect|signed:base }}</div></div>
-        <div class="inv-stat"><div class="l">of the gain, the currency</div><div class="v {{ p.currency_effect|tone }}">{{ p.currency_effect|signed:base }}</div></div>{% endif %}
+        <div class="inv-stat"><div class="l">Total gain</div><div class="v {{ p.unrealised|tone }}">{{ p.unrealised|signed:base }}</div><div class="s {{ p.unrealised|tone }}">{{ p.pct|pct }}</div></div>
+        <div class="inv-stat"><div class="l">Today</div><div class="v {{ p.today|tone }}">{{ p.today|signed:base }}</div><div class="s {{ p.today|tone }}">{{ p.today_pct|pct }}</div></div>
+        {% if inst.currency != base %}<div class="inv-stat"><div class="l">From the share price</div><div class="v {{ p.price_effect|tone }}">{{ p.price_effect|signed:base }}</div><div class="s">part of the total gain</div></div>
+        <div class="inv-stat"><div class="l">From the currency</div><div class="v {{ p.currency_effect|tone }}">{{ p.currency_effect|signed:base }}</div><div class="s">part of the total gain</div></div>{% endif %}
         <div class="inv-stat"><div class="l">Realised</div><div class="v {{ p.realised|tone }}">{{ p.realised|signed:base }}</div></div>
         <div class="inv-stat"><div class="l">Dividends, net</div><div class="v">{{ p.div_net|money:base }}</div></div>
       </div>

@@ -23,7 +23,7 @@ from decimal import Decimal, InvalidOperation
 from django.core.cache import cache
 from django.utils import timezone
 
-from .models import FxRate, Instrument, PriceBar
+from .models import Dividend, FxRate, Instrument, PriceBar
 
 log = logging.getLogger(__name__)
 
@@ -105,6 +105,28 @@ class Yahoo:
                 'time': dt.datetime.fromtimestamp(ts, tz=dt.timezone.utc) if ts else None,
                 'open': bool(reg and reg.get('start', 0) <= now <= reg.get('end', 0)),
                 'bars': bars}
+
+    def dividends(self, symbol):
+        """RB07 - the last three years' dividends per share (by ex-date) and
+        the next one the company has announced. Amounts as Yahoo gives them
+        (pence for London) with 'currency' to scale by."""
+        import yfinance as yf
+        t = yf.Ticker(symbol)
+        h = t.history(period='3y', interval='1d', auto_adjust=False, actions=True, timeout=TIMEOUT)
+        raw = (t.history_metadata or {}).get('currency') or ''
+        hist = []
+        if 'Dividends' in h:
+            for idx, v in h['Dividends'].items():
+                a = D(v)
+                if a and a == a and a > 0:
+                    hist.append((idx.date(), a))
+        nxt = {}
+        try:
+            cal = t.calendar or {}
+            nxt = {'ex': cal.get('Ex-Dividend Date'), 'pay': cal.get('Dividend Date')}
+        except Exception:
+            pass                         # the calendar is extra; history is enough
+        return {'history': hist, 'next_ex': nxt.get('ex'), 'next_pay': nxt.get('pay'), 'currency': raw}
 
     def profile(self, symbol):
         """A company's sector and country (RB06.1 - the reports split by them)."""
@@ -411,6 +433,61 @@ def fx_save(plan, rows):
                                batch_size=500, ignore_conflicts=True)
     cache.set('inv_fx_checked:' + ','.join(want), 1, FX_CHECK_MINUTES * 60)
     return True
+
+
+# ---- dividends (RB07) ---------------------------------------------------------------
+DIV_HOURS = 24          # a share's dividends are asked for once a day at most
+
+
+def needs_dividends(instruments):
+    cut = timezone.now() - dt.timedelta(hours=DIV_HOURS)
+    return any(i.kind in ('share', 'etf', 'fund') and (not i.div_checked_at or i.div_checked_at < cut)
+               for i in instruments)
+
+
+def refresh_dividends(instruments, force=False):
+    """Dividend history and the next announced date for these shares - all
+    at once, PAGE_SECONDS at most; the threads only fetch, saving is here.
+    Never raises. Returns how many could not be fetched."""
+    try:
+        from concurrent.futures import wait
+        cut = timezone.now() - dt.timedelta(hours=DIV_HOURS)
+        todo = [i for i in instruments if i.kind in ('share', 'etf', 'fund')
+                and (force or not i.div_checked_at or i.div_checked_at < cut)]
+        if not todo:
+            return 0
+        ex = ThreadPoolExecutor(max_workers=8)
+        futs = {ex.submit(PROVIDER.dividends, i.symbol): i for i in todo}
+        done, _late = wait(futs, timeout=PAGE_SECONDS)
+        ex.shutdown(wait=False, cancel_futures=True)
+        failed = 0
+        for f, inst in futs.items():
+            if f not in done or f.exception() is not None:
+                failed += 1
+                log.warning('investments dividends %s failed: %s', inst.symbol,
+                            f.exception() if f in done else 'too slow')
+                continue
+            data = f.result()
+            raw = data.get('currency') or ''
+            _ccy, scale = MINOR.get(raw, (raw, Decimal('1')))
+            have = dict(Dividend.objects.filter(instrument=inst).values_list('ex_date', 'amount'))
+            new = []
+            for d, a in data.get('history') or []:
+                a = (a * scale).quantize(Decimal('0.000001'))
+                if d not in have:
+                    new.append(Dividend(instrument=inst, ex_date=d, amount=a))
+                elif have[d] != a:
+                    Dividend.objects.filter(instrument=inst, ex_date=d).update(amount=a)
+            if new:
+                Dividend.objects.bulk_create(new, ignore_conflicts=True)
+            inst.next_ex_date = data.get('next_ex') or None
+            inst.next_pay_date = data.get('next_pay') or None
+            inst.div_checked_at = timezone.now()
+            inst.save(update_fields=['next_ex_date', 'next_pay_date', 'div_checked_at'])
+        return failed
+    except Exception:
+        log.exception('investments: dividends failed')
+        return len(instruments)
 
 
 class Rates:

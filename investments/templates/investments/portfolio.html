@@ -10,6 +10,7 @@
   <div class="page-action-buttons">
     {% if can_edit %}<a href="{% url 'investments:trade_add' %}" class="btn action-primary"><i class="fas fa-plus"></i> Add a trade</a>{% endif %}
     <a href="{% url 'investments:reports' %}" class="btn action-secondary"><i class="fas fa-chart-pie"></i> Reports</a>
+    <a href="{% url 'investments:dividends' %}" class="btn action-secondary"><i class="fas fa-calendar-alt"></i> Dividend calendar</a>
     <a aria-label="Back to Compliance" href="{% url 'compliance_page' %}?tab=investments" class="btn action-back">
       <i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
   </div>
@@ -45,7 +46,11 @@
         <div class="alv-card-head"><i class="fas fa-briefcase"></i><span class="alv-card-title">Holdings</span><span class="alv-card-aside alv-tag">{{ pf.holdings|length }}</span></div>
         <div class="alv-card-body p-0" style="overflow-x: auto">
           <table class="inv-table">
-            <thead><tr><th>Holding</th><th class="l">Ccy</th><th>Qty</th><th>Avg cost</th><th>Price</th><th>Paid {{ pf.base }}</th><th>Value {{ pf.base }}</th><th>Total gain</th><th>%</th><th>Today</th></tr></thead>
+            {# RB07 - Total gain and Today each over their two columns, € and % #}
+            <thead>
+              <tr class="grp"><th rowspan="2">Holding</th><th rowspan="2" class="l">Ccy</th><th rowspan="2">Qty</th><th rowspan="2">Avg cost</th><th rowspan="2">Price</th><th rowspan="2">Paid</th><th rowspan="2">Value</th><th colspan="2" class="c">Total gain</th><th colspan="2" class="c">Today</th></tr>
+              <tr class="grp2"><th>{{ pf.base }}</th><th>%</th><th>{{ pf.base }}</th><th>%</th></tr>
+            </thead>
             <tbody>
             {% for p in pf.holdings %}
               <tr>
@@ -58,10 +63,11 @@
                 <td class="b">{{ p.value|money:pf.base }}</td>
                 <td class="b {{ p.unrealised|tone }}">{{ p.unrealised|signed:pf.base }}</td>
                 <td class="b {{ p.unrealised|tone }}">{{ p.pct|pct }}</td>
-                <td class="b {{ p.today|tone }}">{{ p.today|signed:pf.base }} &middot; {{ p.today_pct|pct }}</td>
+                <td class="b {{ p.today|tone }}">{{ p.today|signed:pf.base }}</td>
+                <td class="b {{ p.today|tone }}">{{ p.today_pct|pct }}</td>
               </tr>
             {% empty %}
-              <tr><td colspan="10" class="l">Nothing held just now &ndash; see the closed positions below.</td></tr>
+              <tr><td colspan="11" class="l">Nothing held just now &ndash; see the closed positions below.</td></tr>
             {% endfor %}
             </tbody>
           </table>

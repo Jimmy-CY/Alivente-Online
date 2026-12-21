@@ -185,7 +185,7 @@ class Pages(Base):
         inst = Instrument.objects.get(symbol='AAPL')
         self.assertEqual((inst.sector, inst.country), ('Technology', 'United States'))   # filled from Yahoo
         r = self.client.get('/investments/holding/%d/' % inst.pk)
-        self.assertContains(r, 'of the gain, the currency')
+        self.assertContains(r, 'From the currency')
         self.assertContains(r, 'mk-buy')
 
     def test_prices_failing_keep_the_last(self):

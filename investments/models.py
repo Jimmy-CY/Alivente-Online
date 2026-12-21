@@ -61,6 +61,11 @@ class Instrument(models.Model):
     checked_at = models.DateTimeField(null=True, blank=True)        # when we last asked
     market_open = models.BooleanField(default=False)
     history_from = models.DateField(null=True, blank=True)          # daily closes held from
+    # RB07 - the dividend calendar: when the dividends were last asked for,
+    # and the next one the company has announced (Yahoo's calendar).
+    div_checked_at = models.DateTimeField(null=True, blank=True)
+    next_ex_date = models.DateField(null=True, blank=True)
+    next_pay_date = models.DateField(null=True, blank=True)
 
     class Meta:
         ordering = ['name']
@@ -83,6 +88,20 @@ class PriceBar(models.Model):
     class Meta:
         unique_together = [('instrument', 'date')]
         ordering = ['date']
+
+
+class Dividend(models.Model):
+    """RB07 - a dividend the company paid (or has fixed): per share, in the
+    instrument's currency (pence already pounds), by its ex-dividend date.
+    Public market data, shared like the prices; what you received is a
+    Trade of kind dividend."""
+    instrument = models.ForeignKey(Instrument, on_delete=models.CASCADE, related_name='dividends')
+    ex_date = models.DateField()
+    amount = models.DecimalField(max_digits=16, decimal_places=6)
+
+    class Meta:
+        unique_together = [('instrument', 'ex_date')]
+        ordering = ['ex_date']
 
 
 class FxRate(models.Model):

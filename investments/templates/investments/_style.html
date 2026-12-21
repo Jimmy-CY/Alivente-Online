@@ -23,10 +23,17 @@
   .inv-table th { font-size: 0.75rem; letter-spacing: .05em; text-transform: uppercase; color: var(--alv-ink-soft); font-weight: 700; padding: 8px; border-bottom: 2px solid var(--alv-line); text-align: right; white-space: nowrap; }
   .inv-table td { padding: 9px 8px; border-bottom: 1px solid var(--alv-line-soft); text-align: right; white-space: nowrap; font-size: 0.92rem; }
   .inv-table th:first-child, .inv-table td:first-child, .inv-table .l { text-align: left; }
+  .inv-table tr.grp th { border-bottom: 0; vertical-align: bottom; }
+  .inv-table tr.grp th.c { text-align: center; border-bottom: 2px solid var(--alv-accent-line); }
+  .inv-table tr.grp th[rowspan] { border-bottom: 2px solid var(--alv-line); }
+  .inv-table tr.grp2 th, .inv-table tr.grp2 th:first-child { padding-top: 4px; text-align: right; }
   .inv-table td:first-child { white-space: normal; }
   .inv-table .sub { display: block; font-size: 0.8rem; color: var(--alv-ink-soft); }
   .inv-table .b { font-weight: 700; color: var(--alv-ink-strong); }
   .inv-table tbody tr:hover { background: var(--alv-accent-soft); }
+  /* RB07 - gains green, losses red in the tables too (.b set the ink after .good) */
+  .inv-table td.good { color: var(--alv-good-ink); }
+  .inv-table td.bad { color: var(--alv-bad-ink); }
   .inv-table a.name { font-weight: 600; color: var(--alv-ink-strong); }
   .inv-side { border: 1px solid var(--alv-line); border-radius: var(--alv-radius); background: var(--alv-surface); padding: 12px 14px; color: var(--alv-ink); }
   .inv-side h3 { font-size: 1rem; font-weight: 700; color: var(--alv-ink-strong); margin: 0 0 6px; }
@@ -39,6 +46,8 @@
   .inv-chart { display: block; overflow: visible; color: var(--alv-accent); }
   .inv-bars { color: var(--alv-accent); }
   .inv-chart .ln-2 { stroke: var(--alv-ink-faint); }
+  .inv-chart .grid { stroke: var(--alv-line-soft); stroke-width: 1; }
+  .inv-chart .tick { stroke: var(--alv-line); stroke-width: 1; }
   .inv-chart .ax, .inv-bars .ax { fill: var(--alv-ink-soft); }
   .inv-chart .mk-buy { fill: var(--alv-good); }
   .inv-chart .mk-sell { fill: var(--alv-bad); }

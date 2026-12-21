@@ -4,10 +4,78 @@ from django.utils.html import escape
 from django.utils.safestring import mark_safe
 
 
+SYM = {'EUR': '\u20ac', 'USD': '$', 'GBP': '\u00a3', 'JPY': '\u00a5'}
+MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+
+def _nice_step(span, n=4):
+    """A round step giving about n gridlines over span."""
+    import math
+    raw = span / n
+    mag = 10 ** math.floor(math.log10(raw)) if raw > 0 else 1
+    for m in (1, 2, 2.5, 5, 10):
+        if m * mag >= raw:
+            return m * mag
+    return 10 * mag
+
+
+def _money(v, unit, step):
+    """\u20ac1.05m, \u20ac980k, \u20ac3.60 - as short as the step allows."""
+    a = abs(v)
+    sign = '\u2212' if v < 0 else ''
+    if a >= 1e6 and step < 1e5:
+        txt = '{:,.0f}k'.format(a / 1e3)                    # \u20ac1,125k - exact at a 25k step
+    elif a >= 1e6 or step >= 1e5:
+        txt = ('%.2fm' % (a / 1e6)).replace('.00m', 'm').replace('0m', 'm') if step < 1e6 else '%.0fm' % (a / 1e6)
+        if txt.endswith('.m'):
+            txt = txt.replace('.m', 'm')
+    elif a >= 1e3 or step >= 100:
+        txt = ('%.0fk' % (a / 1e3)) if (step >= 1000 and step % 1000 == 0) else ('%.1fk' % (a / 1e3)).replace('.0k', 'k')
+    elif step >= 1:
+        txt = '%.0f' % a
+    else:
+        txt = '%.2f' % a
+    return sign + unit + txt
+
+
+def _ticks(d0, d1):
+    """Dates to label along the bottom: weeks for a month or two, months for
+    a year, quarters for up to three years, years beyond."""
+    import datetime as dt
+    days = (d1 - d0).days
+    out = []
+    if days <= 70:
+        d = d0 + dt.timedelta(days=(7 - d0.weekday()) % 7)
+        while d <= d1:
+            out.append((d, '%d %s' % (d.day, MON[d.month - 1])))
+            d += dt.timedelta(days=7 * max(1, days // 50))
+        return out
+    if days <= 1100:
+        every = 1 if days <= 400 else 3
+        y, m = d0.year, d0.month + 1
+        while True:
+            if m > 12:
+                y, m = y + 1, m - 12
+            d = dt.date(y, m, 1)
+            if d > d1:
+                break
+            if (m - 1) % every == 0:
+                out.append((d, ('%s %s' % (MON[m - 1], str(y)[2:])) if (m == 1 or every > 1) else MON[m - 1]))
+            m += 1
+        return out
+    step = 1 if days <= 3700 else 2
+    for y in range(d0.year + 1, d1.year + 1):
+        if (y - d0.year) % step == 0:
+            out.append((dt.date(y, 1, 1), str(y)))
+    return out
+
+
 def line(points, second=None, marks=(), width=600, height=180, colour='currentColor',
-         second_label='', label=''):
+         second_label='', label='', unit='EUR'):
     """points: [(date, value)]. second: a dashed line on the same scale.
-    marks: [(date, 'buy'|'sell')] drawn on the first line."""
+    marks: [(date, 'buy'|'sell')] drawn on the first line. RB07: values up
+    the side (gridlines at round steps) and dates along the bottom; the
+    picture keeps its proportions, so the lettering is never stretched."""
     pts = [(d, float(v)) for d, v in points if v is not None]
     if len(pts) < 2:
         return mark_safe('')
@@ -16,28 +84,53 @@ def line(points, second=None, marks=(), width=600, height=180, colour='currentCo
     lo, hi = min(vals), max(vals)
     if hi == lo:
         hi, lo = hi + 1, lo - 1
-    pad = (hi - lo) * 0.08
-    lo, hi = lo - pad, hi + pad
+    step = _nice_step(hi - lo)
+    import math
+    lo = math.floor(lo / step) * step
+    hi = math.ceil(hi / step) * step
+    if hi == lo:
+        hi = lo + step
+    sym = SYM.get(unit, (unit + ' ') if unit else '')
     d0, d1 = pts[0][0], pts[-1][0]
     span = max((d1 - d0).days, 1)
-    W, H, L, B = width, height, 4, 18                  # B: room for the dates
+    W, H = width, height
+    L, R, T, B = 52, 8, 8, 22                     # room for the values and the dates
 
     def x(d):
-        return round(L + (d - d0).days / span * (W - 2 * L), 1)
+        return round(L + (d - d0).days / span * (W - L - R), 1)
 
     def y(v):
-        return round(4 + (hi - v) / (hi - lo) * (H - B - 8), 1)
+        return round(T + (hi - v) / (hi - lo) * (H - T - B), 1)
 
+    out = ['<svg class="inv-chart" viewBox="0 0 %d %d" width="100%%" role="img" aria-label="%s">'
+           % (W, H, escape(label or 'Chart'))]
+    g = lo
+    while g <= hi + step / 2:
+        gy = y(g)
+        out.append('<line x1="%d" x2="%d" y1="%s" y2="%s" class="grid"/>' % (L, W - R, gy, gy))
+        out.append('<text x="%d" y="%s" font-size="10.5" class="ax" text-anchor="end" dominant-baseline="middle">%s</text>'
+                   % (L - 6, gy, escape(_money(g, sym, step))))
+        g += step
+    ticks = _ticks(d0, d1)
+    room = max(1, int((W - L - R) / 46))              # a label needs about 46 units
+    if len(ticks) > room:                             # thin them evenly on a narrow chart
+        k = -(-len(ticks) // room)
+        ticks = ticks[::k]
+    for d, t in ticks:
+        tx = x(d)
+        if tx < L + 8 or tx > W - R - 8:
+            continue
+        out.append('<line x1="%s" x2="%s" y1="%d" y2="%d" class="tick"/>' % (tx, tx, H - B, H - B + 4))
+        out.append('<text x="%s" y="%d" font-size="10.5" class="ax" text-anchor="middle">%s</text>'
+                   % (tx, H - 5, escape(t)))
     poly = ' '.join('%s,%s' % (x(d), y(v)) for d, v in pts)
     area = '%s,%s %s %s,%s' % (x(pts[0][0]), H - B, poly, x(pts[-1][0]), H - B)
-    out = ['<svg class="inv-chart" viewBox="0 0 %d %d" preserveAspectRatio="none" width="100%%" height="%d" '
-           'role="img" aria-label="%s">' % (W, H, H, escape(label or 'Chart'))]
     out.append('<polygon points="%s" fill="%s" opacity=".10"/>' % (area, colour))
     if len(sec) >= 2:
-        out.append('<polyline points="%s" fill="none" class="ln-2" stroke-width="2" stroke-dasharray="5 4" '
-                   'vector-effect="non-scaling-stroke"/>' % ' '.join('%s,%s' % (x(d), y(v)) for d, v in sec))
-    out.append('<polyline points="%s" fill="none" stroke="%s" stroke-width="2.4" stroke-linejoin="round" '
-               'vector-effect="non-scaling-stroke"/>' % (poly, colour))
+        out.append('<polyline points="%s" fill="none" class="ln-2" stroke-width="2" stroke-dasharray="5 4"/>'
+                   % ' '.join('%s,%s' % (x(d), y(v)) for d, v in sec))
+    out.append('<polyline points="%s" fill="none" stroke="%s" stroke-width="2.2" stroke-linejoin="round"/>'
+               % (poly, colour))
     import bisect
     dates = [d for d, _ in pts]
     for d, kind in marks:
@@ -51,9 +144,6 @@ def line(points, second=None, marks=(), width=600, height=180, colour='currentCo
         else:
             out.append('<path class="mk-sell" d="M%s %s l6 -10 h-12 z"><title>Sell %s</title></path>'
                        % (cx, cy - 4, d.strftime('%d %b %Y')))
-    fmt = lambda d: '%d %s' % (d.day, d.strftime('%b %Y'))   # no %-d (Windows)
-    out.append('<text x="%s" y="%d" font-size="11" class="ax">%s</text>' % (L, H - 4, fmt(d0)))
-    out.append('<text x="%s" y="%d" font-size="11" class="ax" text-anchor="end">%s</text>' % (W - L, H - 4, fmt(d1)))
     out.append('</svg>')
     return mark_safe(''.join(out))
 
@@ -69,7 +159,10 @@ def bars(values, labels, height=120, colour='currentColor'):
         h = round(v / top * (height - 4), 1)
         out.append('<rect x="%d" y="%s" width="22" height="%s" rx="3" fill="%s"><title>%s</title></rect>'
                    % (i * 30 + 4, height - h, h, colour, escape(labels[i])))
+        lab = labels[i] if labels[i].isdigit() else labels[i][:1]      # a year whole, a month by its letter
+        if lab.isdigit() and len(labels) > 8:
+            lab = "'" + lab[2:]
         out.append('<text x="%d" y="%d" font-size="10" class="ax" text-anchor="middle">%s</text>'
-                   % (i * 30 + 15, height + 13, escape(labels[i][:1])))
+                   % (i * 30 + 15, height + 13, escape(lab)))
     out.append('</svg>')
     return mark_safe(''.join(out))

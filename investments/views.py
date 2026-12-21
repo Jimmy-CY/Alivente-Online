@@ -102,7 +102,7 @@ def _refresh_for(user, force=False, since=None, only=None, extra=()):
     return failed
 
 
-def later(request, insts, since=None, extra=None):
+def later(request, insts, since=None, extra=None, dividends=False):
     """RB06.2 - pages no longer wait for Yahoo. They answer at once from the
     stored prices; when those are old (or the history is short, or Refresh
     was pressed), the page fetches in the background through refresh_json
@@ -112,7 +112,8 @@ def later(request, insts, since=None, extra=None):
         return ''                                  # just reloaded: never loop
     force = request.GET.get('refresh') == '1'
     allins = list(insts) + list(extra or [])
-    if not force and not market.needs_refresh(allins, since):
+    need_div = dividends and (force or market.needs_dividends(insts))
+    if not force and not need_div and not market.needs_refresh(allins, since):
         base = Settings.for_user(request.user).base_currency
         plan = market.fx_plan({i.currency for i in allins} | {base},
                               (since or timezone.localdate()) - dt.timedelta(days=10))
@@ -125,6 +126,8 @@ def later(request, insts, since=None, extra=None):
         q['since'] = since.isoformat()
     if force:
         q['force'] = '1'
+    if dividends:
+        q['div'] = '1'
     return reverse('investments:refresh') + '?' + urlencode(q)
 
 
@@ -142,6 +145,8 @@ def refresh_json(request):
         since = None
     failed = refresh_for(request.user, force=request.GET.get('force') == '1', since=since,
                          only=only or None, extra=extra)
+    if request.GET.get('div') == '1':
+        market.refresh_dividends(only, force=request.GET.get('force') == '1')
     return JsonResponse({'failed': failed})
 
 
@@ -166,7 +171,7 @@ def portfolio(request):
             start = max(first[0].date, today - dt.timedelta(days=365))
             s = engine.series(request.user, start, today, points=60, account=account)
             chart = charts.line([(d, v) for d, v, _ in s], second=[(d, i) for d, _, i in s],
-                                width=700, height=170, label='Value over the last year')
+                                width=700, height=190, label='Value over the last year', unit=pf.base)
         except Exception:
             log.exception('investments: the portfolio chart failed')
             chart = ''
@@ -191,8 +196,8 @@ def holding(request, pk):
     pos.value_at(market.Rates(base))
     bars = list(inst.bars.filter(date__gte=start, date__lte=end).values_list('date', 'close'))
     marks = [(t.date, t.kind) for t in pos.trades if t.kind in (Trade.BUY, Trade.SELL)]
-    chart = charts.line(bars, marks=marks, width=700, height=260,
-                        label='%s price' % inst.name)
+    chart = charts.line(bars, marks=marks, width=700, height=280,
+                        label='%s price' % inst.name, unit=inst.currency)
     return render(request, 'investments/holding.html', {
         'inst': inst, 'p': pos, 'base': base, 'chart': chart, 'ranges': ['1M', '6M', '1Y', '5Y', 'All'],
         'r': code, 'trades': list(reversed(pos.trades)), 'can_edit': _can_edit(request.user),
@@ -331,7 +336,22 @@ def trade_add(request):
             messages.success(request, '%s saved: %s.' % (trade.get_kind_display(), inst.name))
             return redirect(request.POST.get('next') or reverse('investments:holding', args=[inst.pk]))
         return render(request, 'investments/trade_form.html', _form_ctx(request, inst, trade, errors))
-    return render(request, 'investments/trade_form.html', _form_ctx(request, inst, trade))
+    ctx = _form_ctx(request, inst, trade)
+    _prefill(request, trade, ctx)
+    return render(request, 'investments/trade_form.html', ctx)
+
+
+def _prefill(request, trade, ctx):
+    """RB07 - from the dividend calendar's "Record it": the amount, the date
+    and a note, for checking (the tax withheld is yours to add)."""
+    if request.GET.get('kind') == Trade.DIVIDEND and request.GET.get('amount'):
+        try:
+            trade.date = min(dt.date.fromisoformat(request.GET.get('date', '')), timezone.localdate())
+        except ValueError:
+            pass
+        ctx['P'] = {'amount': request.GET.get('amount', '')[:20], 'tax': '', 'note': request.GET.get('note', '')[:200],
+                    'date': trade.date.isoformat(), 'quantity': '', 'price': '', 'fees': '', 'fx_rate': '',
+                    'ratio_to': '', 'ratio_from': '', 'account': ''}
 
 
 @login_required
@@ -429,6 +449,17 @@ def settings_page(request):
                                                          'can_edit': _can_edit(request.user)})
 
 
+# ---- the dividend calendar (RB07) ----------------------------------------------------
+@login_required
+@permission_required(VIEW, raise_exception=True)
+def dividend_calendar(request):
+    from . import calendar as C
+    cal = C.build(request.user)
+    return render(request, 'investments/dividends.html', {
+        'cal': cal, 'can_edit': _can_edit(request.user),
+        'later': later(request, cal['held'], dividends=True)})
+
+
 # ---- import holdings ----------------------------------------------------------------
 @login_required
 @permission_required(EDIT, raise_exception=True)
@@ -464,22 +495,52 @@ def import_holdings(request):
 
 
 # ---- reports -----------------------------------------------------------------------
-def _period(request):
-    today = timezone.localdate()
-    y = request.GET.get('year', '')
-    year = int(y) if y.isdigit() and 1990 < int(y) <= today.year else today.year
-    start, end = dt.date(year, 1, 1), min(dt.date(year, 12, 31), today)
-    return year, start, end
+class Period:
+    """RB07 - the reports' period: one year (?year=2023), a range of years
+    (?from=2018&to=2023) or everything (?all=1). Its query string carries it
+    to the export."""
+
+    def __init__(self, request, first_year):
+        today = timezone.localdate()
+        G = request.GET
+        ok = lambda v: v.isdigit() and 1990 < int(v) <= today.year  # noqa: E731
+        self.first_year = min(first_year or today.year, today.year)
+        if G.get('all') == '1':
+            self.y0, self.y1, self.mode = self.first_year, today.year, 'all'
+        elif ok(G.get('from', '')) and ok(G.get('to', '')):
+            a, b = sorted((int(G['from']), int(G['to'])))
+            self.y0, self.y1 = a, b
+            self.mode = 'year' if a == b else 'range'
+        else:
+            y = int(G['year']) if ok(G.get('year', '')) else today.year
+            self.y0 = self.y1 = y
+            self.mode = 'year'
+        self.y0 = max(self.y0, self.first_year) if self.y0 < self.first_year <= self.y1 else self.y0
+        self.start = dt.date(self.y0, 1, 1)
+        self.end = min(dt.date(self.y1, 12, 31), today)
+        if self.mode == 'all':
+            self.label, self.query = 'All (%d\u2013%d)' % (self.y0, self.y1), 'all=1'
+        elif self.mode == 'range':
+            self.label, self.query = '%d\u2013%d' % (self.y0, self.y1), 'from=%d&to=%d' % (self.y0, self.y1)
+        else:
+            self.label, self.query = str(self.y0), 'year=%d' % self.y0
+        self.slug = self.label.split(' ')[0].replace('\u2013', '-') if self.mode != 'all' else 'all'
+        self.years = list(range(today.year, self.first_year - 1, -1))
+
+
+def _first_year(user):
+    t = Trade.objects.filter(owner=user).order_by('date').values_list('date', flat=True).first()
+    return t.year if t else None
 
 
 @login_required
 @permission_required(VIEW, raise_exception=True)
 def reports(request):
-    year, start, end = _period(request)
     user = request.user
+    per = Period(request, _first_year(user))
+    start, end = per.start, per.end
     pf = engine.Portfolio(user)
     trades = engine.trades_for(user)
-    years = sorted({t.date.year for t in trades} | {timezone.localdate().year}, reverse=True)
     chart, compare, ret, later_url = '', [], None, ''
     if trades:
         s0 = max(start, trades[0].date)
@@ -489,7 +550,7 @@ def reports(request):
         try:
             s = engine.series(user, s0, end, points=80)
             chart = charts.line([(d, v) for d, v, _ in s], second=[(d, i) for d, _, i in s],
-                                width=460, height=190, label='Value against what you put in')
+                                width=640, height=240, label='Value against what you put in', unit=pf.base)
             ret = engine.period_return(user, s0, end)
         except Exception:
             log.exception('investments: the reports chart failed')
@@ -499,10 +560,15 @@ def reports(request):
             except Exception:
                 compare.append((inst.name, None))
     rep = engine.period_report(user, start, end)
-    months = engine.dividends_by_month(user, year)
-    labels = [dt.date(2000, m, 1).strftime('%B') for m in range(1, 13)]
+    if per.mode == 'year':
+        months = engine.dividends_by_month(user, per.y0)
+        labels = [dt.date(2000, m, 1).strftime('%B') for m in range(1, 13)]
+    else:                                        # a range: by year
+        months = [engine.dividends_by_month(user, y) for y in range(per.y0, per.y1 + 1)]
+        months = [sum(m) for m in months]
+        labels = [str(y) for y in range(per.y0, per.y1 + 1)]
     return render(request, 'investments/reports.html', {
-        'pf': pf, 'year': year, 'years': years, 'chart': chart, 'ret': ret, 'compare': compare, 'later': later_url,
+        'pf': pf, 'per': per, 'chart': chart, 'ret': ret, 'compare': compare, 'later': later_url,
         'rep': rep, 'div_chart': charts.bars(months, labels), 'div_total': sum(months),
         'splits': [('By holding', pf.split('holding')), ('By sector', pf.split('sector')),
                    ('By country', pf.split('country')), ('By currency', pf.split('currency'))]})
@@ -514,14 +580,14 @@ def export(request):
     """The period, line by line, for the accountant."""
     from openpyxl import Workbook
     from openpyxl.styles import Font
-    year, start, end = _period(request)
-    rep = engine.period_report(request.user, start, end)
+    per = Period(request, _first_year(request.user))
+    rep = engine.period_report(request.user, per.start, per.end)
     base = rep['base']
     wb = Workbook()
     ws = wb.active
     ws.title = 'Summary'
     bold = Font(bold=True)
-    rows = [('Investments %d' % year, ''), ('Base currency', base), ('', ''),
+    rows = [('Investments %s' % per.label, ''), ('From', per.start), ('To', per.end), ('Base currency', base), ('', ''),
             ('Realised profit', float(rep['realised'])), ('Dividends gross', float(rep['div_gross'])),
             ('Tax withheld', float(rep['div_tax'])), ('Dividends net', float(rep['div_net'])),
             ('Fees paid', float(rep['fees']))]
@@ -553,6 +619,6 @@ def export(request):
         for row in sh.iter_rows(min_row=2, max_col=1):
             row[0].number_format = 'DD/MM/YYYY'
     resp = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-    resp['Content-Disposition'] = 'attachment; filename="investments_%d.xlsx"' % year
+    resp['Content-Disposition'] = 'attachment; filename="investments_%s.xlsx"' % per.slug
     wb.save(resp)
     return resp
