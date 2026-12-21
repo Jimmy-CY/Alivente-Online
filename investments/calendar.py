@@ -142,6 +142,13 @@ def build(user, today=None):
             r['n_next'] += 1
     compare = sorted(per.values(), key=lambda r: (-r['next'], r['inst'].name))
     past_total = sum((e.gross_base or z for e in past), z)
+    # RB07.3 - the yield: the next 12 months' dividends over what the holding is worth today
+    pf = engine.Portfolio(user)
+    worth = {h.inst.id: h.value for h in pf.holdings if h.value}
+    for r in compare:
+        w = worth.get(r['inst'].id)
+        r['value'] = w
+        r['yield'] = (r['next'] / w * 100) if w else None
     for r in compare:
         r['change'] = r['next'] - r['past']
         r['pct'] = (r['change'] / r['past'] * 100) if r['past'] else None
@@ -152,7 +159,8 @@ def build(user, today=None):
                             sum((e.gross_base or z for e in coming if (e.ex.year, e.ex.month) == (y, m)), z)))
         y, m = (y, m + 1) if m < 12 else (y + 1, 1)
     return {'base': base, 'months': months, 'total': total, 'compare': compare, 'next_months': next_months,
-            'change': total - past_total, 'change_pct': ((total - past_total) / past_total * 100) if past_total else None,
+            'change': total - past_total, 'value': pf.value,
+            'yield': (total / pf.value * 100) if pf.value else None, 'change_pct': ((total - past_total) / past_total * 100) if past_total else None,
             'announced': sum((e.gross_base or z for e in coming if e.announced), z),
             'estimated': sum((e.gross_base or z for e in coming if not e.announced), z),
             'past': past, 'past_months': past_months, 'past_total': past_total,

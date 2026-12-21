@@ -60,9 +60,11 @@ class Calendar(Base):
         c = cal['compare'][0]
         self.assertEqual((c['past'], c['next'], c['change']), (D('11.00'), D('17.00'), D('6.00')))
         self.assertEqual(cal['change'], D('6.00'))
+        self.assertAlmostEqual(float(c['yield']), float(c['next'] / c['value'] * 100), places=6)
         r = self.client.get('/investments/dividends/?fresh=1')
         self.assertContains(r, 'By share')
         self.assertContains(r, 'Change %')
+        self.assertContains(r, '<th>Yield</th>')
         self.assertNotContains(r, 'Record it')
         self.assertNotContains(r, 'Assumed paid')
         Trade.objects.create(owner=self.u, account=self.acc, instrument=self.inst, kind=Trade.DIVIDEND,
@@ -95,6 +97,18 @@ class Calendar(Base):
         self.assertNotContains(r, 'Value over the last year')
         self.assertNotContains(r, 'By currency')
         self.assertNotContains(r, 'Realised + dividends')
+
+    def test_back_to_the_calendar(self):
+        """RB07.3 - a share opened from the calendar goes back to it."""
+        market.refresh_dividends([self.inst])
+        self.assertContains(self.client.get('/investments/dividends/?fresh=1'), '?from=dividends')
+        r = self.client.get('/investments/holding/%d/?fresh=1&from=dividends' % self.inst.pk)
+        self.assertContains(r, 'Back to the dividend calendar')
+        r = self.client.get('/investments/holding/%d/?fresh=1' % self.inst.pk)
+        self.assertContains(r, 'Back to the Share Tracker')
+        r = self.client.get('/app/investments/%d/?fresh=1&from=dividends' % self.inst.pk)
+        self.assertContains(r, 'href="/app/investments/dividends/" aria-label="Back"')
+        self.assertNotContains(r, 'Dividends, net')
 
     def test_phone(self):
         market.refresh_dividends([self.inst])

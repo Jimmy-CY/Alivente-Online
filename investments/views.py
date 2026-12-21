@@ -204,7 +204,7 @@ def portfolio(request):
         account = accounts.filter(pk=request.GET['account']).first()
     pf = engine.Portfolio(request.user, account)
     # RB07.2: the value chart and the currency split are gone from here
-    # (the phone's Value tab and Reports have them) - and so is the year of
+    # (the phone's Value tab and Allocation have them) - and so is the year of
     # history they needed on every open.
     rows, sorts = sort_holdings(request, pf.holdings)
     return render(request, 'investments/portfolio.html', {

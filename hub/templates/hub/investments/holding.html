@@ -1,7 +1,7 @@
 {% extends "hub/_phone_base.html" %}{% load invest %}
 {# RB06 - Investments in the app: one holding. #}
 {% block title %}{{ inst.name }} - Investments{% endblock %}
-{% block lead %}<a class="p-iconbtn bare" href="{% url 'hub:investments' %}" aria-label="Back to the portfolio"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='back' %}</svg></a>{% endblock %}
+{% block lead %}<a class="p-iconbtn bare" href="{% if request.GET.from == 'dividends' %}{% url 'hub:investment_dividends' %}{% else %}{% url 'hub:investments' %}{% endif %}" aria-label="Back"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='back' %}</svg></a>{% endblock %}
 {% block heading %}{{ inst.name }}{% endblock %}
 {% block sub %}{{ inst.ticker }} &middot; {{ inst.exchange }} &middot; {{ inst.currency }}{% endblock %}
 {% block style %}{% include 'hub/investments/_style.html' %}{% endblock %}
@@ -18,8 +18,6 @@
   <div><span>Total gain</span><strong class="{{ p.unrealised|tone }}">{{ p.unrealised|signed:base }} &middot; {{ p.pct|pct }}</strong></div>
   <div><span>Today</span><strong class="{{ p.today|tone }}">{{ p.today|signed:base }} &middot; {{ p.today_pct|pct }}</strong></div>
   {% if inst.currency != base %}<div><span>of the gain, the currency</span><strong class="{{ p.currency_effect|tone }}">{{ p.currency_effect|signed:base }}</strong></div>{% endif %}
-  <div><span>Dividends, net</span><strong>{{ p.div_net|money:base }}</strong></div>
-  {% if p.realised %}<div><span>Realised</span><strong class="{{ p.realised|tone }}">{{ p.realised|signed:base }}</strong></div>{% endif %}
   <div><span>Account{{ accounts|length|pluralize }}</span><strong>{{ accounts|join:", " }}</strong></div>
 </div>
 <p class="p-h2">Trades</p>

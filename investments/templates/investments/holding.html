@@ -10,7 +10,8 @@
   <div class="page-action-buttons">
     {% if can_edit %}<a href="{% url 'investments:trade_add' %}?symbol={{ inst.symbol|urlencode }}" class="btn action-primary"><i class="fas fa-plus"></i> Add a trade</a>
     <a href="{% url 'investments:instrument' inst.pk %}" class="btn action-secondary"><i class="fas fa-pen"></i> Sector and country</a>{% endif %}
-    <a aria-label="Back to the Share Tracker" href="{% url 'investments:portfolio' %}" class="btn action-back">
+    {# RB07.3 - Back returns to the dividend calendar when the share was opened from it #}
+    {% if request.GET.from == 'dividends' %}<a aria-label="Back to the dividend calendar" href="{% url 'investments:dividends' %}" class="btn action-back">{% else %}<a aria-label="Back to the Share Tracker" href="{% url 'investments:portfolio' %}" class="btn action-back">{% endif %}
       <i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
   </div>
   <p class="page-note inv-asof">{{ inst.symbol }} &middot; {{ inst.exchange }} &middot; {{ inst.currency }}{% if inst.sector %} &middot; {{ inst.sector }}{% endif %}{% if inst.country %} &middot; {{ inst.country }}{% endif %}</p>
@@ -35,8 +36,6 @@
         <div class="inv-stat"><div class="l">Today</div><div class="v {{ p.today|tone }}">{{ p.today|signed:base }}</div><div class="s {{ p.today|tone }}">{{ p.today_pct|pct }}</div></div>
         {% if inst.currency != base %}<div class="inv-stat"><div class="l">From the share price</div><div class="v {{ p.price_effect|tone }}">{{ p.price_effect|signed:base }}</div><div class="s">part of the total gain</div></div>
         <div class="inv-stat"><div class="l">From the currency</div><div class="v {{ p.currency_effect|tone }}">{{ p.currency_effect|signed:base }}</div><div class="s">part of the total gain</div></div>{% endif %}
-        <div class="inv-stat"><div class="l">Realised</div><div class="v {{ p.realised|tone }}">{{ p.realised|signed:base }}</div></div>
-        <div class="inv-stat"><div class="l">Dividends, net</div><div class="v">{{ p.div_net|money:base }}</div></div>
       </div>
     </div>
   </div>

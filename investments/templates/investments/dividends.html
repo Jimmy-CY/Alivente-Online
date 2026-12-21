@@ -18,6 +18,7 @@
     <div class="inv-stat"><div class="l">Last 12 months</div><div class="v">{{ cal.past_total|money:cal.base }}</div><div class="s">received</div></div>
     <div class="inv-stat"><div class="l">Next 12 months</div><div class="v">{{ cal.total|money:cal.base }}</div><div class="s">expected</div></div>
     <div class="inv-stat"><div class="l">Change</div><div class="v {{ cal.change|tone }}">{{ cal.change|signed:cal.base }}</div><div class="s {{ cal.change|tone }}">{{ cal.change_pct|pct }}</div></div>
+    <div class="inv-stat"><div class="l">Yield</div><div class="v">{% if cal.yield is not None %}{{ cal.yield|floatformat:1 }}%{% else %}&ndash;{% endif %}</div><div class="s">next 12 months on {{ cal.value|money:cal.base }}</div></div>
   </div>
 
   {% if cal.compare %}
@@ -25,22 +26,24 @@
     <div class="alv-card-head"><i class="fas fa-coins"></i><span class="alv-card-title">By share</span><span class="alv-card-aside alv-tag">{{ cal.compare|length }}</span></div>
     <div class="alv-card-body p-0">
       <table class="inv-table inv-cal">
-        <colgroup><col style="width: 36%"><col style="width: 16%"><col style="width: 16%"><col style="width: 16%"><col style="width: 16%"></colgroup>
-        <thead><tr><th>Share</th><th>Last 12 months</th><th>Next 12 months</th><th>Change</th><th>Change %</th></tr></thead>
+        <colgroup><col style="width: 28%"><col style="width: 13%"><col style="width: 12%"><col style="width: 13%"><col style="width: 10%"><col style="width: 12%"><col style="width: 12%"></colgroup>
+        <thead><tr><th>Share</th><th>Last 12 months</th><th>Next 12 months</th><th>Change</th><th>Change %</th><th>Worth now</th><th>Yield</th></tr></thead>
         <tbody>{% for r in cal.compare %}
-          <tr><td><a class="name" href="{% url 'investments:holding' r.inst.pk %}">{{ r.inst.name }}</a><span class="sub">{{ r.inst.ticker }} &middot; {{ r.n_past }} paid &middot; {{ r.n_next }} expected</span></td>
+          <tr><td><a class="name" href="{% url 'investments:holding' r.inst.pk %}?from=dividends">{{ r.inst.name }}</a><span class="sub">{{ r.inst.ticker }} &middot; {{ r.n_past }} paid &middot; {{ r.n_next }} expected</span></td>
             <td>{{ r.past|money:cal.base }}</td><td class="b">{{ r.next|money:cal.base }}</td>
-            <td class="{{ r.change|tone }}">{{ r.change|signed:cal.base }}</td><td class="{{ r.change|tone }}">{% if r.pct is not None %}{{ r.pct|pct }}{% else %}new{% endif %}</td></tr>
+            <td class="{{ r.change|tone }}">{{ r.change|signed:cal.base }}</td><td class="{{ r.change|tone }}">{% if r.pct is not None %}{{ r.pct|pct }}{% else %}new{% endif %}</td>
+            <td>{{ r.value|money:cal.base }}</td><td class="b">{% if r.yield is not None %}{{ r.yield|floatformat:1 }}%{% else %}&ndash;{% endif %}</td></tr>
         {% endfor %}</tbody>
         <tfoot><tr class="tot"><td>Total</td><td>{{ cal.past_total|money:cal.base }}</td><td>{{ cal.total|money:cal.base }}</td>
-          <td class="{{ cal.change|tone }}">{{ cal.change|signed:cal.base }}</td><td class="{{ cal.change|tone }}">{{ cal.change_pct|pct }}</td></tr></tfoot>
+          <td class="{{ cal.change|tone }}">{{ cal.change|signed:cal.base }}</td><td class="{{ cal.change|tone }}">{{ cal.change_pct|pct }}</td>
+          <td>{{ cal.value|money:cal.base }}</td><td>{% if cal.yield is not None %}{{ cal.yield|floatformat:1 }}%{% else %}&ndash;{% endif %}</td></tr></tfoot>
       </table>
     </div>
   </div>
   {% else %}
   <div class="inv-empty">No dividends{% if later %} yet &ndash; the dividend history is being fetched{% endif %}.</div>
   {% endif %}
-  <p class="inv-asof">Last 12 months: the dividends that went ex in the past year on the shares you held the day before, at that day&rsquo;s rate. Next 12 months: those the companies have announced, and for the rest last year&rsquo;s dividend one year on, on the shares you hold today, at today&rsquo;s rate &ndash; an estimate; amounts and dates may change.</p>
+  <p class="inv-asof">Last 12 months: the dividends that went ex in the past year on the shares you held the day before, at that day&rsquo;s rate. Next 12 months: those the companies have announced, and for the rest last year&rsquo;s dividend one year on, on the shares you hold today, at today&rsquo;s rate &ndash; an estimate; amounts and dates may change. Yield: the next 12 months&rsquo; dividends as a % of what the holding is worth today.</p>
 </div>
 {% include "investments/_style.html" %}
 <style>
