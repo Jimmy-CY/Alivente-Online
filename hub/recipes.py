@@ -309,3 +309,70 @@ def cooked(request, pk):
         note=' '.join((request.POST.get('note') or '').split())[:200])
     messages.success(request, 'Saved \u2013 cooked today. Enjoy!')
     return redirect('hub:recipe', pk=r.recipe_id)
+
+
+# ---- a recipe as a PDF, to send --------------------------------------------------
+# RB02, 21 Dec 2026 - Demetri: "I want the ability to be able to forward a
+# recipe from the App to a Whatsapp or a email, in PDF format". The
+# computer's own PDF (recipe_pdf.html, the same read), at the servings
+# chosen on the phone; the phone's share sheet sends it, as the person.
+FRACS = [(0.125, '\u215b'), (0.25, '\u00bc'), (1 / 3, '\u2153'), (0.5, '\u00bd'),
+         (2 / 3, '\u2154'), (0.75, '\u00be')]
+
+
+def nice(v):
+    if v >= 20:
+        return str(int(round(v)))
+    w, f = int(v), v - int(v)
+    if f < 0.06:
+        return str(w or '\u215b')
+    if f > 0.94:
+        return str(w + 1)
+    for x, s in FRACS:
+        if abs(f - x) < 0.06:
+            return ('%d' % w if w else '') + s
+    return ('%.1f' % v).rstrip('0').rstrip('.')
+
+
+@login_required
+@permission_required(VIEW, raise_exception=True)
+def recipe_pdf(request, pk):
+    import os
+    from django.conf import settings
+    from django.http import HttpResponse
+    from django.template.loader import get_template
+    from django.utils.text import slugify
+    from xhtml2pdf import pisa
+    from pages.views.recipes._recipe_read import ingredient_rows, instruction_rows
+    r = get_object_or_404(Recipe.objects.prefetch_related('courses', 'categories', 'proteins'), recipe_id=pk)
+    base = r.servings or 4
+    try:
+        serves = max(1, min(int(request.GET.get('s') or base), 50))
+    except ValueError:
+        serves = base
+    ings = ingredient_rows(r)
+    if serves != base:
+        k = serves / base
+        for ing in ings:
+            if ing.amount is not None:
+                ing.formatted_amount = nice(float(ing.amount) * k)
+                ing.weight_equivalent = None          # worked out for the recipe's own servings
+        r.servings = serves                           # shown on the PDF; never saved
+    html = get_template('recipe_pdf.html').render({'recipe': r, 'ingredients': ings,
+                                                   'instructions': instruction_rows(r)})
+
+    def link_callback(uri, rel):
+        for url, root in ((getattr(settings, 'MEDIA_URL', ''), getattr(settings, 'MEDIA_ROOT', '')),
+                          (getattr(settings, 'STATIC_URL', ''), getattr(settings, 'STATIC_ROOT', ''))):
+            if url and root and uri.startswith(url):
+                path = os.path.join(root, uri[len(url):])
+                if os.path.isfile(path):
+                    return path
+        return uri
+
+    name = '%s.pdf' % (slugify(r.recipe_name) or 'recipe')
+    resp = HttpResponse(content_type='application/pdf')
+    resp['Content-Disposition'] = 'inline; filename="%s"' % name
+    if pisa.CreatePDF(html, dest=resp, link_callback=link_callback).err:
+        return HttpResponse('The PDF could not be made.', status=500)
+    return resp

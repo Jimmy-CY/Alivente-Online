@@ -65,6 +65,7 @@ urlpatterns = [
     path('recipes/add/<str:tid>/', RM.check, name='recipe_add_check'),
     path('recipes/<int:pk>/', RS.recipe, name='recipe'),
     path('recipes/<int:pk>/cook/', RS.cook, name='recipe_cook'),
+    path('recipes/<int:pk>/pdf/', RS.recipe_pdf, name='recipe_pdf'),
     path('recipes/<int:pk>/shopping/', RP.recipe_list, name='recipe_one_list'),
     path('recipes/<int:pk>/favourite/', RS.favourite, name='recipe_favourite'),
     path('recipes/<int:pk>/cooked/', RS.cooked, name='recipe_cooked'),

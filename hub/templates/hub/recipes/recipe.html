@@ -42,6 +42,8 @@
 {% empty %}<div class="p-card"><span class="p-sub">No ingredients listed.</span></div>{% endfor %}
 {% if steps %}<h2 class="p-h2">Method</h2>
 <div class="p-card" style="padding: 2px 16px"><ol class="meth">{% for s in steps %}<li><span class="k">{{ forloop.counter }}</span><span>{{ s.instruction_text|linebreaksbr }}</span></li>{% endfor %}</ol></div>{% endif %}
+<button type="button" class="p-btn outline" data-pdf><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='send' %}</svg>Send as PDF by WhatsApp or email</button>
+<p class="p-sub" data-pdf-note role="status" aria-live="polite" style="margin: -4px 4px 0"></p>
 <a class="p-btn outline" href="{% url 'hub:recipe_one_list' r.recipe_id %}?s={{ serves }}" data-list><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='cart' %}</svg>Shopping list for this recipe</a>
 <div class="p-card" id="cooked">
   <p class="p-sub" style="margin: 0">{% if last %}Last cooked {% if last.cooked_on == today %}today{% else %}{{ last.cooked_on|date:"j M Y" }}{% endif %}{% if cooks_total > 1 %} &middot; {{ cooks_total }} times{% endif %}{% if last.note %} &middot; &ldquo;{{ last.note }}&rdquo;{% endif %}{% else %}Not cooked yet.{% endif %}</p>
@@ -67,6 +69,26 @@
       .then(function (r) { return r.json(); })
       .then(function (j) { fav.setAttribute('aria-pressed', j.favourite ? 'true' : 'false'); fav.querySelector('svg').setAttribute('fill', j.favourite ? 'currentColor' : 'none'); })
       .catch(function () {});
+  });
+  // RB02 - the recipe as a PDF at these servings, through the phone's share sheet (WhatsApp, Gmail...).
+  var pdf = document.querySelector('[data-pdf]'), pnote = document.querySelector('[data-pdf-note]');
+  pdf.addEventListener('click', function () {
+    var url = '{% url "hub:recipe_pdf" r.recipe_id %}?s=' + n;
+    if (!navigator.onLine) { pnote.textContent = 'Making the PDF needs a signal.'; return; }
+    pdf.disabled = true; pnote.textContent = 'Making the PDF\u2026';
+    fetch(url, {credentials: 'same-origin', cache: 'no-store'})
+      .then(function (r) { if (!r.ok) { throw new Error('pdf'); } return r.blob(); })
+      .then(function (b) {
+        var f = new File([b], '{{ r.recipe_name|slugify|default:"recipe" }}.pdf', {type: 'application/pdf'});
+        pnote.textContent = '';
+        if (navigator.canShare && navigator.canShare({files: [f]})) {
+          return navigator.share({files: [f], title: '{{ r.recipe_name|escapejs }}', text: '{{ r.recipe_name|escapejs }} \u2013 serves ' + n});
+        }
+        window.open(url, '_blank');           // no file sharing here: open it, then the phone's share button
+        pnote.textContent = 'Opened the PDF \u2013 use the share button there to send it.';
+      })
+      .catch(function (e) { if (!e || e.name !== 'AbortError') { pnote.textContent = 'The PDF could not be made just now.'; } })
+      .then(function () { pdf.disabled = false; });
   });
   var back = document.querySelector('[data-back]');
   if (back && document.referrer.indexOf(location.origin + '/app/recipes/') === 0) { back.addEventListener('click', function (e) { e.preventDefault(); history.back(); }); }
