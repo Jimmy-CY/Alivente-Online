@@ -19,16 +19,26 @@
   <div><span class="l">Total gain</span><span class="v {{ pf.unrealised|tone }}">{{ pf.unrealised|signed:pf.base }}</span><span class="p {{ pf.unrealised|tone }}">{{ pf.pct|pct }}</span></div>
   <div><span class="l">Today</span><span class="v {{ pf.today|tone }}">{{ pf.today|signed:pf.base }}</span><span class="p {{ pf.today|tone }}">{{ pf.today_pct|pct }}</span></div>
 </div>
-<p class="p-h2">Holdings &middot; {{ pf.holdings|length }}</p>
+<div class="hhead"><p class="p-h2">Holdings &middot; {{ pf.holdings|length }}</p>
+  <span class="seg" role="group" aria-label="Show"><a href="?view=detail"{% if view != 'gains' %} aria-current="true"{% endif %}>Detail</a><a href="?view=gains"{% if view == 'gains' %} aria-current="true"{% endif %}>Gains</a></span></div>
 <div class="chips sortc" aria-label="Sort by">{% for k, s in sorts.items %}<a href="?{{ s.q }}"{% if s.on %} aria-current="true"{% endif %}>{{ s.label }}{% if s.on %} {{ s.arrow }}{% endif %}</a>{% endfor %}</div>
 <div class="p-card list">
 {% for p in rows %}
+  {% if view == 'gains' %}
+  {# RB08.2 - Gains: the name, then total and today in big type; no value #}
+  <a class="grow" href="{% url 'hub:investment' p.inst.pk %}">
+    <b class="gn">{{ p.inst.name }}</b>
+    <span class="gg"><span><em>Total</em><strong class="{{ p.unrealised|tone }}">{{ p.unrealised|signed:pf.base }}</strong><i class="{{ p.unrealised|tone }}">{{ p.pct|pct }}</i></span>
+      <span><em>Today</em><strong class="{{ p.today|tone }}">{{ p.today|signed:pf.base }}</strong><i class="{{ p.today|tone }}">{{ p.today_pct|pct }}</i></span></span>
+  </a>
+  {% else %}
   <a class="hrow" href="{% url 'hub:investment' p.inst.pk %}">
     <span class="t"><b>{{ p.inst.name }}</b><small>{{ p.inst.ticker }} &middot; {{ p.inst.exchange }} &middot; {{ p.inst.currency }}</small></span>
     <span class="n"><b>{{ p.value|money:pf.base }}</b>
       <span><em>Total</em> <span class="{{ p.unrealised|tone }}">{{ p.unrealised|signed:pf.base }} &middot; {{ p.pct|pct }}</span></span><br>
       <span><em>Today</em> <span class="{{ p.today|tone }}">{{ p.today|signed:pf.base }} &middot; {{ p.today_pct|pct }}</span></span></span>
   </a>
+  {% endif %}
 {% empty %}<p class="note" style="padding: 10px 0">Nothing held just now.</p>{% endfor %}
 </div>
 {% if pf.open_markets %}<p class="note">{{ pf.open_markets|length }} market{{ pf.open_markets|length|pluralize }} open.</p>{% endif %}

@@ -214,6 +214,19 @@ class PhoneLogin(Calendar):
         self.assertContains(self.client.get('/app/investments/add/', **ua), '/app/investments/search/')
 
 
+class PhoneGainsView(Calendar):
+    """RB08.2 - Detail | Gains on the phone, remembered."""
+    def test_toggle(self):
+        r = self.client.get('/app/investments/?fresh=1')
+        self.assertContains(r, 'class="hrow"')
+        self.assertContains(r, '?view=gains')
+        r = self.client.get('/app/investments/?fresh=1&view=gains')
+        self.assertContains(r, 'class="grow"')
+        self.assertNotContains(r, 'class="hrow"')
+        self.assertContains(self.client.get('/app/investments/?fresh=1'), 'class="grow"')   # remembered
+        self.assertContains(self.client.get('/app/investments/?fresh=1&view=detail'), 'class="hrow"')
+
+
 class Sorting(Base):
     def test_az_first_then_any_column_both_ways_remembered(self):
         self.buy('VWCE.DE', 10, 100, days_ago=50)                 # +30% total, +0.8% today

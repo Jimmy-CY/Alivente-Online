@@ -1,7 +1,7 @@
 {# RB06 - shared by the Investments screens. #}
 .good { color: var(--green); } .bad { color: var(--red); }
 .hero4 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; }
-.hero4 > div { min-width: 0; }
+.hero4 > div { min-width: 0; text-align: center; }   /* RB08.2 - centred */
 .hero4 .l { display: block; font-size: 12.5px; color: var(--soft); }
 .hero4 .v { display: block; font-size: 21px; line-height: 27px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
 .hero4 .p { display: block; font-size: 13.5px; font-weight: 600; }
@@ -59,6 +59,22 @@
 .sortc { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; margin: 0 -14px; padding: 0 14px; }
 .sortc::-webkit-scrollbar { display: none; }
 .sortc a { flex: none; }
+/* RB08.2 - Detail | Gains, and the Gains rows */
+.hhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.hhead .p-h2 { margin: 0; flex: 1 1 auto; min-width: 0; }
+.hhead .seg { flex: none; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: #fff; }
+.seg a { padding: 0 14px; min-height: 36px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: var(--soft); text-decoration: none; }
+.seg a[aria-current] { background: var(--acc); color: #fff; }
+.seg a:first-child { border-radius: 999px 0 0 999px; } .seg a:last-child { border-radius: 0 999px 999px 0; }
+.grow { display: block; padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; min-height: 44px; }
+.grow:last-child { border-bottom: 0; }
+.grow .gn { display: block; font-size: 18px; line-height: 23px; font-weight: 600; margin-bottom: 6px; }
+.grow .gg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grow .gg > span { display: flex; flex-direction: column; }
+.grow em { font-style: normal; font-size: 13px; color: var(--soft); }
+.grow strong { font-size: 22px; line-height: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.grow i { font-style: normal; font-size: 15px; font-weight: 600; }
 .arow { padding: 9px 0; border-bottom: 1px solid var(--line); }
 .arow:last-child { border-bottom: 0; }
 .arow .top { display: flex; justify-content: space-between; gap: 10px; font-size: 14.5px; }
@@ -68,3 +84,7 @@
 .arow .t { flex: 1; height: 7px; border-radius: 999px; background: var(--grey-bg); overflow: hidden; }
 .arow .t span { display: block; height: 100%; border-radius: 999px; background: var(--acc); }
 .arow .v { font-size: 12.5px; color: var(--soft); min-width: 74px; text-align: right; }
+/* RB08.2 - the dividend yield, prominent */
+.hero4 .yld { grid-column: 1 / -1; padding-top: 12px; border-top: 1px solid var(--line); text-align: center; }
+.hero4 .yld .yv { display: block; font-size: 34px; line-height: 40px; font-weight: 800; color: var(--acc); letter-spacing: -.01em; }
+.ypill { display: inline-block; margin-left: 4px; padding: 1px 9px; border-radius: 999px; background: var(--acc-soft); color: var(--acc); font-size: 15px; font-weight: 800; vertical-align: 1px; }

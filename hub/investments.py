@@ -37,8 +37,14 @@ def _ctx(**kw):
 def home(request):
     pf = engine.Portfolio(request.user)
     rows, sorts = IV.sort_holdings(request, pf.holdings)
+    # RB08.2 - Detail (as before) or Gains (name, total and today only, big);
+    # remembered like the sort.
+    view = request.GET.get('view')
+    if view in ('detail', 'gains'):
+        request.session['inv_view'] = view
+    view = request.session.get('inv_view', 'detail')
     return render(request, 'hub/investments/home.html', _ctx(
-        pf=pf, rows=rows, sorts=sorts, failed=int(request.GET['failed']) if request.GET.get('failed', '').isdigit() else 0, tab='portfolio', today=timezone.localdate(),
+        pf=pf, rows=rows, sorts=sorts, view=view, failed=int(request.GET['failed']) if request.GET.get('failed', '').isdigit() else 0, tab='portfolio', today=timezone.localdate(),
         later=IV.later(request, [p.inst for p in pf.holdings])))
 
 

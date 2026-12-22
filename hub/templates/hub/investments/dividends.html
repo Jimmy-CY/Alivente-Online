@@ -9,13 +9,14 @@
 <div class="p-card hero4">
   <div><span class="l">Last 12 months</span><span class="v">{{ cal.past_total|money:base }}</span><span class="p" style="color: var(--soft); font-weight: 500">received</span></div>
   <div><span class="l">Next 12 months</span><span class="v">{{ cal.total|money:base }}</span><span class="p {{ cal.change|tone }}">{{ cal.change|signed:base }} &middot; {{ cal.change_pct|pct }}</span></div>
+  {# RB08.2 - the yield, prominent: the next 12 months on what the shares are worth today #}
+  {% if cal.yield is not None %}<div class="yld"><span class="l">Dividend yield</span><span class="yv">{{ cal.yield|floatformat:1 }}%</span><span class="p" style="color: var(--soft); font-weight: 500">next 12 months on {{ cal.value|money:base }}</span></div>{% endif %}
 </div>
-{% if cal.yield is not None %}<p class="note">Yield {{ cal.yield|floatformat:1 }}% &ndash; the next 12 months&rsquo; dividends on what your shares are worth today ({{ cal.value|money:base }}).</p>{% endif %}
 {% if cal.compare %}
 <p class="p-h2">By share &middot; last 12 &rarr; next 12</p>
 <div class="p-card list">
 {% for r in cal.compare %}
-  <a class="tr" href="{% url 'hub:investment' r.inst.pk %}?from=dividends"><span><strong>{{ r.inst.name }}</strong><br><small>{{ r.past|money:base }} &rarr; {{ r.next|money:base }}{% if r.yield is not None %} &middot; yield {{ r.yield|floatformat:1 }}%{% endif %}</small></span>
+  <a class="tr" href="{% url 'hub:investment' r.inst.pk %}?from=dividends"><span><strong>{{ r.inst.name }}</strong>{% if r.yield is not None %} <span class="ypill">{{ r.yield|floatformat:1 }}%</span>{% endif %}<br><small>{{ r.past|money:base }} &rarr; {{ r.next|money:base }}</small></span>
   <span class="r"><strong>{{ r.next|money:base }}</strong><br><small class="{{ r.change|tone }}">{% if r.pct is not None %}{{ r.pct|pct }}{% else %}new{% endif %}</small></span></a>
 {% endfor %}
 </div>
