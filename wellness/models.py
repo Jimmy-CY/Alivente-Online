@@ -344,6 +344,10 @@ class WorkoutSession(models.Model):
     # finishing it then keeps that length rather than the minutes it took
     # to type it in.
     minutes = models.PositiveSmallIntegerField(null=True, blank=True)
+    # RB08.1, 22 Dec 2026 - time a workout was closed before it was
+    # continued: not part of its length. (RB08 moved the start instead,
+    # which put a continued workout out of date order.)
+    paused_seconds = models.PositiveIntegerField(default=0)
 
     class Meta:
         db_table = 'wellness_workout_session'
@@ -351,6 +355,14 @@ class WorkoutSession(models.Model):
 
     def __str__(self):
         return '%s on %s' % (self.name, self.date)
+
+    def length_seconds(self):
+        """How long it took - finished less started, less any time it was
+        closed before being continued. 0 while it is open."""
+        if not (self.finished_at and self.started_at):
+            return 0
+        return max(0, (self.finished_at - self.started_at).total_seconds()
+                   - (self.paused_seconds or 0))
 
 
 class WorkoutSet(models.Model):

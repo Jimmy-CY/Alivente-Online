@@ -57,7 +57,7 @@ def files(user, journal=True, photos=False, cycle=True):
                     .order_by('date', 'started_at'))
     out['workouts.csv'] = _csv(
         [(s.date, s.name,
-          int((s.finished_at - s.started_at).total_seconds() // 60)
+          int(s.length_seconds() // 60)
           if s.finished_at else '', s.effort, s.calories, s.note)
          for s in sessions],
         ['Date', 'Workout', 'Minutes', 'Effort (1-10)', 'Calories', 'Note'])

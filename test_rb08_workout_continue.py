@@ -67,12 +67,38 @@ class Continue(Base):
         self.s.finished_at = self.s.finished_at - dt.timedelta(hours=2)   # finished two hours ago
         self.s.started_at = self.s.started_at - dt.timedelta(hours=2)
         self.s.save()
+        start = self.s.started_at
         r = self.c.post('/wellness/workouts/%d/continue/' % self.s.pk)
         self.assertRedirects(r, '/wellness/workouts/%d/live/' % self.s.pk, fetch_redirect_response=False)
         self.s.refresh_from_db()
         self.assertIsNone(self.s.finished_at)
-        elapsed = timezone.now() - self.s.started_at
+        self.assertEqual(self.s.started_at, start)                     # RB08.1: the start stays put
+        r = self.get('/wellness/workouts/%d/live/' % self.s.pk)
+        clock_start = dt.datetime.fromtimestamp(r.context['started_ms'] / 1000, tz=dt.timezone.utc)
+        elapsed = timezone.now() - clock_start
         self.assertLess(abs((elapsed - length).total_seconds()), 5)   # not the two hours in between
+        self.c.post('/wellness/workouts/%d/finish/' % self.s.pk, {})
+        self.s.refresh_from_db()
+        self.assertLess(abs(self.s.length_seconds() - length.total_seconds()), 5)
+
+    def test_order_and_repair(self):
+        from io import StringIO
+        from django.core.management import call_command
+        # an RB08-style continued workout: dated 3 days ago, start moved to today
+        old = WorkoutSession.objects.create(user=self.u, name='Old R8', date=timezone.localdate() - dt.timedelta(days=3),
+                                            started_at=timezone.now() - dt.timedelta(minutes=40),
+                                            finished_at=timezone.now())
+        out = StringIO()
+        call_command('fix_continued_workouts', stdout=out)
+        self.assertIn('Dry run', out.getvalue())
+        old.refresh_from_db()
+        self.assertEqual(timezone.localtime(old.started_at).date(), timezone.localdate())   # untouched
+        call_command('fix_continued_workouts', '--apply', stdout=StringIO())
+        old.refresh_from_db()
+        self.assertEqual(timezone.localtime(old.started_at).date(), old.date)
+        self.assertLess(abs(old.length_seconds() - 40 * 60), 2)
+        self.assertEqual(list(WorkoutSession.objects.filter(user=self.u).values_list('name', flat=True)),
+                         ['Test R8', 'Old R8'])
         self.get('/wellness/workouts/%d/live/' % self.s.pk)
 
 

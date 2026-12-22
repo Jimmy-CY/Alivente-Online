@@ -67,8 +67,7 @@ def summary(user, monday):
     minutes = 0
     for s in sessions:
         if s.finished_at and s.started_at:
-            minutes += int((s.finished_at - s.started_at).total_seconds()
-                           // 60)
+            minutes += int(s.length_seconds() // 60)
     records = WorkoutSet.objects.filter(
         session__in=sessions, is_pr=True, done=True).count()
     # RA80 - kilos lifted in the week, and what that weighs as much as.

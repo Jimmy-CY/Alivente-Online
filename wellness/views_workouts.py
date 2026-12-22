@@ -82,8 +82,7 @@ def _week_totals(user, start):
         user=user, finished_at__isnull=False, date__gte=start,
         date__lte=end))
     sets = WorkoutSet.objects.filter(session__in=ss, done=True)
-    mins = sum(int((s.finished_at - s.started_at).total_seconds() // 60)
-               for s in ss if s.started_at)
+    mins = sum(int(s.length_seconds() // 60) for s in ss if s.started_at)
     kg = int(TR.volume(sets.values_list('weight', 'reps')))
     return {'count': len(ss), 'minutes': mins,
             'time': ('%d h %d min' % divmod(mins, 60)) if mins >= 60
@@ -416,7 +415,8 @@ def session_live(request, pk):
     return render(request, 'wellness/session_live.html', {
         'tab': 'workouts', 's': s, 'blocks': _session_blocks(request, s),
         'groups': _routine_page_groups(request.user),
-        'started_ms': int(s.started_at.timestamp() * 1000),
+        # RB08.1 - the clock leaves out time the workout was closed.
+        'started_ms': int((s.started_at.timestamp() + (s.paused_seconds or 0)) * 1000),
         'tip': _tip(profile, ['workout_previous']),
     })
 
@@ -603,9 +603,10 @@ def session_finish(request, pk):
 # --------------------------------------------------------------------------
 # RB08, 22 Dec 2026 - Demetri's workout feedback:
 #  1. "Continue this workout" on a finished one. The clock stops at Finish
-#     and carries on from where it stopped: the start moves on by the time
-#     it was closed, so its length is only the time spent in it. (A workout
-#     logged afterwards keeps the length that was typed in.)
+#     and carries on from where it stopped: the time it was closed is kept
+#     in paused_seconds and left out of its length (RB08.1 - RB08 moved the
+#     start, which put it out of date order). (A workout logged afterwards
+#     keeps the length that was typed in.)
 #  2. Your own exercise made inside a workout goes straight into it.
 #  3. An exercise in a workout can be changed or removed.
 # --------------------------------------------------------------------------
@@ -614,10 +615,13 @@ def session_finish(request, pk):
 def session_continue(request, pk):
     s = get_object_or_404(WorkoutSession, pk=pk, user=request.user,
                           finished_at__isnull=False)
+    # RB08.1 - the start stays put (it orders the workouts and decides
+    # "last time"); the time it was closed is kept apart and left out.
     if not s.minutes:
-        s.started_at = s.started_at + (timezone.now() - s.finished_at)
+        s.paused_seconds = (s.paused_seconds or 0) + max(
+            0, int((timezone.now() - s.finished_at).total_seconds()))
     s.finished_at = None
-    s.save(update_fields=['started_at', 'finished_at'])
+    s.save(update_fields=['paused_seconds', 'finished_at'])
     return redirect('wellness:session_live', pk=s.pk)
 
 
@@ -712,8 +716,7 @@ def session_detail(request, pk):
         if not blocks or blocks[-1]['exercise'].pk != st.exercise_id:
             blocks.append({'exercise': st.exercise, 'sets': []})
         blocks[-1]['sets'].append(st)
-    secs = ((s.finished_at - s.started_at).total_seconds()
-            if s.finished_at else 0)
+    secs = s.length_seconds()
     volume = int(TR.volume([(x.weight, x.reps) for x in sets]))
     return render(request, 'wellness/session_detail.html', {
         'likeness': LK.likeness(volume),   # RA80 - 'about the weight of...'
