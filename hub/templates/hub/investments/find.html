@@ -18,7 +18,7 @@
   var q = document.getElementById('q'), box = document.getElementById('res'), msg = document.getElementById('msg'), t, n = 0;
   var KIND = {share: 'share', etf: 'ETF', fund: 'fund', index: 'index'};
   function esc(s) { var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
-  q.addEventListener('input', function () { clearTimeout(t); t = setTimeout(go, 300); });
+  q.addEventListener('input', function () { clearTimeout(t); t = setTimeout(go, 500); });
   function go() {
     var v = q.value.trim(), me = ++n;
     if (v.length < 2) { box.hidden = true; return; }

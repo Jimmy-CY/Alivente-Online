@@ -14,7 +14,7 @@
     <a aria-label="Back to Compliance" href="{% url 'compliance_page' %}?tab=investments" class="btn action-back">
       <i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
   </div>
-  <p class="page-note inv-asof">{% if pf.as_of %}Prices as of {{ pf.as_of|date:"H:i" }}{% if pf.as_of|date:"Ymd" != now_ymd %} on {{ pf.as_of|date:"j M" }}{% endif %} &middot; about 15 minutes late{% endif %}
+  <p class="page-note inv-asof">{% if pf.as_of %}Prices as of {{ pf.as_of|date:"H:i" }}{% if pf.as_of|date:"Ymd" != now_ymd %} on {{ pf.as_of|date:"j M" }}{% endif %} &middot; about 15 minutes late{% endif %}{% if pf.pause %} &middot; <strong>{{ pf.pause }}</strong>{% endif %}
     {% if pf.holdings %}&middot; {% if pf.open_markets %}{{ pf.open_markets|length }} market{{ pf.open_markets|length|pluralize }} open{% else %}markets closed &ndash; last close shown{% endif %} &middot; <a href="?refresh=1{% if account %}&amp;account={{ account.pk }}{% endif %}">Refresh</a>{% endif %}
     &middot; all in {{ pf.base }}<span data-updating hidden> &middot; <strong>Updating prices&hellip;</strong></span></p>
 

@@ -3,7 +3,7 @@
 {% block title %}Investments{% endblock %}
 {% block right %}<a class="p-iconbtn" href="?refresh=1" aria-label="Refresh prices"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% include 'hub/_icon.html' with name='refresh' %}</svg></a>{% endblock %}
 {% block heading %}Investments{% endblock %}
-{% block sub %}{% if pf.as_of %}Prices as of {{ pf.as_of|date:"H:i" }}{% if pf.as_of|date:"Ymd" != today|date:"Ymd" %}, {{ pf.as_of|date:"j M" }}{% endif %} &middot; 15 min late{% else %}Your shares, in {{ pf.base }}{% endif %}<span data-updating hidden> &middot; updating&hellip;</span>{% endblock %}
+{% block sub %}{% if pf.as_of %}Prices as of {{ pf.as_of|date:"H:i" }}{% if pf.as_of|date:"Ymd" != today|date:"Ymd" %}, {{ pf.as_of|date:"j M" }}{% endif %} &middot; 15 min late{% else %}Your shares, in {{ pf.base }}{% endif %}{% if pf.pause %} &middot; {{ pf.pause }}{% endif %}<span data-updating hidden> &middot; updating&hellip;</span>{% endblock %}
 {% block style %}{% include 'hub/investments/_style.html' %}{% endblock %}
 {% block main %}
 {% for m in messages %}<div class="p-msg">{{ m }}</div>{% endfor %}

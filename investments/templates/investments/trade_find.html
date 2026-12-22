@@ -42,7 +42,7 @@
     var q = document.getElementById('q'), msg = document.getElementById('msg'), tab = document.getElementById('res'), body = tab.querySelector('tbody'), t, n = 0;
     var KIND = {share: 'Share', etf: 'ETF', fund: 'Fund', index: 'Index'};
     function esc(s) { var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
-    q.addEventListener('input', function () { clearTimeout(t); t = setTimeout(go, 300); });
+    q.addEventListener('input', function () { clearTimeout(t); t = setTimeout(go, 500); });
     function go() {
       var v = q.value.trim(), me = ++n;
       if (v.length < 2) { tab.hidden = true; msg.textContent = 'Type at least two letters.'; return; }

@@ -17,6 +17,8 @@ import datetime as dt
 from collections import defaultdict
 from decimal import Decimal
 
+from django.utils import timezone
+
 from .market import Rates
 from .models import PriceBar, Settings, Trade
 
@@ -98,7 +100,12 @@ class Position:
         paid_fx = (self.cost_base / self.cost_ccy) if self.cost_ccy else self.fx_now
         self.price_effect = (self.qty * self.price - self.cost_ccy) * paid_fx
         self.currency_effect = self.unrealised - self.price_effect
-        if inst.prev_close:
+        # RB07.5 - "Today" is today's trading only: until the market opens
+        # (the latest price is from an earlier day) it is nil, and the price
+        # shown is the last close.
+        if inst.price_at and timezone.localtime(inst.price_at).date() < timezone.localdate():
+            self.today, self.today_pct = Z, Z
+        elif inst.prev_close:
             self.today = self.qty * (self.price - inst.prev_close) * self.fx_now
             self.today_pct = (self.price / inst.prev_close - 1) * 100
 
@@ -153,6 +160,8 @@ class Portfolio:
         self.dividends = sum((p.div_net for p in self.all.values()), Z)
         for p in h:
             p.weight = (p.value / self.value * 100) if (p.value and self.value) else None
+        from .market import pause_text
+        self.pause = pause_text()          # RB07.5: why the prices are the last known, if Yahoo is paused
         stamps = [p.inst.price_at for p in h if p.inst.price_at]
         self.as_of = max(stamps) if stamps else None
         self.open_markets = [p.inst for p in h if p.inst.market_open]

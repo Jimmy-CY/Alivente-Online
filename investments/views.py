@@ -147,11 +147,16 @@ def refresh_json(request):
     # on the next open.
     import time
     t0 = time.monotonic()
-    failed = refresh_for(request.user, force=request.GET.get('force') == '1', since=since,
-                         only=only or None, extra=extra)
-    left = BUDGET_SECONDS - (time.monotonic() - t0)
-    if request.GET.get('div') == '1' and left >= 3:
-        market.refresh_dividends(only, force=request.GET.get('force') == '1', seconds=min(left, market.PAGE_SECONDS))
+    log.info('investments: background fetch start, %d shares', len(only) + len(extra))
+    try:        # RB07.5: always an answer the page can read
+        failed = refresh_for(request.user, force=request.GET.get('force') == '1', since=since,
+                             only=only or None, extra=extra)
+        left = BUDGET_SECONDS - (time.monotonic() - t0)
+        if request.GET.get('div') == '1' and left >= 3:
+            market.refresh_dividends(only, force=request.GET.get('force') == '1', seconds=min(left, market.PAGE_SECONDS))
+    except Exception as e:
+        log.exception('investments: background fetch broke')
+        return JsonResponse({'failed': len(only) + len(extra), 'error': type(e).__name__})
     log.info('investments: background fetch %.1fs, %s failed', time.monotonic() - t0, failed)
     return JsonResponse({'failed': failed})
 

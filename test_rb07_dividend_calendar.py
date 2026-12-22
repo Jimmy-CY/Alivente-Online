@@ -8,6 +8,7 @@ background. The fake price service of test_rb06 stands in for Yahoo.
     python test_rb07_dividend_calendar.py
 """
 import datetime as dt
+from unittest import mock
 import sys
 from decimal import Decimal as D
 
@@ -122,6 +123,69 @@ class Calendar(Base):
         self.assertContains(r, 'last 12 &rarr; next 12')
         self.assertContains(r, 'inv-bars')
         self.assertEqual(len(C.build(self.u)['next_months']), 12)
+
+
+class TodayBeforeTheOpen(Calendar):
+    """RB07.5 - until a market trades today, Today is nil: the price is
+    yesterday's close."""
+    def test_nil_before_the_open(self):
+        from investments import engine
+        from django.utils import timezone
+        self.inst.last_price, self.inst.prev_close = D('110'), D('100')
+        self.inst.price_at = timezone.now() - dt.timedelta(days=1)
+        self.inst.save()
+        pf = engine.Portfolio(self.u)
+        self.assertEqual((pf.today, pf.holdings[0].today_pct), (0, 0))
+        self.inst.price_at = timezone.now()
+        self.inst.save()
+        pf = engine.Portfolio(self.u)
+        self.assertGreater(pf.today, 0)
+
+    def test_failed_dividends_wait_an_hour(self):
+        from django.utils import timezone
+        def broken(self_, symbol, start=None):
+            raise RuntimeError('no')
+        with mock.patch.object(market.PROVIDER.__class__, 'dividends', broken):
+            market.refresh_dividends([self.inst])
+        self.inst.refresh_from_db()
+        self.assertFalse(market.needs_dividends([self.inst]))
+        self.inst.div_checked_at = timezone.now() - dt.timedelta(hours=24, minutes=1)
+        self.assertTrue(market.needs_dividends([self.inst]))
+
+
+class YahooBacksOff(Calendar):
+    """RB07.5 - limited or silent: every Yahoo request waits, pages say why."""
+    def tearDown(self):
+        from django.core.cache import cache
+        cache.delete(market.PAUSE_KEY)
+        super().tearDown()
+
+    def test_limited_pauses_everything(self):
+        class YFRateLimitError(Exception):
+            pass
+        market.note(YFRateLimitError('Too Many Requests. Rate limited.'))
+        self.assertTrue(market.paused())
+        self.assertFalse(market.needs_refresh([self.inst]))
+        self.assertEqual(market.refresh([self.inst], force=True), 0)
+        with self.assertRaises(LookupError):
+            market.search('citigroup')
+        r = self.client.get('/app/investments/?fresh=1')
+        self.assertContains(r, 'Yahoo has asked us to slow down')
+        r = self.client.get('/investments/search/?q=citi')
+        self.assertEqual(r.status_code, 503)
+        self.assertIn('slow down', r.json()['error'])
+
+    def test_silent_search_is_cut_off(self):
+        import time
+        def slow(self_, q):
+            time.sleep(3)
+            return []
+        with mock.patch.object(market.PROVIDER.__class__, 'search', slow):
+            t = time.monotonic()
+            with self.assertRaises(TimeoutError):
+                market.ask(market.PROVIDER.search, 'x', seconds=1)
+            self.assertLess(time.monotonic() - t, 2)
+        self.assertIn('not answering', market.pause_text())
 
 
 class Sorting(Base):

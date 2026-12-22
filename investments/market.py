@@ -69,7 +69,7 @@ class Yahoo:
     def search(self, q):
         import yfinance as yf
         out = []
-        for r in yf.Search(q, max_results=12, news_count=0).quotes:
+        for r in yf.Search(q, max_results=12, news_count=0, timeout=TIMEOUT).quotes:
             qt = r.get('quoteType')
             if qt not in KIND or not r.get('symbol'):
                 continue
@@ -166,6 +166,7 @@ class Yahoo:
         out = {}
         for f, c in futs.items():
             if f not in done or f.exception() is not None:
+                note(f.exception() if f in done else None)
                 continue
             q = f.result()
             for d, v in q.get('bars') or []:
@@ -179,6 +180,66 @@ PROVIDER = Yahoo()
 
 
 # ---- instruments -----------------------------------------------------------
+# ---- RB07.5: when Yahoo asks us to slow down, or does not answer -----------------------
+# Yahoo limits how often a server may ask ("Too Many Requests"), and at times
+# just does not answer. Asking again on every open (the phone's search asks
+# on every letter) keeps a block going and ties up the web server's three
+# workers, so then every Yahoo request - prices, search, dividends, rates -
+# waits a while: PAUSE_MINUTES when limited, QUIET_MINUTES when silent. The
+# pages show the last known prices and say why. And nothing asks Yahoo in
+# the page's own time without a firm limit (ask()).
+PAUSE_KEY, PAUSE_MINUTES, QUIET_MINUTES = 'inv_yahoo_pause', 15, 5
+
+
+def _limited(e):
+    t = '%s %s' % (type(e).__name__, e)
+    return 'RateLimit' in t or 'Too Many Requests' in t or ' 429' in t
+
+
+def pause(minutes, why):
+    if not cache.get(PAUSE_KEY):
+        until = timezone.now() + dt.timedelta(minutes=minutes)
+        cache.set(PAUSE_KEY, {'until': until, 'why': why}, minutes * 60)
+        log.warning('investments: Yahoo %s - pausing until %s', why, until)
+
+
+def note(e):
+    """Pause Yahoo if this failure was it limiting us."""
+    if e is not None and _limited(e):
+        pause(PAUSE_MINUTES, 'is limiting requests (%s)' % e)
+
+
+def paused():
+    """{'until', 'why'} while Yahoo requests wait, or None."""
+    return cache.get(PAUSE_KEY)
+
+
+def pause_text():
+    """For the pages: why the prices are the last known."""
+    p = paused()
+    if not p:
+        return ''
+    t = timezone.localtime(p['until']).strftime('%H:%M')
+    if 'limiting' in p['why']:
+        return 'Yahoo has asked us to slow down \u2013 prices resume after %s' % t
+    return 'Yahoo is not answering \u2013 trying again after %s' % t
+
+
+def ask(fn, *args, seconds=8):
+    """RB07.5 - a Yahoo call made while someone waits, cut off after
+    `seconds` (the web server stops a request at 30). Raises TimeoutError."""
+    from concurrent.futures import ThreadPoolExecutor, TimeoutError as Late
+    ex = ThreadPoolExecutor(max_workers=1)
+    f = ex.submit(fn, *args)
+    try:
+        return f.result(timeout=seconds)
+    except Late:
+        pause(QUIET_MINUTES, 'is not answering')
+        raise TimeoutError('Yahoo did not answer in %s seconds' % seconds)
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
+
+
 def search(q):
     """Listings for a ticker or a company name - for the Add a trade search."""
     q = (q or '').strip()
@@ -188,9 +249,12 @@ def search(q):
     hit = cache.get(key)
     if hit is not None:
         return hit
+    if paused():
+        raise LookupError(pause_text().replace('prices resume', 'the search is back') + '.')
     try:
-        rows = PROVIDER.search(q)
+        rows = ask(PROVIDER.search, q)
     except Exception as e:                       # the network, Yahoo changing
+        note(e)
         log.warning('investments search %r failed: %s', q, e)
         raise LookupError('The share search is not answering just now. Try again in a minute.')
     for r in rows:
@@ -252,7 +316,9 @@ def add_instrument(symbol, picked=None):
     if inst:
         return inst
     picked = picked or {}
-    data = PROVIDER.quote(symbol)
+    if paused():
+        raise LookupError(pause_text() + '.')
+    data = ask(PROVIDER.quote, symbol, seconds=10)
     kind = picked.get('kind') or data.get('kind') or 'share'
     inst = Instrument(symbol=symbol[:32], name=(picked.get('name') or data.get('name') or symbol)[:160],
                       kind=kind, sector=(picked.get('sector') or ('Fund' if kind in ('etf', 'fund') else ''))[:60],
@@ -276,6 +342,8 @@ def index(symbol, name):
 def needs_refresh(instruments, since=None):
     """RB06.2: would refresh() ask the network? Pages answer at once from
     what is stored and, when this is true, fetch afterwards."""
+    if paused():
+        return False             # RB07.5: nothing to fetch while Yahoo asks us to wait
     cut = timezone.now() - dt.timedelta(minutes=CACHE_MINUTES)
     for i in instruments:
         if not i.checked_at or i.checked_at < cut:
@@ -303,6 +371,8 @@ def _refresh(instruments, force=False, since=None):
     the next open, the page shows the last known price. Returns how many
     could not be fetched."""
     from concurrent.futures import wait
+    if paused():
+        return 0                 # RB07.5: Yahoo asked us to wait - the last known prices stand
     cut = timezone.now() - dt.timedelta(minutes=CACHE_MINUTES)
     jobs = []
     for inst in instruments:
@@ -331,6 +401,8 @@ def _refresh(instruments, force=False, since=None):
     ex.shutdown(wait=False, cancel_futures=True)
     for f, inst in pfuts.items():
         cache.set('inv_prof:' + inst.symbol, 1, 86400)
+        if f in done and f.exception() is not None:
+            note(f.exception())
         if f in done and f.exception() is None:
             got = f.result()
             changed = []
@@ -344,10 +416,13 @@ def _refresh(instruments, force=False, since=None):
     for f, (inst, start, need_hist) in futs.items():
         if f not in done or f.exception() is not None:
             failed += 1
+            note(f.exception() if f in done else None)
             log.warning('investments price %s failed: %s', inst.symbol,
                         f.exception() if f in done else 'too slow')
             continue
         _apply(inst, f.result(), since=start if need_hist else None)
+    if futs and failed == len(futs):
+        pause(QUIET_MINUTES, 'is not answering (no price came back)')
     return failed
 
 
@@ -361,10 +436,13 @@ def ensure_history(inst, since):
     if budget >= HISTORY_PER_MINUTE:
         return False
     cache.set('inv_hist_budget', budget + 1, 60)
+    if paused():
+        return False
     try:
         _apply(inst, PROVIDER.quote(inst.symbol, start=since), since=since)
         return True
     except Exception as e:
+        note(e)
         log.warning('investments history %s failed: %s', inst.symbol, e)
         return False
 
@@ -422,6 +500,7 @@ def fx_fetch(plan):
     try:
         return PROVIDER.fx(want, start) or {}
     except Exception as e:
+        note(e)
         log.warning('investments Yahoo rates failed too: %s', e)
         return {}
 
@@ -445,6 +524,8 @@ DIV_HOURS = 24          # a share's dividends are asked for once a day at most
 
 
 def needs_dividends(instruments):
+    if paused():
+        return False
     cut = timezone.now() - dt.timedelta(hours=DIV_HOURS)
     return any(i.kind in ('share', 'etf', 'fund') and (not i.div_checked_at or i.div_checked_at < cut)
                for i in instruments)
@@ -459,7 +540,7 @@ def refresh_dividends(instruments, force=False, seconds=None):
         cut = timezone.now() - dt.timedelta(hours=DIV_HOURS)
         todo = [i for i in instruments if i.kind in ('share', 'etf', 'fund')
                 and (force or not i.div_checked_at or i.div_checked_at < cut)]
-        if not todo:
+        if not todo or paused():
             return 0
         # RB07.2: from the first purchase (or three years), so the Value page
         # can count the dividends of any period
@@ -475,8 +556,12 @@ def refresh_dividends(instruments, force=False, seconds=None):
         for f, inst in futs.items():
             if f not in done or f.exception() is not None:
                 failed += 1
+                note(f.exception() if f in done else None)
                 log.warning('investments dividends %s failed: %s', inst.symbol,
                             f.exception() if f in done else 'too slow')
+                # RB07.5: try it again in an hour, not on every open
+                inst.div_checked_at = timezone.now() - dt.timedelta(hours=DIV_HOURS - 1)
+                inst.save(update_fields=['div_checked_at'])
                 continue
             data = f.result()
             raw = data.get('currency') or ''
