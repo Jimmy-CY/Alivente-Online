@@ -227,6 +227,15 @@ class Pages(Base):
         r = self.client.post('/investments/import/', {'text': csv, 'confirm': '1'})
         self.assertEqual(Trade.objects.count(), 2)                # a second run doubles nothing
 
+    def test_pie_groups_beyond_eight(self):
+        from investments import charts
+        rows = [('S%d' % i, D(100 - i), D(10) - D(i) / 2) for i in range(11)]
+        g = charts.pie_groups(rows)
+        self.assertEqual(len(g), 8)
+        self.assertEqual(g[-1][0], 'Other (4)')
+        self.assertEqual(g[-1][4], ['S7', 'S8', 'S9', 'S10'])
+        self.assertIn('Other (4)', charts.pie(g, str))
+
     def test_reports_are_the_allocation(self):
         """RB07.2 - Reports is the allocation only; no export any more."""
         self.buy('VWCE.DE', 10, 100, days_ago=40)
@@ -234,6 +243,9 @@ class Pages(Base):
         for h in ('By holding', 'By sector', 'By country', 'By currency'):
             self.assertContains(r, h)
         self.assertNotContains(r, 'for the tax return')
+        self.assertContains(r, 'data-view="pie"')                  # RB07.6: Bars | Pie
+        self.assertContains(r, 'inv-pie')
+        self.assertContains(r, 'var(--alv-series-1)')
         self.assertNotContains(r, 'Export')
         self.assertEqual(self.client.get('/investments/reports/export/').status_code, 404)
 

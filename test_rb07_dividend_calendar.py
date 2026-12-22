@@ -136,6 +136,9 @@ class TodayBeforeTheOpen(Calendar):
         self.inst.save()
         pf = engine.Portfolio(self.u)
         self.assertEqual((pf.today, pf.holdings[0].today_pct), (0, 0))
+        self.inst.market_open = False
+        self.inst.save()
+        self.assertContains(self.client.get('/app/investments/?fresh=1'), 'markets closed &ndash; last close shown')
         self.inst.price_at = timezone.now()
         self.inst.save()
         pf = engine.Portfolio(self.u)

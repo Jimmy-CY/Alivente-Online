@@ -535,12 +535,19 @@ def reports(request):
 
 def allocation(pf):
     """RB07.3 - the four splits, for the computer and the phone:
-    [(title, icon, [(name, value, %, bar width - the largest is full)])]."""
-    def rows(attr):
+    [(title, icon, [(name, value, %, bar width, colour no.)], pie)]. RB07.6:
+    with a pie (charts.pie - the largest seven, the rest as Other) and each
+    row's slice colour, for the Bars | Pie switch."""
+    from investments.templatetags.invest import money
+
+    def split(title, icon, attr):
         r = pf.split(attr)
         top = max((x[2] for x in r), default=0) or 1
-        return [(n, v, p, p / top * 100) for n, v, p in r]
-    return [('By holding', 'fa-briefcase', rows('holding')), ('By sector', 'fa-industry', rows('sector')),
-            ('By country', 'fa-globe-europe', rows('country')), ('By currency', 'fa-coins', rows('currency'))]
+        slices = charts.pie_groups(r)
+        colour = {n: s[3] for s in slices for n in s[4]}
+        rows = [(n, v, p, p / top * 100, colour.get(n, charts.SLICES)) for n, v, p in r]
+        return (title, icon, rows, charts.pie(slices, lambda v: money(v, pf.base)))
+    return [split('By holding', 'fa-briefcase', 'holding'), split('By sector', 'fa-industry', 'sector'),
+            split('By country', 'fa-globe-europe', 'country'), split('By currency', 'fa-coins', 'currency')]
 
 

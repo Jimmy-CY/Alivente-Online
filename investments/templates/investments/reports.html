@@ -11,12 +11,16 @@
   </div>
   <p class="page-note inv-asof">Where your money is today &middot; {{ pf.value|money:pf.base }} at today&rsquo;s prices<span data-updating hidden> &middot; <strong>Updating&hellip;</strong></span></p>
   {% if pf.holdings %}
-  <div class="inv-alloc">
-    {% for title, icon, rows in splits %}
+  {# RB07.6 - Bars | Pie, remembered in this browser #}
+  <div class="inv-view" role="group" aria-label="Show as"><button type="button" data-view="bars" aria-pressed="true"><i class="fas fa-bars"></i> Bars</button><button type="button" data-view="pie" aria-pressed="false"><i class="fas fa-chart-pie"></i> Pie</button></div>
+  <div class="inv-alloc" data-view="bars">
+    {% for title, icon, rows, pie in splits %}
     <div class="alv-card">
       <div class="alv-card-head"><i class="fas {{ icon }}"></i><span class="alv-card-title">{{ title }}</span><span class="alv-card-aside alv-tag">{{ rows|length }}</span></div>
       <div class="alv-card-body">
-        {% for n, v, p, w in rows %}<div class="inv-arow"><span class="n" title="{{ n }}">{{ n }}</span><span class="t"><span style="width: {{ w|floatformat:1 }}%"></span></span><span class="p">{{ p|floatformat:1 }}%</span><span class="v">{{ v|money:pf.base }}</span></div>{% endfor %}
+        <div class="as-bars">{% for n, v, p, w, c in rows %}<div class="inv-arow"><span class="n" title="{{ n }}">{{ n }}</span><span class="t"><span style="width: {{ w|floatformat:1 }}%"></span></span><span class="p">{{ p|floatformat:1 }}%</span><span class="v">{{ v|money:pf.base }}</span></div>{% endfor %}</div>
+        <div class="as-pie"><div class="pie-wrap">{{ pie }}{% include "investments/_bartip.html" with bartip_hint="Hover over a slice to see it." %}</div>
+          <div class="pie-legend">{% for n, v, p, w, c in rows %}<div class="inv-lrow"><i style="background: var(--alv-series-{{ c }})"></i><span class="n" title="{{ n }}">{{ n }}</span><span class="p">{{ p|floatformat:1 }}%</span><span class="v">{{ v|money:pf.base }}</span></div>{% endfor %}</div></div>
       </div>
     </div>
     {% endfor %}
@@ -26,6 +30,19 @@
 </div>
 {% include "investments/_style.html" %}
 {% include "investments/_later.html" %}
+<script>
+(function () {   // RB07.6 - Bars | Pie
+  var box = document.querySelector('.inv-alloc'), btns = document.querySelectorAll('.inv-view button');
+  if (!box) return;
+  function set(v) {
+    box.setAttribute('data-view', v);
+    btns.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-view') === v ? 'true' : 'false'); });
+    try { localStorage.setItem('inv_alloc_view', v); } catch (e) {}
+  }
+  btns.forEach(function (b) { b.addEventListener('click', function () { set(b.getAttribute('data-view')); }); });
+  try { var v = localStorage.getItem('inv_alloc_view'); if (v === 'pie') set('pie'); } catch (e) {}
+})();
+</script>
 <style>
   .inv-alloc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   @media (max-width: 900px) { .inv-alloc { grid-template-columns: 1fr; } }
@@ -36,5 +53,21 @@
   .inv-arow .t span { display: block; height: 100%; border-radius: 999px; background: var(--alv-accent); }
   .inv-arow .p { text-align: right; font-weight: 700; color: var(--alv-ink-strong); font-variant-numeric: tabular-nums; }
   .inv-arow .v { text-align: right; color: var(--alv-ink-soft); font-variant-numeric: tabular-nums; }
+  .inv-view { display: flex; justify-content: center; gap: 0; margin: 0 0 16px; }
+  .inv-view button { border: 1px solid var(--alv-line); background: var(--alv-paper); color: var(--alv-ink); padding: 6px 16px; font-size: 0.9rem; font-weight: 600; min-height: 36px; }
+  .inv-view button:first-child { border-radius: 999px 0 0 999px; }
+  .inv-view button:last-child { border-radius: 0 999px 999px 0; border-left: 0; }
+  .inv-view button[aria-pressed="true"] { background: var(--alv-accent); border-color: var(--alv-accent); color: var(--alv-on-accent, var(--alv-paper)); }
+  .inv-alloc[data-view="bars"] .as-pie, .inv-alloc[data-view="pie"] .as-bars { display: none; }
+  .as-pie .pie-wrap { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 20px; align-items: center; margin-bottom: 14px; }
+  .pie-wrap .bar-tip { font-size: 13px; margin-top: 0; }
+  .inv-pie [data-tip] { cursor: pointer; }
+  .inv-pie path.on, .inv-pie circle.on { opacity: .75; }
+  .inv-lrow { display: grid; grid-template-columns: 12px minmax(0, 1fr) 3.8rem 6rem; gap: 10px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--alv-line); font-size: 0.9rem; }
+  .inv-lrow:last-child { border-bottom: 0; }
+  .inv-lrow i { width: 12px; height: 12px; border-radius: 3px; }
+  .inv-lrow .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .inv-lrow .p { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .inv-lrow .v { text-align: right; color: var(--alv-ink-soft); font-variant-numeric: tabular-nums; }
 </style>
 {% endblock %}

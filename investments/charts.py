@@ -177,3 +177,53 @@ def bars(values, labels, height=120, colour='currentColor', tips=None, width=30)
                    % (i * width + width // 2, height + 13, escape(lab)))
     out.append('</svg>')
     return mark_safe(''.join(out))
+
+
+SLICES = 8          # the house palette has eight series colours (--alv-series-1..8)
+
+
+def pie_groups(rows):
+    """RB07.6 - [(name, value, %)] largest first -> the slices: the first
+    SLICES-1 as they are and, when there are more, the rest as one "Other".
+    Returns [(name, value, %, colour no., [names])]."""
+    rows = list(rows)
+    if len(rows) <= SLICES:
+        return [(n, v, p, i + 1, [n]) for i, (n, v, p) in enumerate(rows)]
+    keep, rest = rows[:SLICES - 1], rows[SLICES - 1:]
+    out = [(n, v, p, i + 1, [n]) for i, (n, v, p) in enumerate(keep)]
+    out.append(('Other (%d)' % len(rest), sum(v for _, v, _ in rest), sum(p for _, _, p in rest),
+                SLICES, [n for n, _, _ in rest]))
+    return out
+
+
+def pie(slices, money, size=180):
+    """RB07.6 - a donut of pie_groups() slices; each carries data-tip (name,
+    %, value; for Other the shares in it) for the hover / tap box."""
+    import math
+    r, ri, c = size / 2 - 2, size / 2 - 2 - 30, size / 2
+    total = sum(float(s[2]) for s in slices) or 1
+    out = ['<svg class="inv-bars inv-pie" viewBox="0 0 %d %d" width="%d" height="%d" role="img" aria-label="Pie chart">'
+           % (size, size, size, size)]
+    a = -math.pi / 2
+    for name, value, pct, colour, names in slices:
+        tip = '%s\n%.1f%% %s' % (name, float(pct), money(value))
+        if len(names) > 1:
+            tip += '\n' + ', '.join(names)
+        frac = float(pct) / total
+        if frac <= 0:
+            continue
+        fill = 'var(--alv-series-%d)' % colour
+        if frac >= 0.9999:            # one slice: a full ring
+            out.append('<circle cx="%s" cy="%s" r="%s" fill="none" stroke="%s" stroke-width="30" data-tip="%s"></circle>'
+                       % (c, c, (r + ri) / 2, fill, escape(tip)))
+            break
+        b = a + frac * 2 * math.pi
+        big = 1 if b - a > math.pi else 0
+        p = lambda rad, ang: (c + rad * math.cos(ang), c + rad * math.sin(ang))
+        x1, y1 = p(r, a); x2, y2 = p(r, b); x3, y3 = p(ri, b); x4, y4 = p(ri, a)
+        out.append('<path d="M%.2f %.2f A%.2f %.2f 0 %d 1 %.2f %.2f L%.2f %.2f A%.2f %.2f 0 %d 0 %.2f %.2f Z" '
+                   'fill="%s" stroke="var(--alv-paper)" stroke-width="1.5" data-tip="%s"></path>'
+                   % (x1, y1, r, r, big, x2, y2, x3, y3, ri, ri, big, x4, y4, fill, escape(tip)))
+        a = b
+    out.append('</svg>')
+    return mark_safe(''.join(out))

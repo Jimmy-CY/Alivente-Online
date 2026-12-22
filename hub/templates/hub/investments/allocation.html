@@ -6,10 +6,10 @@
 {% block style %}{% include 'hub/investments/_style.html' %}{% endblock %}
 {% block main %}
 {% if pf.holdings %}
-{% for title, icon, rows in splits %}
+{% for title, icon, rows, pie in splits %}
 <p class="p-h2">{{ title }}</p>
 <div class="p-card list">
-{% for n, v, p, w in rows %}
+{% for n, v, p, w, c in rows %}
   <div class="arow"><div class="top"><span class="n">{{ n }}</span><span class="pc">{{ p|floatformat:1 }}%</span></div>
   <div class="bot"><span class="t"><span style="width: {{ w|floatformat:1 }}%"></span></span><span class="v">{{ v|money:pf.base }}</span></div></div>
 {% endfor %}
