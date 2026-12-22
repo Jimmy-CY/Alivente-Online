@@ -544,9 +544,30 @@ HOWTO += [
          'Start a routine, or "Start an empty workout" and add exercises.',
          'For each set, adjust the weight or reps and tick it. The rest '
          'timer starts - Skip whenever you are ready.',
-         'Tap Finish workout. Unticked sets are left out.',
+         'Tap Finish workout. Only ticked sets count; the others are kept '
+         'in case you continue.',
          'On "Nice work.", tap + Add calories and type your watch\'s '
          'number.']},
+    # RB08, 22 Dec 2026 - continue, your own exercise, change or remove.
+    {'q': 'Can I go back into a workout I finished?',
+     'a': 'Yes. On "Nice work." tap Continue this workout. It opens as you '
+          'left it, sets you did not tick included, and the clock carries '
+          'on from where it stopped - the time in between does not count.'},
+    {'q': 'Can I add an exercise that is not in the list, mid-workout?',
+     'a': 'Yes. Under "Add an exercise" tap + Your own exercise, fill it in '
+          'and Save: it goes straight into the workout, and it is in your '
+          'list from then on.'},
+    {'q': 'Can I change or remove an exercise in a workout?',
+     'a': 'Yes, while the workout is open.',
+     'steps': [
+         'Change exercise: pick the new one. When both are counted the same '
+         'way (kg and reps) you can keep the same sets, kg and reps, or start '
+         'fresh from its last time. Tick "Change it in the routine too" to '
+         'have it next time as well.',
+         'Remove from this workout: its sets in this workout go; other '
+         'workouts keep theirs. Tick "Take it out of the routine too" if you '
+         'are done with it.',
+         'Records are worked out again for the exercise it became.']},
     # ---- Journal, Insights
     {'q': 'How do I get the most out of Insights?',
      'a': 'Insights compares your mood on days you did something with days '

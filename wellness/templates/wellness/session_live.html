@@ -16,7 +16,7 @@
 {% if s.minutes %}<p class="w-small w-quiet" style="margin:-8px 0 0" data-past-note>Logging a workout from {{ s.started_at|date:"l j F, H:i" }}. Tick what you did, then Finish.</p>{% endif %}
 
 {% for b in blocks %}
-<section class="w-card" style="gap:10px" aria-label="{{ b.exercise.name }}">
+<section class="w-card" style="gap:10px" aria-label="{{ b.exercise.name }}" id="ex-{{ b.exercise.pk }}">
   <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
     <a href="{% url 'wellness:exercise_detail' b.exercise.pk %}" style="font-family:var(--w-serif);font-size:20px;color:inherit;text-decoration:none">{{ b.exercise.name }}</a>
     {% comment %} WL-17 - "3 × 10 · rest 90 s", "1 × 45 min". {% endcomment %}
@@ -52,7 +52,17 @@
     </form>
     {% endfor %}
   </div>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
   <form method="post" action="{% url 'wellness:set_add' s.pk %}">{% csrf_token %}<input type="hidden" name="exercise" value="{{ b.exercise.pk }}"><button class="w-btn quiet" type="submit">+ Add a set</button></form>
+  {# RB08 - change it for another, or take it out of this workout #}
+  <a class="w-btn quiet" href="{% url 'wellness:block_change' s.pk b.exercise.pk %}">Change exercise</a>
+  </div>
+  <details class="w-remove"><summary class="w-small w-quiet" style="cursor:pointer;min-height:44px;display:flex;align-items:center">Remove from this workout</summary>
+    <form method="post" action="{% url 'wellness:block_remove' s.pk b.exercise.pk %}" style="display:flex;flex-direction:column;gap:10px;margin-top:8px">{% csrf_token %}
+      <p class="w-small" style="margin:0">Take {{ b.exercise.name }} out of this workout? Its {{ b.rows|length }} set{{ b.rows|length|pluralize }} here go; other workouts keep theirs.</p>
+      {% if b.item %}<label class="w-small" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" name="routine" value="yes" style="width:22px;height:22px"> Take it out of the routine too</label>{% endif %}
+      <button class="w-btn ghost" type="submit">Remove it</button>
+    </form></details>
 </section>
 {% empty %}
 <section class="w-card soft"><p style="margin:0">An empty workout. Add your first exercise below.</p></section>
@@ -65,6 +75,8 @@
     {% for g in groups %}<optgroup label="{{ g.label }}">{% for e in g.exercises %}<option value="{{ e.pk }}">{{ e.name }}</option>{% endfor %}</optgroup>{% endfor %}
   </select>
   <button class="w-btn ghost" type="submit">Add it</button>
+  {# RB08 - not in the list? make it here, and it goes straight in #}
+  <a class="w-btn quiet" href="{% url 'wellness:exercise_new' %}?session={{ s.pk }}&amp;next={% url 'wellness:session_live' s.pk %}">+ Your own exercise</a>
 </form>
 
 <form method="post" action="{% url 'wellness:session_finish' s.pk %}" class="w-card" style="gap:12px">
@@ -73,7 +85,7 @@
   <div class="w-effort" role="radiogroup" aria-label="Effort from 1 to 10">{% for n in "123456789" %}<label><input type="radio" name="effort" value="{{ n }}"><span>{{ n }}</span></label>{% endfor %}<label><input type="radio" name="effort" value="10"><span>10</span></label></div>
   <input class="w-input" name="note" maxlength="280" placeholder="A note, if you like" aria-label="A note about this workout">
   <button class="w-btn full" type="submit">Finish workout</button>
-  <p class="w-small w-quiet" style="margin:0">Sets you did not tick are left out.</p>
+  <p class="w-small w-quiet" style="margin:0">Only ticked sets count; the others are kept if you continue it later.</p>
 </form>
 <details class="w-card">
   <summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">Discard this workout</summary>

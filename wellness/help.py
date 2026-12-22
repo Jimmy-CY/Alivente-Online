@@ -331,7 +331,12 @@ SCREENS = {
             'time - no pushing.',
             'Change the weight or reps if you need to, then tick the set.',
             'A tick starts the rest timer. Skip it whenever you are ready.',
-            'Finish when you are done - unticked sets are left out.',
+            'Finish when you are done - only ticked sets count; the others '
+            'are kept in case you continue it later.',
+            'Change exercise swaps one for another; Remove from this workout '
+            'takes it out (other workouts keep theirs).',
+            'Not in the list? + Your own exercise makes one and puts it '
+            'straight in.',
             'The screen stays awake while you train, where the phone allows '
             'it.',
         ],
@@ -349,8 +354,24 @@ SCREENS = {
                   'change it later from Recent workouts.',
                   'Your calories add up on the Workouts page, in the '
                   'Monday email and on Insights.',
+                  'Continue this workout opens it again as you left it; '
+                  'the clock carries on from where it stopped.',
                   'Delete removes the whole workout.'],
         'signs': [('--w-sand', 'A star marks a personal record.')],
+    },
+    # RB08, 22 Dec 2026
+    'block_change': {
+        'title': 'Change an exercise',
+        'purpose': 'Swap an exercise in this workout for another - say '
+                   'reverse fly for dumbbell fly.',
+        'steps': ['Pick the new exercise.',
+                  'Counted the same way (kg and reps)? Keep the same sets, '
+                  'kg and reps, or start fresh from its last time. Counted '
+                  'differently, it starts fresh.',
+                  'Tick "Change it in the routine too" to have it next '
+                  'time as well.',
+                  'Records are worked out again for the new exercise.'],
+        'signs': [],
     },
     'exercise_detail': {
         'title': 'An exercise',
@@ -681,6 +702,8 @@ NOT_SCREENS = {
     'welcome', 'habit_check', 'habit_action', 'journal_delete', 'body_delete',
     'routine_delete', 'session_start', 'set_add', 'session_finish',
     'session_delete', 'set_save', 'set_delete', 'cycle_export',
+    # RB08 - actions, not screens.
+    'session_continue', 'block_remove',
     'cycle_delete', 'tip_seen', 'manifest', 'service_worker', 'asset',
     # RA36 - a recorded line of a Guided practice: a file, not a screen.
     'voice_clip',

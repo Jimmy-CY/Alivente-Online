@@ -1,0 +1,41 @@
+{% extends "wellness/base.html" %}
+{% block title %}Change {{ old.name }} · Wellness{% endblock %}
+{% block top_left %}<a class="w-home" href="{% url 'wellness:session_live' s.pk %}#ex-{{ old.pk }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> {{ s.name }}</a>{% endblock %}
+{% block tabs %}{% endblock %}
+{% block content %}
+{% comment %} RB08, 22 Dec 2026 - change an exercise in a live workout for another.
+  Its sets can come along only when both are counted the same way (kg and
+  reps to kg and reps); otherwise it starts from the new one's last time.
+{% endcomment %}
+<header style="display:flex;flex-direction:column;gap:4px">
+  <div class="w-eyebrow">{{ s.name }}</div>
+  <h1 class="w-title">Change {{ old.name }}</h1>
+</header>
+<form method="post" class="w-card" style="gap:14px" data-change data-kind="{{ old.kind }}">
+  {% csrf_token %}
+  {% if error %}<p class="w-small" role="alert" style="margin:0;color:var(--w-rose-deep, #9A4A4A)">{{ error }}</p>{% endif %}
+  <label for="c-ex" class="w-small w-quiet">For</label>
+  <select class="w-select w-input" id="c-ex" name="exercise">
+    {% for g in groups %}<optgroup label="{{ g.label }}">{% for e in g.exercises %}{% if e.pk != old.pk %}<option value="{{ e.pk }}" data-kind="{{ e.kind }}">{{ e.name }}</option>{% endif %}{% endfor %}</optgroup>{% endfor %}
+  </select>
+  <fieldset style="border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:6px" data-keep>
+    <legend class="w-small w-quiet" style="margin-bottom:6px">Its {{ n }} set{{ n|pluralize }}{% if ticked %} ({{ ticked }} ticked){% endif %}</legend>
+    <label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="radio" name="keep" value="yes" checked style="width:22px;height:22px"> Keep the same sets, kg and reps</label>
+    <label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="radio" name="keep" value="no" style="width:22px;height:22px"> Start fresh from its last time</label>
+  </fieldset>
+  <p class="w-small w-quiet" data-nokeep hidden style="margin:0">That one is counted differently, so it starts fresh from its last time.</p>
+  {% if in_routine %}<label class="w-small" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" name="routine" value="yes" style="width:22px;height:22px"> Change it in the routine too, for next time</label>{% endif %}
+  <button class="w-btn full" type="submit">Change it</button>
+</form>
+<script>
+(function () {
+  var f = document.querySelector('[data-change]'), sel = document.getElementById('c-ex');
+  var keep = f.querySelector('[data-keep]'), no = f.querySelector('[data-nokeep]');
+  function upd() {
+    var o = sel.options[sel.selectedIndex], same = o && o.getAttribute('data-kind') === f.getAttribute('data-kind');
+    keep.hidden = !same; no.hidden = same;
+  }
+  sel.addEventListener('change', upd); upd();
+})();
+</script>
+{% endblock %}

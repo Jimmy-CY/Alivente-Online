@@ -68,6 +68,13 @@ urlpatterns = [
     path('workouts/<int:pk>/add/', W.set_add, name='set_add'),
     path('workouts/<int:pk>/finish/', W.session_finish,
          name='session_finish'),
+    # RB08 - continue a finished workout; change or remove an exercise in one.
+    path('workouts/<int:pk>/continue/', W.session_continue,
+         name='session_continue'),
+    path('workouts/<int:pk>/exercise/<int:ex>/change/', W.block_change,
+         name='block_change'),
+    path('workouts/<int:pk>/exercise/<int:ex>/remove/', W.block_remove,
+         name='block_remove'),
     path('workouts/<int:pk>/calories/', W.session_calories,
          name='session_calories'),
     path('workouts/<int:pk>/delete/', W.session_delete,

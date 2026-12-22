@@ -45,6 +45,9 @@
 {% endfor %}
 {% if s.effort or s.note %}<p class="w-quiet" style="margin:0 4px">{% if s.effort %}Effort {{ s.effort }}/10. {% endif %}{{ s.note }}</p>{% endif %}
 <a class="w-btn full" href="{% url 'wellness:workouts' %}">Done</a>
+{# RB08 - back into it; the clock carries on from where it stopped. #}
+{% if s.finished_at %}<form method="post" action="{% url 'wellness:session_continue' s.pk %}">{% csrf_token %}<button class="w-btn ghost full" type="submit">Continue this workout</button></form>
+<p class="w-small w-quiet" style="margin:-6px 4px 0;text-align:center">{% if untick %}{{ untick }} set{{ untick|pluralize }} you did not tick {% if untick == 1 %}is{% else %}are{% endif %} kept for when you continue. {% endif %}{% if not s.minutes %}The clock carries on from {{ duration }}.{% endif %}</p>{% endif %}
 <details class="w-card">
   <summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">Delete this workout</summary>
   <form method="post" action="{% url 'wellness:session_delete' s.pk %}" style="display:flex;flex-direction:column;gap:12px">{% csrf_token %}

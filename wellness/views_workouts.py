@@ -573,7 +573,9 @@ def session_finish(request, pk):
     if request.POST.get('discard') == 'yes':
         s.delete()
         return redirect('wellness:workouts')
-    s.sets.filter(done=False).delete()
+    # RB08, 22 Dec 2026 - unticked sets are kept (Demetri: "keep unticked
+    # sets"), so a workout continued later comes back whole. Every total,
+    # record, history and export counts ticked sets only.
     # PT-1 - logged afterwards: it ends when it really ended.
     s.finished_at = (s.started_at + dt.timedelta(minutes=s.minutes)
                      if s.minutes else timezone.now())
@@ -584,7 +586,7 @@ def session_finish(request, pk):
     s.note = (request.POST.get('note') or '').strip()[:280]
     s.save()
     # A habit set to tick itself from a workout is done today.
-    if s.sets.exists():
+    if s.sets.filter(done=True).exists():
         for h in Habit.objects.filter(user=request.user,
                                       auto_from='workout',
                                       archived_at__isnull=True):
@@ -598,10 +600,113 @@ def session_finish(request, pk):
     return redirect('wellness:session_detail', pk=s.pk)
 
 
+# --------------------------------------------------------------------------
+# RB08, 22 Dec 2026 - Demetri's workout feedback:
+#  1. "Continue this workout" on a finished one. The clock stops at Finish
+#     and carries on from where it stopped: the start moves on by the time
+#     it was closed, so its length is only the time spent in it. (A workout
+#     logged afterwards keeps the length that was typed in.)
+#  2. Your own exercise made inside a workout goes straight into it.
+#  3. An exercise in a workout can be changed or removed.
+# --------------------------------------------------------------------------
+@wellness_view
+@require_POST
+def session_continue(request, pk):
+    s = get_object_or_404(WorkoutSession, pk=pk, user=request.user,
+                          finished_at__isnull=False)
+    if not s.minutes:
+        s.started_at = s.started_at + (timezone.now() - s.finished_at)
+    s.finished_at = None
+    s.save(update_fields=['started_at', 'finished_at'])
+    return redirect('wellness:session_live', pk=s.pk)
+
+
+def _recheck_records(user, s, ex):
+    """The record flags of this exercise's ticked sets in this workout,
+    worked out again in order (after a change of exercise)."""
+    before = [(x.weight, x.reps, x.seconds, x.distance_m)
+              for x in _done_sets(user, ex, s)]
+    mine = []
+    for st in s.sets.filter(exercise=ex, done=True).order_by('set_no'):
+        row = (st.weight, st.reps, st.seconds, st.distance_m)
+        st.is_pr = bool(TR.is_record(row, TR.records(before + mine)))
+        st.save(update_fields=['is_pr'])
+        mine.append(row)
+
+
+def _block(s, pk):
+    return list(s.sets.filter(exercise_id=pk).order_by('set_no'))
+
+
+@wellness_view
+def block_change(request, pk, ex):
+    """Change an exercise in a live workout for another: keep its sets
+    (only when both are counted the same way) or start it fresh; in this
+    workout only, or in the routine too."""
+    s = get_object_or_404(WorkoutSession, pk=pk, user=request.user,
+                          finished_at__isnull=True)
+    old = _my_exercise(request.user, ex)
+    sets = _block(s, old.pk)
+    if not sets:
+        return redirect('wellness:session_live', pk=s.pk)
+    error = ''
+    if request.method == 'POST':
+        new = _my_exercise(request.user, request.POST.get('exercise'))
+        same_kind = new.kind == old.kind
+        keep = same_kind and request.POST.get('keep') == 'yes'
+        if new.pk == old.pk:
+            error = 'That is the same exercise.'
+        elif s.sets.filter(exercise=new).exists():
+            error = '%s is already in this workout.' % new.name
+        else:
+            pos = sets[0].position
+            if keep:
+                s.sets.filter(exercise=old).update(exercise=new)
+            else:
+                n = len(sets)
+                s.sets.filter(exercise=old).delete()
+                last = _last_sets(request.user, new, s)
+                for i in range(1, n + 1):
+                    src = last[i - 1] if len(last) >= i else (last[-1] if last else None)
+                    WorkoutSet.objects.create(
+                        session=s, exercise=new, position=pos, set_no=i,
+                        weight=src.weight if src and new.kind == 'weight' else None,
+                        reps=src.reps if src and new.kind in ('weight', 'reps') else None,
+                        seconds=src.seconds if src and new.kind == 'time' else None)
+            _recheck_records(request.user, s, new)
+            if request.POST.get('routine') == 'yes' and s.routine_id:
+                it = s.routine.items.filter(exercise=old).first()
+                if it and not s.routine.items.filter(exercise=new).exists():
+                    it.exercise = new
+                    it.save(update_fields=['exercise'])
+            return redirect('wellness:session_live', pk=s.pk)
+    return render(request, 'wellness/block_change.html', {
+        'tab': 'workouts', 's': s, 'old': old, 'n': len(sets),
+        'ticked': sum(1 for x in sets if x.done), 'error': error,
+        'groups': _routine_page_groups(request.user),
+        'in_routine': bool(s.routine_id and s.routine.items.filter(exercise=old).exists()),
+    })
+
+
+@wellness_view
+@require_POST
+def block_remove(request, pk, ex):
+    """Take an exercise out of a live workout: its sets in this workout go
+    (asked first on the page); the routine only if ticked."""
+    s = get_object_or_404(WorkoutSession, pk=pk, user=request.user,
+                          finished_at__isnull=True)
+    old = _my_exercise(request.user, ex)
+    s.sets.filter(exercise=old).delete()
+    if request.POST.get('routine') == 'yes' and s.routine_id:
+        s.routine.items.filter(exercise=old).delete()
+    return redirect('wellness:session_live', pk=s.pk)
+
+
 @wellness_view
 def session_detail(request, pk):
     s = get_object_or_404(WorkoutSession, pk=pk, user=request.user)
-    sets = list(s.sets.select_related('exercise'))
+    sets = list(s.sets.filter(done=True).select_related('exercise'))
+    untick = s.sets.filter(done=False).count()      # RB08 - kept for Continue
     blocks = []
     for st in sets:
         if not blocks or blocks[-1]['exercise'].pk != st.exercise_id:
@@ -616,6 +721,7 @@ def session_detail(request, pk):
         'duration': TR.duration(secs),
         'volume': volume,
         'records': [x for x in sets if x.is_pr],
+        'untick': untick,
         'cal_open': request.GET.get('calories') == '1' or bool(
             request.GET.get('cal_error')),
         'cal_error': request.GET.get('cal_error') == '1',
@@ -728,8 +834,20 @@ def exercise_new(request):
               dict(Exercise.MUSCLES) or equip not in dict(Exercise.EQUIPMENT)):
             error = 'Choose how it is counted, the muscles and the kit.'
         else:
-            Exercise.objects.create(user=request.user, name=name, kind=kind,
-                                    muscle=muscle, equipment=equip)
+            ex = Exercise.objects.create(user=request.user, name=name,
+                                         kind=kind, muscle=muscle,
+                                         equipment=equip)
+            # RB08 - made inside a workout: it goes straight into it.
+            sid = request.POST.get('session')
+            live = WorkoutSession.objects.filter(
+                pk=sid, user=request.user,
+                finished_at__isnull=True).first() if (sid or '').isdigit() else None
+            if live:
+                top = live.sets.order_by('-position').first()
+                WorkoutSet.objects.create(session=live, exercise=ex,
+                                          position=top.position + 1 if top else 0,
+                                          set_no=1)
+                return redirect(reverse('wellness:session_live', args=[live.pk]) + '#ex-%d' % ex.pk)
             nxt = request.POST.get('next') or ''
             if nxt.startswith('/wellness/'):
                 return redirect(nxt)
@@ -738,6 +856,7 @@ def exercise_new(request):
         'tab': 'workouts', 'error': error, 'types': Exercise.TYPES,
         'muscles': Exercise.MUSCLES, 'equipment': Exercise.EQUIPMENT,
         'next': request.GET.get('next', ''),
+        'session': request.GET.get('session', '') or request.POST.get('session', ''),
     })
 
 
