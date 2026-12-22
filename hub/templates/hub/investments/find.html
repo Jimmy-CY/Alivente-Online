@@ -23,7 +23,7 @@
     var v = q.value.trim(), me = ++n;
     if (v.length < 2) { box.hidden = true; return; }
     msg.textContent = 'Searching\u2026';
-    fetch('{% url "investments:search" %}?q=' + encodeURIComponent(v), {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+    fetch('{% url "hub:investment_search" %}?q=' + encodeURIComponent(v), {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
       if (me !== n) return;
       box.innerHTML = '';
       if (j.error || !j.items.length) { box.hidden = true; msg.textContent = j.error || 'Nothing by that name or ticker.'; return; }

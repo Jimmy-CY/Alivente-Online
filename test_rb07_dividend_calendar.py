@@ -191,6 +191,29 @@ class YahooBacksOff(Calendar):
         self.assertIn('not answering', market.pause_text())
 
 
+class PhoneLogin(Calendar):
+    """RB07.7 - the phone fetches prices and searches inside the app's
+    30-day login: after the main site's hour it must still get JSON."""
+    def test_phone_uses_app_addresses_after_the_hour(self):
+        import time
+        from wellness import session as WS
+        r = self.client.get('/app/investments/', HTTP_USER_AGENT='Mozilla/5.0 (Linux; Android 14) Mobile')
+        self.assertNotContains(r, '/investments/refresh/?')          # not the main site's
+        sess = self.client.session
+        sess[WS.LONG] = True
+        sess[WS.MAIN_UNTIL] = time.time() - 60                         # the main hour is over
+        sess.save()
+        ua = {'HTTP_USER_AGENT': 'Mozilla/5.0 (Linux; Android 14) Mobile'}
+        self.assertEqual(self.client.get('/investments/refresh/', **ua).status_code, 302)   # the old way: sign-in page
+        r = self.client.get('/app/investments/refresh/', **ua)
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('failed', r.json())
+        r = self.client.get('/app/investments/search/?q=x', **ua)
+        self.assertIn(r.status_code, (200, 503))
+        r.json()
+        self.assertContains(self.client.get('/app/investments/add/', **ua), '/app/investments/search/')
+
+
 class Sorting(Base):
     def test_az_first_then_any_column_both_ways_remembered(self):
         self.buy('VWCE.DE', 10, 100, days_ago=50)                 # +30% total, +0.8% today

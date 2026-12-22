@@ -126,7 +126,11 @@ def later(request, insts, since=None, extra=None, dividends=False):
         q['force'] = '1'
     if dividends:
         q['div'] = '1'
-    return reverse('investments:refresh') + '?' + urlencode(q)
+    # RB07.7 - from the phone app through its own address: the app's 30-day
+    # login covers /app/, the main site's one hour does not reach it (the
+    # phone got the sign-in page back and said "could not be updated").
+    name = 'hub:investment_refresh' if request.path.startswith('/app/') else 'investments:refresh'
+    return reverse(name) + '?' + urlencode(q)
 
 
 @login_required

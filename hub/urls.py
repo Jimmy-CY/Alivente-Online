@@ -3,6 +3,7 @@ from django.urls import path
 
 from . import celebrations as CS
 from . import investments as IN
+from investments import views as IV
 from . import passports as PS
 from . import recipe_more as RM
 from . import recipe_plan as RP
@@ -18,6 +19,10 @@ urlpatterns = [
     path('investments/allocation/', IN.allocation, name='investment_allocation'),
     path('investments/value/', RedirectView.as_view(pattern_name='hub:investment_allocation'), name='investment_value'),   # RB07.3: old bookmark
     path('investments/dividends/', IN.dividends, name='investment_dividends'),
+    # RB07.7 - the background price fetch and the share search, inside the
+    # app's 30-day login (the same views as the computer's).
+    path('investments/refresh/', IV.refresh_json, name='investment_refresh'),
+    path('investments/search/', IV.search, name='investment_search'),
     path('investments/<int:pk>/', IN.holding, name='investment'),
     path('', views.home, name='home'),
     path('manifest.webmanifest', views.manifest, name='manifest'),
