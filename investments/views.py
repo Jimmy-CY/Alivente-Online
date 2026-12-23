@@ -487,6 +487,10 @@ def dividend_calendar(request):
         # RB07.3 - the phone's chart on the computer too, with the companies on hover
         'chart': charts.bars([v for _, v in cal['next_months']], [l for l, _ in cal['next_months']],
                              height=170, width=80, tips=cal['next_tips']),
+        # RB09 - every year since the first purchase
+        'received_chart': charts.bars([v for _, v in cal['received_years']], [l for l, _ in cal['received_years']],
+                                      height=150, width=max(40, min(80, 960 // max(len(cal['received_years']), 1))),
+                                      tips=cal['received_tips']),
         'later': later(request, cal['held'], dividends=True)})
 
 
@@ -522,6 +526,48 @@ def import_holdings(request):
     return render(request, 'investments/import.html', {
         'text': text, 'rows': rows, 'problems': problems, 'ok': len(ok), 'base': base,
         'total': sum((r['cost_base'] or 0 for r in ok), Decimal('0')), 'columns': importer.COLUMNS})
+
+
+# ---- performance (RB09) ------------------------------------------------------------------
+PERF_RANGES = [('1Y', 365), ('3Y', 1096), ('5Y', 1826), ('All', None)]
+
+
+def perf_context(request):
+    """For the computer's Performance page and the phone's: the period,
+    the portfolio against the benchmarks, and % a year per holding."""
+    from investments import performance as P
+    trades = engine.trades_for(request.user)
+    first = P.tracking_start(request.user)       # RB09: everything counts from here
+    today = timezone.localdate()
+    # longer periods only once there is that much history
+    ranges = [c for c, d in PERF_RANGES if d is None or (first and first <= today - dt.timedelta(days=d))]
+    code = request.GET.get('r') if request.GET.get('r') in ranges else 'All'
+    days = dict(PERF_RANGES)[code]
+    start = (today - dt.timedelta(days=days)) if days else (first or today)
+    if first and start < first:
+        start = first
+    bench = P.benchmarks()
+    cmp_ = P.compare(request.user, start, today) if trades else None
+    rows, tot = P.holdings(request.user, today) if trades else ([], None)
+    insts = list({t.instrument_id: t.instrument for t in trades}.values())
+    return {
+        'r': code, 'ranges': ranges, 'first': first, 'cmp': cmp_,
+        'period': {'1Y': 'last 12 months', '3Y': 'last 3 years', '5Y': 'last 5 years'}.get(code),
+        'rows': rows, 'tot': tot, 'base': Settings.for_user(request.user).base_currency,
+        'later': later(request, insts, since=(start - dt.timedelta(days=7)) if trades else None,
+                       extra=bench, dividends=True),
+        'chart_args': cmp_,
+    }
+
+
+@login_required
+@permission_required(VIEW, raise_exception=True)
+def performance(request):
+    """RB09 - % a year per holding and for the portfolio, and the portfolio
+    against MSCI World and the S&P 500 (see investments/performance.py)."""
+    ctx = perf_context(request)
+    ctx['chart'] = charts.compare(ctx['cmp']['lines'], width=1000, height=300) if ctx['cmp'] else ''
+    return render(request, 'investments/performance.html', ctx)
 
 
 # ---- reports: the allocation (RB07.2) ---------------------------------------------------

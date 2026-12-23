@@ -1,0 +1,33 @@
+{% extends "hub/_phone_base.html" %}{% load invest %}
+{# RB09 - Investments in the app: performance - the portfolio against MSCI World and the S&P 500, and % a year per holding, dividends included. #}
+{% block title %}Performance - Investments{% endblock %}
+{% block heading %}Analysis{% endblock %}
+{% block sub %}Performance since {{ first|date:"j M Y" }}<span data-updating hidden> &middot; updating&hellip;</span>{% endblock %}
+{% block style %}{% include 'hub/investments/_style.html' %}{% endblock %}
+{% block main %}
+{% include 'hub/investments/_analysis_switch.html' %}
+{% if tot %}
+<div class="p-card hero4">
+  <div><span class="l">% a year</span><span class="v {{ tot.annual|tone }}">{% if tot.annual is not None %}{{ tot.annual|pct }}{% else %}&ndash;{% endif %}</span><span class="p" style="color: var(--soft); font-weight: 500">{% if tot.annual is None %}after a year{% else %}since {{ tot.since|date:"M Y" }}{% endif %}</span></div>
+  <div><span class="l">Total return</span><span class="v {{ tot.gain|tone }}">{{ tot.gain|signed:base }}</span><span class="p {{ tot.gain|tone }}">{{ tot.total_pct|pct }}</span></div>
+  <div><span class="l">Dividends received</span><span class="v">{{ tot.dividends|money:base }}</span><span class="p" style="color: var(--soft); font-weight: 500">gross</span></div>
+  {% with m=cmp.rows.1 %}<div><span class="l">You against {% if m %}{{ m.label }}{% else %}the market{% endif %}</span><span class="v {{ m.gap|tone }}">{% if m %}{{ m.gap|pct }}{% else %}&ndash;{% endif %}</span><span class="p" style="color: var(--soft); font-weight: 500">{% if m %}{{ m.gap_is }}{% endif %}</span></div>{% endwith %}
+</div>
+<p class="p-h2">Against the market</p>
+<div class="chips" aria-label="Period">{% for c in ranges %}<a href="?r={{ c }}"{% if c == r %} aria-current="true"{% endif %}>{% if c == 'All' %}Since {{ first|date:"j M Y" }}{% else %}{{ c }}{% endif %}</a>{% endfor %}</div>
+<div class="p-card chart">{% if cmp %}{{ chart|safe }}
+  <div class="plist">{% for x in cmp.rows %}<div class="pl"><i style="background: var(--alv-series-{{ x.n }})"></i><span class="n">{% if x.n == 1 %}<b>Your portfolio</b>{% else %}{{ x.label }}{% endif %}</span><span class="{{ x.ret|tone }}">{{ x.ret|pct }}</span><span class="a {{ x.annual|tone }}">{% if x.annual is not None %}{{ x.annual|pct }}/yr{% endif %}</span></div>{% endfor %}</div>
+  {% if cmp.missing %}<p class="note" style="margin: 8px 0 0">No prices yet that far back for {{ cmp.missing|join:", " }} &ndash; counted at cost until they start.</p>{% endif %}
+{% else %}<p class="note" style="margin: 0">Not enough history yet &ndash; it counts from {{ first|date:"j F Y" }}, when your holdings were brought in.</p>{% endif %}</div>
+<p class="p-h2">% a year by holding</p>
+<div class="p-card list">
+{% for x in rows %}
+  {% if x.open %}<a class="tr" href="{% url 'hub:investment' x.inst.pk %}">{% else %}<div class="tr">{% endif %}<span><strong>{{ x.inst.name }}</strong><br><small>since {{ x.since|date:"j M Y" }}{% if not x.open %} &middot; sold{% endif %} &middot; {{ x.gain|signed:base }}{% if x.dividends %} &middot; div. {{ x.dividends|money:base }}{% endif %}</small></span>
+  <span class="r"><strong class="{{ x.annual|tone }}">{% if x.annual is not None %}{{ x.annual|pct }}{% else %}{{ x.total_pct|pct }}{% endif %}</strong><br><small>{% if x.annual is not None %}a year{% else %}under 1 yr{% endif %}</small></span>{% if x.open %}</a>{% else %}</div>{% endif %}
+{% endfor %}
+</div>
+<p class="note">Everything counts from {{ first|date:"j F Y" }}, when your holdings were brought in (sales and dividends before then are not recorded); longer periods appear as the history builds up. % a year: what your money earned each year, from what you paid and when, to sales, dividends and today&rsquo;s value. Against the market: how the shares moved, whatever you had in them, against funds that reinvest dividends (iShares MSCI World and S&amp;P 500, in euros) &ndash; so the two can differ.</p>
+{% else %}<div class="p-card">No trades yet.</div>{% endif %}
+{% endblock %}
+{% block tabs %}{% include 'hub/investments/_tabs.html' %}{% endblock %}
+{% block script %}{% include 'hub/investments/_later.html' %}{% endblock %}

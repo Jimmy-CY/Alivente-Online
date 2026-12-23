@@ -145,10 +145,42 @@ def build(user, today=None):
     # RB07.3 - the yield: the next 12 months' dividends over what the holding is worth today
     pf = engine.Portfolio(user)
     worth = {h.inst.id: h.value for h in pf.holdings if h.value}
+    cost = {h.inst.id: h.cost_base for h in pf.holdings if h.cost_base}
+    # RB09 - received since bought (every dividend while held, gross) and
+    # what every purchase of it cost: for "paid back" and the years' bars.
+    from investments.performance import tracking_start
+    first = tracking_start(user) or today              # RB09: from the start of tracking
+    since = received(user, first + dt.timedelta(days=1), today - dt.timedelta(days=1), today=today)
+    got = {}
+    for e in since:
+        got[e.inst.id] = got.get(e.inst.id, z) + (e.gross_base or z)
+    spent = dict(cost)                     # paid back: on what the shares you hold cost
     for r in compare:
-        w = worth.get(r['inst'].id)
+        iid = r['inst'].id
+        w = worth.get(iid)
         r['value'] = w
         r['yield'] = (r['next'] / w * 100) if w else None
+        c = cost.get(iid)
+        r['on_cost'] = (r['next'] / c * 100) if c else None          # on what you paid for what you hold
+        r['received'] = got.get(iid, z)
+        r['paid_back'] = (r['received'] / spent[iid] * 100) if spent.get(iid) else None
+    years = {}
+    for e in since:
+        years.setdefault(e.ex.year, []).append(e)
+    received_years, received_tips = [], []
+    from investments.templatetags.invest import money as _m
+    for yr in range(first.year, today.year + 1):
+        evs = years.get(yr, [])
+        tot = sum((e.gross_base or z for e in evs), z)
+        received_years.append((str(yr), tot))
+        by = {}
+        for e in evs:
+            by[e.inst.name] = by.get(e.inst.name, z) + (e.gross_base or z)
+        lines = ['%d \u00b7 %s' % (yr, _m(tot, base))]
+        lines += ['%s %s' % (n, _m(v, base)) for n, v in sorted(by.items(), key=lambda kv: -kv[1])]
+        if not by:
+            lines.append('No dividends')
+        received_tips.append('\n'.join(lines))
     for r in compare:
         r['change'] = r['next'] - r['past']
         r['pct'] = (r['change'] / r['past'] * 100) if r['past'] else None
@@ -172,7 +204,10 @@ def build(user, today=None):
         y, m = (y, m + 1) if m < 12 else (y + 1, 1)
     return {'base': base, 'months': months, 'total': total, 'compare': compare, 'next_months': next_months, 'next_tips': next_tips,
             'change': total - past_total, 'value': pf.value,
-            'yield': (total / pf.value * 100) if pf.value else None, 'change_pct': ((total - past_total) / past_total * 100) if past_total else None,
+            'yield': (total / pf.value * 100) if pf.value else None,
+            'on_cost': (total / pf.invested * 100) if pf.invested else None,
+            'received_total': sum((e.gross_base or z for e in since), z), 'received_from': first,
+            'received_years': received_years, 'received_tips': received_tips, 'change_pct': ((total - past_total) / past_total * 100) if past_total else None,
             'announced': sum((e.gross_base or z for e in coming if e.announced), z),
             'estimated': sum((e.gross_base or z for e in coming if not e.announced), z),
             'past': past, 'past_months': past_months, 'past_total': past_total,

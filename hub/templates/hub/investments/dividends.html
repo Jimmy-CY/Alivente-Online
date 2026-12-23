@@ -10,18 +10,21 @@
   <div><span class="l">Last 12 months</span><span class="v">{{ cal.past_total|money:base }}</span><span class="p" style="color: var(--soft); font-weight: 500">received</span></div>
   <div><span class="l">Next 12 months</span><span class="v">{{ cal.total|money:base }}</span><span class="p {{ cal.change|tone }}">{{ cal.change|signed:base }} &middot; {{ cal.change_pct|pct }}</span></div>
   {# RB08.2 - the yield, prominent: the next 12 months on what the shares are worth today #}
-  {% if cal.yield is not None %}<div class="yld"><span class="l">Dividend yield</span><span class="yv">{{ cal.yield|floatformat:1 }}%</span><span class="p" style="color: var(--soft); font-weight: 500">next 12 months on {{ cal.value|money:base }}</span></div>{% endif %}
+  {% if cal.yield is not None %}<div class="yld"><span class="l">Dividend yield</span><span class="yv">{{ cal.yield|floatformat:1 }}%</span><span class="p" style="color: var(--soft); font-weight: 500">next 12 months on {{ cal.value|money:base }}</span>{% if cal.on_cost is not None %}<span class="yc">{{ cal.on_cost|floatformat:1 }}% on what you paid</span>{% endif %}</div>{% endif %}
 </div>
 {% if cal.compare %}
 <p class="p-h2">By share &middot; last 12 &rarr; next 12</p>
 <div class="p-card list">
 {% for r in cal.compare %}
-  <a class="tr" href="{% url 'hub:investment' r.inst.pk %}?from=dividends"><span><strong>{{ r.inst.name }}</strong>{% if r.yield is not None %} <span class="ypill">{{ r.yield|floatformat:1 }}%</span>{% endif %}<br><small>{{ r.past|money:base }} &rarr; {{ r.next|money:base }}</small></span>
+  <a class="tr" href="{% url 'hub:investment' r.inst.pk %}?from=dividends"><span><strong>{{ r.inst.name }}</strong>{% if r.yield is not None %} <span class="ypill">{{ r.yield|floatformat:1 }}%</span>{% endif %}<br><small>{{ r.past|money:base }} &rarr; {{ r.next|money:base }}{% if r.on_cost is not None %} &middot; {{ r.on_cost|floatformat:1 }}% on cost{% endif %}{% if r.paid_back is not None %} &middot; {{ r.paid_back|floatformat:0 }}% back{% endif %}</small></span>
   <span class="r"><strong>{{ r.next|money:base }}</strong><br><small class="{{ r.change|tone }}">{% if r.pct is not None %}{{ r.pct|pct }}{% else %}new{% endif %}</small></span></a>
 {% endfor %}
 </div>
 <p class="p-h2">Next 12 months by month</p>
 <div class="p-card chart">{{ chart|safe }}{% include "investments/_bartip.html" %}</div>
+{# RB09 - every year since the first purchase #}
+<p class="p-h2">Received since {{ cal.received_from|date:"j M Y" }} &middot; {{ cal.received_total|money:base }}</p>
+<div class="p-card chart">{{ received_chart|safe }}{% include "investments/_bartip.html" %}</div>
 {% else %}<div class="p-card"><p class="note" style="margin: 0">No dividends{% if later %} yet &ndash; the dividend history is being fetched{% endif %}.</p></div>{% endif %}
 <p class="note">Gross, before tax. Next 12 months: announced dividends, and for the rest last year&rsquo;s one year on &ndash; an estimate.</p>
 {% endblock %}

@@ -105,9 +105,18 @@ def add(request):
 def allocation(request):
     """RB07.3 - in place of Value over time: where the money is today, by
     holding, sector, country and currency (the computer's Allocation)."""
+    # RB09 - the tab is "Analysis": Allocation | Performance, remembered.
+    show = request.GET.get('show')
+    if show in ('allocation', 'performance'):
+        request.session['inv_analysis'] = show
+    show = request.session.get('inv_analysis', 'allocation')
+    if show == 'performance':
+        ctx = IV.perf_context(request)
+        ctx['chart'] = charts.compare(ctx['cmp']['lines'], width=380, height=240, end_labels=False) if ctx['cmp'] else ''
+        return render(request, 'hub/investments/performance.html', _ctx(tab='allocation', show=show, **ctx))
     pf = engine.Portfolio(request.user)
     return render(request, 'hub/investments/allocation.html', _ctx(
-        pf=pf, splits=IV.allocation(pf), tab='allocation',
+        pf=pf, splits=IV.allocation(pf), tab='allocation', show=show,
         later=IV.later(request, [p.inst for p in pf.holdings])))
 
 
@@ -121,4 +130,6 @@ def dividends(request):
     return render(request, 'hub/investments/dividends.html', _ctx(
         base=cal['base'], cal=cal, tab='dividends',
         chart=charts.bars([v for _, v in cal['next_months']], [l for l, _ in cal['next_months']], tips=cal['next_tips']),
+        received_chart=charts.bars([v for _, v in cal['received_years']], [l for l, _ in cal['received_years']],
+                                   width=max(24, min(30, 360 // max(len(cal['received_years']), 1))), tips=cal['received_tips']),
         later=IV.later(request, cal['held'], dividends=True)))

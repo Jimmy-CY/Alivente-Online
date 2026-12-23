@@ -68,7 +68,7 @@ def pct(v):
 @register.filter
 def tone(v):
     """good / bad / '' - the class for a gain, a loss or nothing."""
-    if v is None:
+    if v is None or isinstance(v, str):      # RB09: '' when there is nothing to compare
         return ''
     return 'good' if v > 0 else ('bad' if v < 0 else '')
 

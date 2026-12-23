@@ -18,4 +18,5 @@ urlpatterns = [
     path('import/', views.import_holdings, name='import'),
     path('dividends/', views.dividend_calendar, name='dividends'),
     path('reports/', views.reports, name='reports'),
+    path('performance/', views.performance, name='performance'),   # RB09
 ]

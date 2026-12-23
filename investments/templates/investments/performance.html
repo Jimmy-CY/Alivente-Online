@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% load invest %}
+{# RB09, 23 Dec 2026 - Investments: performance - the portfolio against MSCI World and the S&P 500 over a period, and % a year per holding and for the portfolio, dividends included (investments/performance.py). #}
+{% block title %}Performance - Share Tracker{% endblock %}
+{% block content %}
+<div class="container-fluid inv my-4">
+  <h2 class="page-title-h2">PORTFOLIO PERFORMANCE</h2>
+  <div class="page-action-buttons">
+    <span></span>
+    <a aria-label="Back to the Share Tracker" href="{% url 'investments:portfolio' %}" class="btn action-back"><i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>
+  </div>
+  <p class="page-note inv-asof">From {{ first|date:"j F Y" }}, when your holdings were brought in &middot; dividends included on both sides &middot; in {{ base }}<span data-updating hidden> &middot; <strong>Updating&hellip;</strong></span></p>
+  {% if tot %}
+  <div class="inv-stats">
+    <div class="inv-stat"><div class="l">% a year</div><div class="v {{ tot.annual|tone }}">{% if tot.annual is not None %}{{ tot.annual|pct }}{% else %}&ndash;{% endif %}</div><div class="s">{% if tot.annual is None %}from a year of history{% else %}since {{ tot.since|date:"j M Y" }}{% endif %}</div></div>
+    <div class="inv-stat"><div class="l">Total return</div><div class="v {{ tot.gain|tone }}">{{ tot.gain|signed:base }}</div><div class="s {{ tot.gain|tone }}">{{ tot.total_pct|pct }} since {{ tot.since|date:"j M Y" }}</div></div>
+    <div class="inv-stat"><div class="l">Dividends received</div><div class="v">{{ tot.dividends|money:base }}</div><div class="s">since {{ tot.since|date:"j M Y" }}, gross</div></div>
+    {% with m=cmp.rows.1 %}<div class="inv-stat"><div class="l">You against {% if m %}{{ m.label }}{% else %}the market{% endif %}</div><div class="v {{ m.gap|tone }}">{% if m %}{{ m.gap|pct }}{% else %}&ndash;{% endif %}</div><div class="s">{% if m %}{{ m.gap_is }}, {% if period %}{{ period }}{% else %}since {{ cmp.start|date:"j M Y" }}{% endif %}{% else %}no benchmark prices yet{% endif %}</div></div>{% endwith %}
+  </div>
+
+  <div class="alv-card mb-3">
+    <div class="alv-card-head"><i class="fas fa-chart-line"></i><span class="alv-card-title">Against the market</span>
+      <span class="alv-card-aside inv-chips" style="margin:0">{% for c in ranges %}<a href="?r={{ c }}"{% if c == r %} class="on" aria-current="true"{% endif %}>{% if c == 'All' %}Since {{ first|date:"j M Y" }}{% else %}{{ c }}{% endif %}</a>{% endfor %}</span></div>
+    <div class="alv-card-body">
+      {% if cmp %}
+      {{ chart }}
+      <table class="inv-table inv-perf mt-2">
+        <colgroup><col style="width: 34%"><col style="width: 22%"><col style="width: 22%"><col style="width: 22%"></colgroup>
+        <thead><tr><th>{{ cmp.start|date:"j M Y" }} &ndash; {{ cmp.end|date:"j M Y" }}</th><th>Return</th><th>% a year</th><th>You against it</th></tr></thead>
+        <tbody>{% for x in cmp.rows %}
+          <tr{% if x.n == 1 %} class="you"{% endif %}><td><i class="sw" style="background: var(--alv-series-{{ x.n }})"></i>{% if x.n == 1 %}Your portfolio{% else %}{{ x.label }}{% endif %}</td>
+            <td class="{{ x.ret|tone }}">{{ x.ret|pct }}</td>
+            <td class="{{ x.annual|tone }}">{% if x.annual is not None %}{{ x.annual|pct }}{% else %}&ndash;{% endif %}</td>
+            <td>{% if x.n == 1 %}&ndash;{% else %}<span class="{{ x.gap|tone }}">{{ x.gap|pct }}</span> <span class="sub-inline">{{ x.gap_is }}</span>{% endif %}</td></tr>
+        {% endfor %}</tbody>
+      </table>
+      {% if cmp.missing %}<p class="inv-asof mt-2">No prices yet that far back for {{ cmp.missing|join:", " }} &ndash; counted at cost until its prices start{% if later %}; they are being fetched{% endif %}.</p>{% endif %}
+      {% else %}<div class="inv-empty">Not enough history yet &ndash; performance counts from {{ first|date:"j F Y" }}, the day your holdings were brought in, and fills in from there.</div>{% endif %}
+    </div>
+  </div>
+
+  <div class="alv-card mb-3">
+    <div class="alv-card-head"><i class="fas fa-briefcase"></i><span class="alv-card-title">% a year by holding</span><span class="alv-card-aside alv-tag">{{ rows|length }}</span></div>
+    <div class="alv-card-body p-0">
+      <table class="inv-table inv-perf">
+        <colgroup><col style="width: 25%"><col style="width: 10%"><col style="width: 11%"><col style="width: 11%"><col style="width: 11%"><col style="width: 12%"><col style="width: 9%"><col style="width: 11%"></colgroup>
+        <thead><tr><th>Holding</th><th>Since</th><th>In at</th><th>Worth now</th><th>Dividends</th><th>Total return</th><th>%</th><th>% a year</th></tr></thead>
+        <tbody>{% for x in rows %}
+          <tr><td>{% if x.open %}<a class="name" href="{% url 'investments:holding' x.inst.pk %}">{{ x.inst.name }}</a>{% else %}<span class="name">{{ x.inst.name }}</span>{% endif %}<span class="sub">{{ x.inst.ticker }}{% if not x.open %} &middot; sold{% endif %}</span></td>
+            <td>{{ x.since|date:"j M Y" }}</td>
+            <td>{{ x.paid|money:base }}</td><td>{% if x.open %}{{ x.value|money:base }}{% else %}&ndash;{% endif %}</td>
+            <td>{{ x.dividends|money:base }}</td>
+            <td class="{{ x.gain|tone }}">{{ x.gain|signed:base }}</td><td class="{{ x.total_pct|tone }}">{{ x.total_pct|pct }}</td>
+            <td class="b {{ x.annual|tone }}">{% if x.annual is not None %}{{ x.annual|pct }}{% else %}<span class="sub-inline">under 1 yr</span>{% endif %}</td></tr>
+        {% endfor %}</tbody>
+        <tfoot><tr><td>Portfolio</td><td>{{ tot.since|date:"j M Y" }}</td><td>{{ tot.paid|money:base }}</td><td>{{ tot.value|money:base }}</td><td>{{ tot.dividends|money:base }}</td>
+          <td class="{{ tot.gain|tone }}">{{ tot.gain|signed:base }}</td><td class="{{ tot.total_pct|tone }}">{{ tot.total_pct|pct }}</td><td class="{{ tot.annual|tone }}">{% if tot.annual is not None %}{{ tot.annual|pct }}{% else %}&ndash;{% endif %}</td></tr></tfoot>
+      </table>
+    </div>
+  </div>
+  <p class="inv-asof"><strong>From {{ first|date:"j F Y" }}</strong>: your holdings were brought in as they stood that day, without the sales and dividends before it, so everything here counts from then &ndash; each holding at what it was worth that day, then every purchase, sale and dividend. Longer periods appear as the history builds up; % a year from a year on.<br><strong>% a year</strong>: the yearly rate that turns what you paid (on the dates you paid it) into what you got back &ndash; sales, dividends received and what it is worth today &ndash; so holdings bought in different years compare fairly. Under a year it is not annualised. <strong>Total return</strong>: worth now + sales + dividends &minus; what it was worth when tracking began and what you bought since (<em>In at</em>). <strong>Against the market</strong>: your return with money put in or taken out left out, step by step, against funds that reinvest their dividends &ndash; iShares Core MSCI World (IWDA) and iShares Core S&amp;P 500 (CSPX, turned into euros). Dividends are the gross amounts the companies paid on the shares you held.<br><strong>Why the two can differ</strong>: <em>Against the market</em> measures how the shares moved, whatever you had in them at the time (as funds report, so you can compare with an index). <em>% a year</em> follows your own money &ndash; how much went in and when &ndash; so a large purchase before a fall weighs more there.</p>
+  {% else %}<div class="inv-empty">No trades yet.</div>{% endif %}
+</div>
+{% include "investments/_style.html" %}
+{% include "investments/_later.html" %}
+<style>
+  .inv-perf { table-layout: fixed; }
+  .inv-perf tr.you td { font-weight: 700; }
+  .inv-perf .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
+  .inv-perf .sub-inline { color: var(--alv-ink-soft); font-size: 0.82rem; font-weight: 400; }
+  .inv-perf tfoot td { font-weight: 700; color: var(--alv-ink-strong); border-top: 2px solid var(--alv-line); }
+  .inv-compare .grid.zero { stroke: var(--alv-ink-soft); stroke-dasharray: 3 3; }
+</style>
+{% endblock %}

@@ -10,6 +10,7 @@
   <div class="page-action-buttons">
     {% if can_edit %}<a href="{% url 'investments:trade_add' %}" class="btn action-primary"><i class="fas fa-plus"></i> Add a trade</a>{% endif %}
     <a href="{% url 'investments:reports' %}" class="btn action-secondary"><i class="fas fa-chart-pie"></i> Allocation</a>
+    <a href="{% url 'investments:performance' %}" class="btn action-secondary"><i class="fas fa-chart-line"></i> Performance</a>
     <a href="{% url 'investments:dividends' %}" class="btn action-secondary"><i class="fas fa-calendar-alt"></i> Dividend calendar</a>
     <a aria-label="Back to Compliance" href="{% url 'compliance_page' %}?tab=investments" class="btn action-back">
       <i class="fas fa-arrow-left"></i><span class="action-back-label"> Back</span></a>

@@ -158,8 +158,9 @@ def bars(values, labels, height=120, colour='currentColor', tips=None, width=30)
     n = len(vals)
     W = n * width
     bw = round(width * 0.73)
-    out = ['<svg class="inv-bars" viewBox="0 0 %d %d" width="100%%" height="%d" role="img" aria-label="Dividends by month">'
-           % (W, height + 16, height + 16)]
+    # RB09 - never blown up past its drawn size (a few wide bars looked huge)
+    out = ['<svg class="inv-bars" viewBox="0 0 %d %d" width="100%%" height="%d" style="max-width: %dpx" role="img" aria-label="Dividends by month">'
+           % (W, height + 16, height + 16, int(W * 1.25))]
     for i, v in enumerate(vals):
         h = round(v / top * (height - 4), 1)
         tip = tips[i] if tips else labels[i]
@@ -225,5 +226,78 @@ def pie(slices, money, size=180):
                    'fill="%s" stroke="var(--alv-paper)" stroke-width="1.5" data-tip="%s"></path>'
                    % (x1, y1, r, r, big, x2, y2, x3, y3, ri, ri, big, x4, y4, fill, escape(tip)))
         a = b
+    out.append('</svg>')
+    return mark_safe(''.join(out))
+
+
+def compare(lines, width=640, height=220, label='Against the market', end_labels=True):
+    """RB09 - several lines from 100 on one scale: [(label, series no.,
+    [(date, index)])]. Up the side: % change from the start; along the
+    bottom: dates; each line ends in a dot with its label and its %.
+    Colours: the house series tokens (--alv-series-N) on the computer; the
+    phone sets the same names in its own style."""
+    lines = [(lb, n, [(d, float(v)) for d, v in pts]) for lb, n, pts in lines if len(pts) >= 2]
+    if not lines:
+        return mark_safe('')
+    import math
+    vals = [v for _, _, pts in lines for _, v in pts]
+    lo, hi = min(vals + [100.0]), max(vals + [100.0])
+    if hi == lo:
+        hi, lo = hi + 1, lo - 1
+    step = _nice_step(hi - lo)
+    lo = math.floor(lo / step) * step
+    hi = math.ceil(hi / step) * step
+    d0 = min(pts[0][0] for _, _, pts in lines)
+    d1 = max(pts[-1][0] for _, _, pts in lines)
+    span = max((d1 - d0).days, 1)
+    W, H = width, height
+    L, R, T, B = 46, (112 if end_labels else 12), 10, 22   # room on the right for the line labels
+
+    def x(d):
+        return round(L + (d - d0).days / span * (W - L - R), 1)
+
+    def y(v):
+        return round(T + (hi - v) / (hi - lo) * (H - T - B), 1)
+
+    out = ['<svg class="inv-chart inv-compare" viewBox="0 0 %d %d" width="100%%" role="img" aria-label="%s">'
+           % (W, H, escape(label))]
+    g = lo
+    while g <= hi + step / 2:
+        gy = y(g)
+        out.append('<line x1="%d" x2="%d" y1="%s" y2="%s" class="grid%s"/>' % (L, W - R, gy, gy, ' zero' if abs(g - 100) < 1e-9 else ''))
+        pct = g - 100
+        txt = ('0%' if abs(pct) < 1e-9 else ('%+.0f%%' % pct).replace('-', '\u2212'))
+        out.append('<text x="%d" y="%s" font-size="10.5" class="ax" text-anchor="end" dominant-baseline="middle">%s</text>'
+                   % (L - 6, gy, txt))
+        g += step
+    ticks = _ticks(d0, d1)
+    room = max(1, int((W - L - R) / 46))
+    if len(ticks) > room:
+        k = -(-len(ticks) // room)
+        ticks = ticks[::k]
+    for d, t in ticks:
+        tx = x(d)
+        if tx < L + 8 or tx > W - R - 8:
+            continue
+        out.append('<line x1="%s" x2="%s" y1="%d" y2="%d" class="tick"/>' % (tx, tx, H - B, H - B + 4))
+        out.append('<text x="%s" y="%d" font-size="10.5" class="ax" text-anchor="middle">%s</text>'
+                   % (tx, H - 5, escape(t)))
+    ends = []
+    for lb, n, pts in reversed(lines):            # yours drawn last, on top
+        poly = ' '.join('%s,%s' % (x(d), y(v)) for d, v in pts)
+        w = 2.6 if n == 1 else 1.8
+        out.append('<polyline points="%s" fill="none" stroke="var(--alv-series-%d)" stroke-width="%s" '
+                   'stroke-linejoin="round"/>' % (poly, n, w))
+        ex, ey = x(pts[-1][0]), y(pts[-1][1])
+        out.append('<circle cx="%s" cy="%s" r="3.2" fill="var(--alv-series-%d)"/>' % (ex, ey, n))
+        ends.append([ey, lb, n, pts[-1][1] - 100, ex])
+    ends.sort()                                   # labels kept apart, top to bottom
+    for i in range(1, len(ends)):
+        if ends[i][0] - ends[i - 1][0] < 13:
+            ends[i][0] = ends[i - 1][0] + 13
+    for ey, lb, n, pct, ex in (ends if end_labels else []):
+        txt = '%s %s' % (lb, ('%+.1f%%' % pct).replace('-', '\u2212'))
+        out.append('<text x="%s" y="%s" font-size="11" font-weight="%s" fill="var(--alv-series-%d)" '
+                   'dominant-baseline="middle">%s</text>' % (W - R + 8, ey, 700 if n == 1 else 600, n, escape(txt)))
     out.append('</svg>')
     return mark_safe(''.join(out))
