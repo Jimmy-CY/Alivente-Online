@@ -322,7 +322,10 @@ def _page(ex, hello, lead, box_label, box_name, after, thanks=False, box_small='
     rows = ''.join(
         '<tr><td style="padding:3px 14px 3px 0;color:%s;font-size:14px;">%s</td>'
         '<td style="padding:3px 0;font-size:14px;color:%s;">%s</td></tr>'
-        % (SOFT, e(k), INK, e(v)) for k, v in _details(ex))
+        % (SOFT, e(k), INK, e(v)) for k, v in ([] if thanks else _details(ex)))
+    # RB10, 26 Dec 2026 - Demetri: the big reveal needs no spend, when or
+    # where (it is over), and its box needs no label - the line above it
+    # already says "Your Secret Santa this year was..."
     if thanks:
         rules = ('<p style="margin:14px 0 0;font-size:14px;line-height:1.6;color:%s;">'
                  '<b>Thank you</b> for taking part.</p>' % INK)
@@ -332,9 +335,10 @@ def _page(ex, hello, lead, box_label, box_name, after, thanks=False, box_small='
                                                 (' ' + e(ex.rules).replace('\n', '<br>')) if ex.rules else ''))
     box = ('<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" '
            'style="margin:14px 0;"><tr><td align="center" style="border:2px dashed %s;'
-           'border-radius:12px;padding:12px;"><div style="font-size:12px;color:%s;">%s</div>'
+           'border-radius:12px;padding:12px;">%s'
            '<div style="font-size:24px;font-weight:bold;color:%s;">%s</div>%s</td></tr></table>'
-           % (TEAL, SOFT, e(box_label), TEAL_INK, e(box_name),
+           % (TEAL, ('<div style="font-size:12px;color:%s;">%s</div>' % (SOFT, e(box_label))) if box_label else '',
+              TEAL_INK, e(box_name),
               ('<div style="font-size:14px;color:%s;">(%s)</div>' % (SOFT, e(box_small))) if box_small else '')
            ) if box_name else ''
     if people:
@@ -366,7 +370,7 @@ def _text(ex, hello, lead, box_name, after='', thanks=False, box_small='', peopl
     lines = [ex.title, '', hello] + (['(%s)' % aka] if aka else []) + ['', lead]
     if box_name:
         lines += ['', '    %s' % box_name] + (['    (%s)' % box_small] if box_small else []) + ['']
-    lines += ['%s: %s' % kv for kv in _details(ex)]
+    lines += ['%s: %s' % kv for kv in ([] if thanks else _details(ex))]
     if people:
         lines += ['', "Who's taking part (%d):" % len(people)] + ['  - %s' % n for n in people]
     if thanks:
@@ -404,7 +408,7 @@ def message(ex, kind, person, receiver_name, people=None):
         raise ValueError(kind)
     subj, lead = T[key]
     subject = subj % {'t': ex.title}
-    box = T['giver'] if kind == 'reveal' else 'your secret recipient'
+    box = '' if kind == 'reveal' else 'your secret recipient'   # RB10: the lead already says it
     after = ''
     if kind == 'test':
         subject = 'TEST - ' + subject
