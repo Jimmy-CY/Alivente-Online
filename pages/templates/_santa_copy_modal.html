@@ -1,0 +1,33 @@
+{# RB11, 26 Dec 2026 - Copy a Secret Santa. Demetri: "copy an old secret santa, with it's people and exclusions in order to create a new one". A Copy button carries data-ss-copy (the event's id) and what the new one starts with; this fills the pop-up. Its people, exclusions, occasion, budget, rules, time and place are copied; never the draw, the emails or the reveal. #}
+<div class="modal fade" id="ssCopyModal" tabindex="-1" role="dialog" aria-labelledby="ssCopyTitle" aria-hidden="true">
+  <div class="modal-dialog" role="document">
+    <form class="modal-content" method="post" action="{% url 'secret_santa_save' %}">{% csrf_token %}
+      <input type="hidden" name="action" value="copy"><input type="hidden" name="src" id="ssCopySrc" value="">
+      <div class="modal-header alv-modal-head"><h5 class="modal-title" id="ssCopyTitle"><i class="fas fa-copy"></i> Copy <span id="ssCopyFrom"></span></h5><button type="button" class="close text-white" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button></div>
+      <div class="modal-body">
+        <div class="form-group"><label for="ssCopyName"><strong>Name of the new Secret Santa</strong> <span class="alv-req">*</span></label><input type="text" class="form-control" id="ssCopyName" name="title" maxlength="120" required></div>
+        <div class="form-group" id="ssCopyDateBox"><label for="ssCopyDate"><strong>Date</strong></label><input type="date" class="form-control" id="ssCopyDate" name="event_date"><div class="ss-muted mt-1">Leave it empty if the date is not decided yet: the date, time and place then say <em>To be confirmed</em>.</div></div>
+        <p class="ss-muted" id="ssCopyLater" hidden>The date, time and place were still to be confirmed, so the copy&rsquo;s are too. Add them on the new Secret Santa.</p>
+        <p class="mb-1"><strong>Copied:</strong> everyone taking part, with their emails and nicknames; who must not buy for whom; the occasion, budget, rules, time and place.</p>
+        <p class="ss-muted mb-0"><strong>Not copied:</strong> the draw, the emails and the reveal &mdash; the new one starts as <em>Being set up</em>, so nobody is emailed until you press <strong>Draw and send</strong>.</p>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn action-secondary" data-dismiss="modal">Cancel</button><button type="submit" class="btn action-primary"><i class="fas fa-copy"></i> Copy</button></div>
+    </form>
+  </div>
+</div>
+<script>
+(function () {
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-ss-copy]');
+    if (!b) { return; }
+    var later = b.getAttribute('data-later') === '1';
+    document.getElementById('ssCopySrc').value = b.getAttribute('data-ss-copy');
+    document.getElementById('ssCopyFrom').textContent = b.getAttribute('data-name') || '';
+    document.getElementById('ssCopyName').value = b.getAttribute('data-title') || '';
+    var d = document.getElementById('ssCopyDate');
+    d.value = later ? '' : (b.getAttribute('data-date') || '');
+    document.getElementById('ssCopyDateBox').hidden = later;
+    document.getElementById('ssCopyLater').hidden = !later;
+  });
+})();
+</script>

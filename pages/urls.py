@@ -553,6 +553,8 @@ urlpatterns = [
     path('celebrations/secret-santa/', views.secret_santa, name='secret_santa'),
     path('celebrations/secret-santa/save/', views.secret_santa_save, name='secret_santa_save'),
     path('celebrations/secret-santa/preview/', views.secret_santa_preview, name='secret_santa_preview'),
+    # RB11, 26 Dec 2026 - who drew whom, by year
+    path('celebrations/secret-santa/history/', views.secret_santa_history, name='secret_santa_history'),
     path('celebrations/event/<int:event_id>/greeting/', views.celebration_greeting, name='celebration_greeting'),
     path('celebrations/event/<int:event_id>/update-notifications/', views.update_event_notifications, name='update_event_notifications'),
 
@@ -593,4 +595,4 @@ urlpatterns = [
     path('ajax/subcategory/add/', views.add_subcategory_ajax, name='add_subcategory_ajax'),
     path('ajax/supplier/add/', views.add_supplier_ajax, name='add_supplier_ajax'),
 
-]
+]
